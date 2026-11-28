@@ -20,15 +20,12 @@
         </p>
       }
       @case ('error') {
-        <div class="hospital-links__state" role="alert">
-          <p>Não foi possível carregar seus vínculos.</p>
-          <app-button
-            appearance="outlined"
-            kind="secondary"
-            label="Tentar novamente"
-            (click)="load()"
-          />
-        </div>
+        <app-state-message
+          layout="page"
+          subject="seus vínculos"
+          [kind]="errorKind()"
+          (action)="load()"
+        />
       }
       @default {
         @if (links().length === 0) {

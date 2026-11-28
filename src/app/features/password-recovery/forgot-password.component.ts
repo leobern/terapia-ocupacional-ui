@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { AuthShellComponent } from '../../shared/components/auth-shell/auth-shell.component';
@@ -28,6 +28,8 @@ function isValidEmail(value: string): boolean {
 export class ForgotPasswordComponent {
   protected readonly state = signal<ForgotPasswordState>('FORM');
   protected readonly email = signal('');
+  /** Campos obrigatórios preenchidos: o CTA fica desabilitado até lá (padrão de formulário de tela). */
+  protected readonly canSubmit = computed(() => this.email().trim() !== '');
   protected readonly validationError = signal<string | null>(null);
   protected readonly serviceError = signal(false);
   protected readonly i18n = inject(I18nService);

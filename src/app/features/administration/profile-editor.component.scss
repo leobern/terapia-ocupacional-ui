@@ -2,6 +2,10 @@
 @use '../../shared/styles/typography';
 @use 'admin';
 
+:host {
+  display: block;
+}
+
 .edit {
   display: flex;
   flex-direction: column;
@@ -75,8 +79,4 @@
   color: tokens.c(comm-alert);
 
   @include typography.body-md;
-}
-
-.edit__footer {
-  display: contents;
 }

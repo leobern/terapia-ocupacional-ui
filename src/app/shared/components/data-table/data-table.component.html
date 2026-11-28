@@ -1,0 +1,112 @@
+<div #tableCard class="data-table" [class.data-table--scrolls]="tableScrolls()">
+  <table
+    class="data-table__table"
+    [attr.aria-label]="ariaLabel() || null"
+    [attr.data-line]="lineIndex()"
+    [attr.data-resizing]="resizing() ? '' : null"
+    [style.min-width.px]="tableMinWidth()"
+  >
+    <colgroup>
+      @for (column of columns(); track column.key) {
+        <col [style.width.px]="widths()[column.key]" />
+      }
+      <col class="data-table__col-action" [style.width.px]="actionWidth()" />
+    </colgroup>
+    <thead>
+      <tr>
+        @for (column of columns(); track column.key; let index = $index) {
+          <th
+            scope="col"
+            [attr.aria-sort]="column.sortable ? ariaSort(column.key) : null"
+            (mouseenter)="hoverColumn.set(column.key)"
+            (mouseleave)="hoverColumn.set(null)"
+          >
+            @if (index > 0) {
+              <span
+                class="data-table__resizer"
+                role="separator"
+                aria-orientation="vertical"
+                tabindex="0"
+                [attr.aria-label]="
+                  'Ajustar a largura da coluna ' + columns()[index - 1].label
+                "
+                [class.data-table__resizer--active]="
+                  resizing() === columns()[index - 1].key
+                "
+                (pointerdown)="startResize($event, columns()[index - 1].key)"
+                (keydown)="resizeByKey($event, columns()[index - 1].key)"
+                (click)="$event.stopPropagation()"
+              ></span>
+            }
+            @if (column.sortable) {
+              <button
+                type="button"
+                class="data-table__sort"
+                (click)="sortChange.emit(column.key)"
+              >
+                <span>{{ column.label }}</span>
+                @if (sortKey() === column.key) {
+                  <ph-icon
+                    [name]="sortDir() === 'asc' ? 'arrow-up' : 'arrow-down'"
+                    [size]="14"
+                  />
+                }
+              </button>
+            } @else {
+              <span>{{ column.label }}</span>
+            }
+          </th>
+        }
+        <th scope="col" class="data-table__sticky">
+          @if (fitState() === 'needs') {
+            <button
+              type="button"
+              class="data-table__fit"
+              aria-label="Ajustar as colunas à largura disponível"
+              title="Ajustar as colunas à largura disponível"
+              (click)="fitColumns()"
+            >
+              <ph-icon name="arrows-in-line-horizontal" [size]="20" />
+            </button>
+          }
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track track($index, row)) {
+        <tr
+          class="data-table__tr"
+          [class.data-table__tr--clickable]="clickable()"
+          [class.data-table__tr--finished]="stateOf(row) === 'finished'"
+          [class.data-table__tr--picked]="stateOf(row) === 'picked'"
+          [attr.aria-selected]="
+            selectable() ? (stateOf(row) === 'picked' ? 'true' : 'false') : null
+          "
+          (click)="rowClick.emit(row)"
+        >
+          @for (column of columns(); track column.key) {
+            <td>
+              @if (cell(); as definition) {
+                <ng-container
+                  [ngTemplateOutlet]="definition.template"
+                  [ngTemplateOutletContext]="{
+                    $implicit: row,
+                    key: column.key,
+                  }"
+                />
+              }
+            </td>
+          }
+          <td class="data-table__cell-action data-table__sticky">
+            @if (action(); as definition) {
+              <ng-container
+                [ngTemplateOutlet]="definition.template"
+                [ngTemplateOutletContext]="{ $implicit: row }"
+              />
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

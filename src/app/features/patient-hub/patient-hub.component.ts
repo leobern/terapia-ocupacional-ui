@@ -11,6 +11,8 @@ import { EmptyCardComponent } from '../../shared/components/empty-card/empty-car
 import { PageContainerComponent } from '../../shared/components/page-container/page-container.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { SectionHeaderComponent } from '../../shared/components/section-header/section-header.component';
+import { type StateKind, stateKindOfError } from '../../shared/components/state-message/state-kind';
+import { StateMessageComponent } from '../../shared/components/state-message/state-message.component';
 import { TherapyTagComponent } from '../../shared/components/therapy-tag/therapy-tag.component';
 import { PhIconComponent } from '../../shared/icons/ph-icon/ph-icon.component';
 import { AiAssistantService } from '../../shared/services/ai-assistant.service';
@@ -101,6 +103,7 @@ export const DIAGNOSIS_FAILED_HINT =
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    StateMessageComponent,
     AvatarComponent,
     ClinicalTilesComponent,
     EmptyCardComponent,
@@ -442,6 +445,11 @@ export class PatientHubComponent implements OnInit {
     if (id !== null) {
       void this.router.navigate(['/patients', id, 'diagnosis']);
     }
+  }
+
+  /** Tipo do erro de tela: sem rede quando o navegador está offline; senão erro ao carregar. */
+  protected errorKind(): StateKind {
+    return stateKindOfError(null);
   }
 
   protected back(): void {

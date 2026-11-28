@@ -14,6 +14,8 @@ import {
 import { ButtonComponent } from '../../shared/components/button/button.component';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { InputChatAudioError, InputChatComponent } from '../../shared/components/input-chat/input-chat.component';
+import { type StateKind, stateKindOfError } from '../../shared/components/state-message/state-kind';
+import { StateMessageComponent } from '../../shared/components/state-message/state-message.component';
 import { ConnectivityService } from '../../shared/services/connectivity.service';
 import { NOW, ProfessionalProfileReader } from '../home/professional-profile';
 import {
@@ -44,7 +46,7 @@ type LoadState = 'loading' | 'ready' | 'error';
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonComponent, ConfirmDialogComponent, InputChatComponent],
+  imports: [ButtonComponent, ConfirmDialogComponent, InputChatComponent, StateMessageComponent],
   selector: 'app-patient-threads',
   styleUrl: './patient-messages.component.scss',
   templateUrl: './patient-messages.component.html',
@@ -57,6 +59,8 @@ export class PatientThreadsComponent {
   readonly countChange = output<number>();
 
   protected readonly state = signal<LoadState>('loading');
+  /** Tipo do erro: sem rede quando o navegador está offline; senão erro ao carregar. */
+  protected readonly errorKind = computed<StateKind>(() => stateKindOfError(null));
   protected readonly threads = signal<readonly MessageThread[]>([]);
   /** Rascunhos de resposta por thread (preservados em caso de falha). */
   protected readonly drafts = signal<Readonly<Record<string, string>>>({});

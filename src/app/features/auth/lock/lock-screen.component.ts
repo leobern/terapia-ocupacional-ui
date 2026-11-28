@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { AuthShellComponent } from '../../../shared/components/auth-shell/auth-shell.component';
@@ -44,6 +44,8 @@ export class LockScreenComponent implements OnInit {
   protected readonly isDesktop = inject(ViewportBreakpointService).isDesktop;
   /** Senha digitada (o campo é o `app-password-field`, com mostrar/ocultar). */
   protected readonly password = signal('');
+  /** Campos obrigatórios preenchidos: o CTA fica desabilitado até lá (padrão de formulário de tela). */
+  protected readonly canSubmit = computed(() => this.password() !== '');
 
   private readonly biometric = inject(BiometricAuth);
   private readonly verifier = inject(AccountPasswordVerifier);

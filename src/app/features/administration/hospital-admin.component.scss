@@ -11,13 +11,24 @@
   @include admin.page;
 }
 
-.hospitals__search {
-  @include admin.field-input;
+.hospitals__header-actions {
+  display: flex;
+  align-items: center;
+  gap: tokens.$space-8;
+}
 
-  border-radius: tokens.$radius-pill;
+// Busca: app-search-field. No desktop fica no cabeçalho, ao lado do CTA; no mobile, logo abaixo dele.
+.hospitals__search-header {
+  display: none;
 
   @include breakpoints.md {
-    width: 360px;
+    display: block;
+  }
+}
+
+.hospitals__search-mobile {
+  @include breakpoints.md {
+    display: none;
   }
 }
 
@@ -31,6 +42,10 @@
   border-radius: tokens.$radius-md;
   background: tokens.c(surface);
   list-style: none;
+
+  @include breakpoints.md {
+    display: none;
+  }
 }
 
 .hospitals__item {

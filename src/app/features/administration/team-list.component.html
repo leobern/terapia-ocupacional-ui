@@ -1,46 +1,32 @@
 <app-page-container>
   <div class="team">
+    <!-- Figma Equipe · Desktop · 1 (4856:16372): busca ao lado do CTA principal, depois sino e atalhos. -->
     <app-page-header
       icon="identification-badge"
       title="Equipe"
       [subtitle]="subtitle()"
     >
       <div pageHeaderActions class="team__header-actions">
-        <app-button
-          size="md"
-          kind="secondary"
-          label="Hospitais"
-          (click)="openHospitals()"
-        />
+        <div class="team__search-header">
+          <app-search-field
+            placeholder="Buscar nome ou e-mail"
+            [(value)]="search"
+          />
+        </div>
         <app-button
           size="md"
           label="+ Convidar pessoa"
-          (click)="inviteOpen.set(true)"
+          (click)="openInvite()"
         />
       </div>
     </app-page-header>
 
-    <div class="team__toolbar">
-      <input
-        class="team__search"
-        type="search"
+    <!-- Mobile: o cabeçalho não comporta a busca, ela vem logo abaixo. -->
+    <div class="team__search-mobile">
+      <app-search-field
         placeholder="Buscar nome ou e-mail"
-        aria-label="Buscar nome ou e-mail"
-        [value]="search()"
-        (input)="onSearch($event)"
+        [(value)]="search"
       />
-      <div class="team__filters" role="group" aria-label="Situação">
-        @for (filter of filters; track filter.key) {
-          <button
-            type="button"
-            class="team__chip"
-            [attr.aria-pressed]="situation() === filter.key"
-            (click)="situation.set(filter.key)"
-          >
-            {{ filter.label }}
-          </button>
-        }
-      </div>
     </div>
 
     @if (actionError(); as message) {
@@ -52,104 +38,177 @@
         <p class="team__state" role="status">Carregando a equipe…</p>
       }
       @case ('error') {
-        <div class="team__state team__state--error" role="alert">
-          <p>Erro ao carregar a equipe.</p>
-          <button type="button" class="team__retry" (click)="load()">
-            Tentar novamente
-          </button>
-        </div>
+        <app-state-message
+          layout="page"
+          subject="a equipe"
+          [kind]="errorKind()"
+          (action)="load()"
+        />
       }
       @default {
-        <div class="team__table" role="table" aria-label="Equipe">
-          <div class="team__row team__row--head" role="row">
-            <span role="columnheader">Pessoa</span>
-            <span role="columnheader">Papel</span>
-            <span role="columnheader">Hospitais</span>
-            <span role="columnheader">Convidado por</span>
-            <span role="columnheader">Situação</span>
-            <span role="columnheader"></span>
-          </div>
-          @for (
-            member of visible();
-            track member.usuarioId ?? 'c' + member.conviteId
-          ) {
-            <div
-              class="team__row"
-              role="row"
-              [class.team__row--link]="member.usuarioId !== null"
-            >
-              <button
-                type="button"
-                class="team__person"
-                role="cell"
-                [disabled]="member.usuarioId === null"
-                (click)="open(member)"
-              >
-                <app-user-avatar
-                  [userId]="member.usuarioId"
-                  [name]="member.nome"
-                  [hasPhoto]="member.temFoto"
+        @if (visible().length === 0) {
+          <!-- Estado vazio do sistema (app-state-message): card centralizado, sem tabela. -->
+          @if (search().trim() !== '') {
+            <app-state-message
+              kind="search"
+              layout="card"
+              title="Nenhuma pessoa encontrada"
+              text="Confira o nome ou o e-mail, ou convide essa pessoa para a equipe."
+              (action)="search.set('')"
+            />
+          } @else {
+            <app-state-message
+              kind="empty"
+              layout="card"
+              icon="users-three"
+              title="Sua equipe ainda está vazia"
+              text="Convide profissionais por e-mail para eles entrarem no Conductia e acessarem os hospitais."
+              actionLabel="+ Convidar pessoa"
+              (action)="openInvite()"
+            />
+          }
+        } @else {
+          <!-- Desktop: a tabela do sistema (app-data-table, a mesma de Pacientes). Mobile: lista de cards. -->
+          <app-data-table
+            ariaLabel="Equipe"
+            [columns]="columns"
+            [rows]="visible()"
+            [rowKey]="rowKey"
+            [sortKey]="sort.key()"
+            [sortDir]="sort.dir()"
+            (sortChange)="sort.toggle($event)"
+            (rowClick)="open($any($event))"
+          >
+            <ng-template let-member let-key="key" appDataTableCell>
+              @switch (key) {
+                @case ('name') {
+                  <span class="team__person">
+                    <app-user-avatar
+                      [userId]="member.usuarioId"
+                      [name]="member.nome"
+                      [hasPhoto]="member.temFoto"
+                    />
+                    <span class="team__name">{{ member.nome }}</span>
+                  </span>
+                }
+                @case ('role') {
+                  <span>{{ roleLabel(member) }}</span>
+                }
+                @case ('hospitals') {
+                  <span>{{ hospitalsLabel(member) }}</span>
+                }
+                @case ('email') {
+                  <span class="team__strong">{{ member.email }}</span>
+                }
+                @case ('access') {
+                  <span class="team__strong">{{
+                    lastAccessLabel(member)
+                  }}</span>
+                }
+                @case ('invitedBy') {
+                  <span class="team__accent">{{
+                    member.convidadoPor ?? '—'
+                  }}</span>
+                }
+                @case ('status') {
+                  <span
+                    class="team__status"
+                    [attr.data-status]="member.situacao"
+                    >{{ statusLabel(member) }}</span
+                  >
+                  @if (member.situacao === 'CONVIDADO') {
+                    <span class="team__invite-actions">
+                      <button
+                        type="button"
+                        class="team__link"
+                        (click)="$event.stopPropagation(); resend(member)"
+                      >
+                        Reenviar
+                      </button>
+                      <button
+                        type="button"
+                        class="team__link"
+                        (click)="$event.stopPropagation(); cancel(member)"
+                      >
+                        Cancelar
+                      </button>
+                    </span>
+                  }
+                }
+              }
+            </ng-template>
+            <ng-template let-member appDataTableAction>
+              @if (member.usuarioId !== null) {
+                <app-icon-button
+                  kind="primary"
+                  appearance="icon"
+                  size="small"
+                  icon="caret-right"
+                  [ariaLabel]="'Abrir ' + member.nome"
+                  (click)="$event.stopPropagation(); open(member)"
                 />
-                <span class="team__person-text">
-                  <span class="team__name">{{ member.nome }}</span>
-                  <span class="team__email">{{ member.email }}</span>
-                </span>
-              </button>
-              <span class="team__cell team__cell--role" role="cell">{{
-                roleLabels[member.papel]
-              }}</span>
-              <span class="team__cell" role="cell">{{
-                hospitalsLabel(member)
-              }}</span>
-              <span class="team__cell team__cell--muted" role="cell">{{
-                member.convidadoPor ?? '—'
-              }}</span>
-              <span class="team__cell" role="cell">
+              }
+            </ng-template>
+          </app-data-table>
+          <ul class="team__cards">
+            @for (
+              member of visible();
+              track member.usuarioId ?? 'c' + member.conviteId
+            ) {
+              <li class="team__card">
+                <button
+                  type="button"
+                  class="team__card-person"
+                  [disabled]="member.usuarioId === null"
+                  (click)="open(member)"
+                >
+                  <app-user-avatar
+                    [userId]="member.usuarioId"
+                    [name]="member.nome"
+                    [hasPhoto]="member.temFoto"
+                  />
+                  <span class="team__card-text">
+                    <span class="team__name">{{ member.nome }}</span>
+                    <span class="team__email">{{ member.email }}</span>
+                  </span>
+                </button>
                 <span
                   class="team__status"
                   [attr.data-status]="member.situacao"
-                  >{{ statusLabels[member.situacao] }}</span
+                  >{{ statusLabel(member) }}</span
                 >
-              </span>
-              <span class="team__cell team__cell--actions" role="cell">
                 @if (member.situacao === 'CONVIDADO') {
-                  <button
-                    type="button"
-                    class="team__link"
-                    (click)="resend(member)"
-                  >
-                    Reenviar
-                  </button>
-                  <button
-                    type="button"
-                    class="team__link"
-                    (click)="cancel(member)"
-                  >
-                    Cancelar
-                  </button>
+                  <span class="team__invite-actions">
+                    <button
+                      type="button"
+                      class="team__link"
+                      (click)="resend(member)"
+                    >
+                      Reenviar
+                    </button>
+                    <button
+                      type="button"
+                      class="team__link"
+                      (click)="cancel(member)"
+                    >
+                      Cancelar
+                    </button>
+                  </span>
                 } @else {
-                  <button
-                    type="button"
-                    class="team__link"
-                    [attr.aria-label]="'Abrir ' + member.nome"
+                  <app-icon-button
+                    kind="primary"
+                    appearance="icon"
+                    size="small"
+                    icon="caret-right"
+                    [ariaLabel]="'Abrir ' + member.nome"
                     (click)="open(member)"
-                  >
-                    Abrir
-                  </button>
+                  />
                 }
-              </span>
-            </div>
-          } @empty {
-            <p class="team__state" role="status">Ninguém encontrado.</p>
-          }
-        </div>
+              </li>
+            }
+          </ul>
+        }
       }
     }
   </div>
 </app-page-container>
-
-<app-invite-panel
-  [open]="inviteOpen()"
-  (closed)="inviteOpen.set(false)"
-  (done)="load()"
-/>

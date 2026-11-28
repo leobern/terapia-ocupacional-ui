@@ -5,6 +5,8 @@ import { ButtonComponent } from '../../shared/components/button/button.component
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { IconButtonComponent } from '../../shared/components/icon-button/icon-button.component';
 import { PageContainerComponent } from '../../shared/components/page-container/page-container.component';
+import { type StateKind, stateKindOfError } from '../../shared/components/state-message/state-kind';
+import { StateMessageComponent } from '../../shared/components/state-message/state-message.component';
 import { ConnectivityService } from '../../shared/services/connectivity.service';
 import { HospitalContextService } from '../home/hospital-context.service';
 import { HospitalProfessional } from './professional-access.models';
@@ -28,13 +30,21 @@ const DEFAULT_ERROR = 'Não foi possível revogar o acesso. Nada foi alterado. T
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonComponent, ConfirmDialogComponent, IconButtonComponent, PageContainerComponent],
+  imports: [
+    ButtonComponent,
+    ConfirmDialogComponent,
+    IconButtonComponent,
+    PageContainerComponent,
+    StateMessageComponent,
+  ],
   selector: 'app-professional-access',
   styleUrl: './professional-access.component.scss',
   templateUrl: './professional-access.component.html',
 })
 export class ProfessionalAccessComponent implements OnInit {
   protected readonly professionals = signal<readonly HospitalProfessional[]>([]);
+  /** Tipo do erro, decidido pelo status da falha. */
+  protected readonly errorKind = signal<StateKind>('error');
   protected readonly state = signal<LoadState>('loading');
   protected readonly error = signal<string | null>(null);
   protected readonly pending = signal<HospitalProfessional | null>(null);
@@ -76,7 +86,8 @@ export class ProfessionalAccessComponent implements OnInit {
     try {
       this.professionals.set(await this.source.list(hospital.id));
       this.state.set('ready');
-    } catch {
+    } catch (failure) {
+      this.errorKind.set(stateKindOfError(failure));
       this.state.set('error');
     }
   }

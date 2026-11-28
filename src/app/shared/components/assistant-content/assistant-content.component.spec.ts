@@ -244,7 +244,8 @@ describe('AssistantContentComponent', () => {
     finishTyping();
 
     expect(el().querySelector('.fake-editor')?.textContent).toBe('Campos do editor');
-    expect(text('.assistant-content__hint')).toBe('Apoio do editor');
+    // O aviso de áudio do cadastro fica embaixo, acima do campo de mensagem (app.component), não sob a descrição.
+    expect(el().querySelector('.assistant-content__hint')).toBeNull();
     jasmine.clock().uninstall();
   });
 

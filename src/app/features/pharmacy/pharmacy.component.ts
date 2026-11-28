@@ -12,6 +12,8 @@ import { Router } from '@angular/router';
 
 import { PageContainerComponent } from '../../shared/components/page-container/page-container.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
+import { type StateKind, stateKindOfError } from '../../shared/components/state-message/state-kind';
+import { StateMessageComponent } from '../../shared/components/state-message/state-message.component';
 import { AiAssistantService } from '../../shared/services/ai-assistant.service';
 import {
   FormSubmitError,
@@ -37,7 +39,7 @@ type LoadStatus = 'loading' | 'ready' | 'error';
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageContainerComponent, PageHeaderComponent],
+  imports: [PageContainerComponent, PageHeaderComponent, StateMessageComponent],
   selector: 'app-pharmacy',
   styleUrl: './pharmacy.component.scss',
   templateUrl: './pharmacy.component.html',
@@ -45,6 +47,10 @@ type LoadStatus = 'loading' | 'ready' | 'error';
 export class PharmacyComponent implements OnInit {
   protected readonly hospital = inject(HospitalContextService).selected;
   protected readonly hospitalStatus = inject(HospitalContextService).status;
+  /** Tipo do erro de tela do catálogo, decidido pelo status da falha. */
+  protected readonly errorKind = signal<StateKind>('error');
+  /** A carga dos hospitais não traz status: sem rede quando o navegador está offline; senão erro ao carregar. */
+  protected readonly hospitalsErrorKind = computed<StateKind>(() => stateKindOfError(null));
   protected readonly unreadCount = signal(0);
   protected readonly status = signal<LoadStatus>('loading');
   protected readonly formulas = signal<readonly Formula[]>([]);
@@ -172,7 +178,8 @@ export class PharmacyComponent implements OnInit {
     try {
       this.formulas.set(await this.api.list(hospitalId));
       this.status.set('ready');
-    } catch {
+    } catch (failure) {
+      this.errorKind.set(stateKindOfError(failure));
       this.status.set('error');
     }
   }

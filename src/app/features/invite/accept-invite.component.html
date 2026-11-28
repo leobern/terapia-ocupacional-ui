@@ -43,7 +43,11 @@
             [value]="fullName()"
             (input)="onName($event)"
           />
-          <app-button htmlType="submit" label="Continuar" />
+          <app-button
+            htmlType="submit"
+            label="Continuar"
+            [disabled]="!nameFilled()"
+          />
         </form>
       }
       @case ('photo') {
@@ -82,7 +86,11 @@
             [invalid]="!!error()"
             [(value)]="password"
           />
-          <app-button htmlType="submit" label="Continuar" />
+          <app-button
+            htmlType="submit"
+            label="Continuar"
+            [disabled]="!passwordFilled()"
+          />
         </form>
       }
       @case ('confirm') {
@@ -101,7 +109,11 @@
             [invalid]="!!error()"
             [(value)]="confirmation"
           />
-          <app-button htmlType="submit" label="Criar minha conta" />
+          <app-button
+            htmlType="submit"
+            label="Criar minha conta"
+            [disabled]="!confirmationFilled()"
+          />
         </form>
       }
     }

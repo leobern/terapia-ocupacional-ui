@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, type OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, type OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { Role, SessionRoleReader } from '../../shared/auth/session-role';
@@ -8,10 +8,15 @@ import { CardNotifyComponent } from '../../shared/components/card-notify/card-no
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { PageContainerComponent } from '../../shared/components/page-container/page-container.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
+import { type StateKind, stateKindOfError } from '../../shared/components/state-message/state-kind';
+import { StateMessageComponent } from '../../shared/components/state-message/state-message.component';
 import { UserAvatarComponent } from '../../shared/components/user-avatar/user-avatar.component';
+import { AiAssistantService } from '../../shared/services/ai-assistant.service';
+import { type ScreenAction, ScreenActionsService } from '../../shared/services/screen-actions.service';
+import { PERSON_CONTEXT } from '../../shared/services/screen-contexts';
 import { UserPhotoService } from '../../shared/services/user-photo.service';
 import {
-  AdminHospital,
+  actionErrorText,
   Interaction,
   INTERACTION_LABELS,
   PersonStatus,
@@ -21,8 +26,9 @@ import {
   UserRole,
 } from './administration.models';
 import { AdministrationApi } from './administration-api';
-import { ProfileEditPanelComponent } from './profile-edit-panel.component';
-import { SidePanelComponent } from './side-panel.component';
+import { LinkEditorComponent } from './link-editor.component';
+import { ProfileEditorComponent } from './profile-editor.component';
+import { RoleEditorComponent } from './role-editor.component';
 
 type LoadStatus = 'loading' | 'ready' | 'error';
 
@@ -37,12 +43,6 @@ const DATE_TIME = new Intl.DateTimeFormat('pt-BR', {
 function formatDate(value: string): string {
   return DATE.format(new Date(value));
 }
-
-const ERROR_TEXT: Readonly<Record<number, string>> = {
-  0: 'Não foi possível concluir a ação. Tente novamente.',
-  403: 'Você não tem permissão para esta ação.',
-  409: 'Não foi possível: a regra do sistema impede esta ação (por exemplo, o último administrador).',
-};
 
 function invitedByText(name: string | null, when: string | null): string | null {
   if (name === null) {
@@ -97,8 +97,7 @@ type Confirm = { readonly kind: 'unlink'; readonly link: LinkView } | { readonly
     ConfirmDialogComponent,
     PageContainerComponent,
     PageHeaderComponent,
-    ProfileEditPanelComponent,
-    SidePanelComponent,
+    StateMessageComponent,
     UserAvatarComponent,
   ],
   selector: 'app-person-detail',
@@ -112,16 +111,10 @@ export class PersonDetailComponent implements OnInit {
   readonly photoUrl = signal<string | null>(null);
   readonly confirm = signal<Confirm>(null);
   readonly error = signal<string | null>(null);
-  readonly linkPanelOpen = signal(false);
-  readonly rolePanelOpen = signal(false);
-  readonly editOpen = signal(false);
-  readonly availableHospitals = signal<readonly AdminHospital[]>([]);
-  readonly newHospitalId = signal<number | null>(null);
-  readonly newHospitalRole = signal<'PROFISSIONAL' | 'GESTOR'>('PROFISSIONAL');
-  readonly newRole = signal<UserRole>('TERAPEUTA');
+  /** Tipo do erro de tela da carga, decidido pelo status da falha. */
+  readonly errorKind = signal<StateKind>('error');
   readonly roleLabels = ROLE_LABELS;
   readonly statusLabels = STATUS_LABELS;
-  readonly roleKeys = Object.keys(ROLE_LABELS) as UserRole[];
 
   /** `/profile`: o próprio usuário (edita os dados; não administra vínculos). */
   readonly isSelf: boolean;
@@ -144,6 +137,8 @@ export class PersonDetailComponent implements OnInit {
 
   private readonly api = inject(AdministrationApi);
   private readonly router = inject(Router);
+  private readonly assistant = inject(AiAssistantService);
+  private readonly screenActions = inject(ScreenActionsService);
   private readonly photos = inject(UserPhotoService);
   private readonly routeId: number | null;
 
@@ -152,6 +147,23 @@ export class PersonDetailComponent implements OnInit {
 
     this.isSelf = route.snapshot.data['self'] === true;
     this.routeId = Number(route.snapshot.paramMap.get('id')) || null;
+    // Atalhos da tela (padrão de cadastro): as mesmas ações dos botões do cabeçalho e do card de vínculos.
+    effect(onCleanup => {
+      onCleanup(this.screenActions.registerContext(PERSON_CONTEXT));
+    });
+    effect(onCleanup => {
+      const person = this.person();
+      let actions: readonly ScreenAction[] = [];
+
+      if (person !== null) {
+        if (this.isSelf) {
+          actions = [this.profileAction()];
+        } else {
+          actions = this.isAdmin ? [this.linkAction(), this.roleAction()] : [this.linkAction()];
+        }
+      }
+      onCleanup(this.screenActions.register(actions));
+    });
   }
 
   async ngOnInit(): Promise<void> {
@@ -213,8 +225,9 @@ export class PersonDetailComponent implements OnInit {
       }
       await this.loadPhoto();
       this.status.set('ready');
-    } catch {
+    } catch (failure) {
       this.person.set(null);
+      this.errorKind.set(stateKindOfError(failure));
       this.status.set('error');
     }
   }
@@ -260,48 +273,19 @@ export class PersonDetailComponent implements OnInit {
 
   // ----- ações do ADMIN/GESTOR ---------------------------------------------------------------
 
-  async openLinkPanel(): Promise<void> {
+  /** "Adicionar hospital": cadastro conversacional no painel lateral (100%, logo da IA, texto digitado, cards depois). */
+  openLinkEditor(): void {
     this.error.set(null);
-    this.newHospitalId.set(null);
-    this.newHospitalRole.set('PROFISSIONAL');
-    this.linkPanelOpen.set(true);
-    try {
-      const have = new Set((this.person() as PersonView).links.map(l => l.hospitalId));
-
-      this.availableHospitals.set((await this.api.listHospitals()).filter(h => h.ativo && !have.has(h.id)));
-    } catch {
-      this.error.set('Não foi possível carregar os hospitais.');
-    }
+    this.assistant.openAction(this.linkAction());
   }
 
-  async addLink(): Promise<void> {
-    const hospitalId = this.newHospitalId();
-
-    if (hospitalId === null) {
-      return;
-    }
-    const person = this.person() as PersonView;
-
-    await this.run(async () => {
-      await this.api.link(person.id, hospitalId, this.newHospitalRole());
-      this.linkPanelOpen.set(false);
-    });
+  openRoleEditor(): void {
+    this.error.set(null);
+    this.assistant.openAction(this.roleAction());
   }
 
-  openRolePanel(): void {
-    this.newRole.set((this.person() as PersonView).role);
-    this.rolePanelOpen.set(true);
-  }
-
-  async changeRole(): Promise<void> {
-    const person = this.person();
-
-    if (person !== null) {
-      await this.run(async () => {
-        await this.api.changeRole(person.id, this.newRole());
-        this.rolePanelOpen.set(false);
-      });
-    }
+  openProfileEditor(): void {
+    this.assistant.openAction(this.profileAction());
   }
 
   async reactivate(): Promise<void> {
@@ -322,20 +306,13 @@ export class PersonDetailComponent implements OnInit {
     );
   }
 
-  async profileSaved(): Promise<void> {
-    this.editOpen.set(false);
-    await this.load();
-  }
-
   private async run(action: () => Promise<unknown>): Promise<void> {
     this.error.set(null);
     try {
       await action();
       await this.load();
     } catch (error) {
-      const status = (error as { status?: number }).status;
-
-      this.error.set(ERROR_TEXT[status ?? 0] ?? ERROR_TEXT[0]);
+      this.error.set(actionErrorText(error));
     }
   }
 
@@ -343,5 +320,53 @@ export class PersonDetailComponent implements OnInit {
     const person = this.person();
 
     this.photoUrl.set(person?.hasPhoto ? await this.photos.url(person.id) : null);
+  }
+
+  private linkAction(): ScreenAction {
+    const person = this.person() as PersonView;
+
+    return {
+      editor: {
+        component: LinkEditorComponent,
+        description: `Escolha o hospital em que ${this.firstName()} vai atuar. O vínculo já nasce aprovado.`,
+        inputs: {
+          canAppointManager: this.isAdmin,
+          linked: (): void => void this.load(),
+          linkedHospitalIds: person.links.map(l => l.hospitalId),
+          personId: person.id,
+        },
+        title: 'Adicionar hospital',
+      },
+      id: 'person-link',
+      label: 'Adicionar hospital',
+    };
+  }
+
+  private roleAction(): ScreenAction {
+    const person = this.person() as PersonView;
+
+    return {
+      editor: {
+        component: RoleEditorComponent,
+        description: 'O papel define o que a pessoa pode ver e fazer no sistema.',
+        inputs: { changed: (): void => void this.load(), currentRole: person.role, personId: person.id },
+        title: 'Mudar papel',
+      },
+      id: 'person-role',
+      label: 'Mudar papel',
+    };
+  }
+
+  private profileAction(): ScreenAction {
+    return {
+      editor: {
+        component: ProfileEditorComponent,
+        description: 'Atualize os seus dados e a sua foto.',
+        inputs: { profile: this.person(), saved: (): void => void this.load() },
+        title: 'Editar perfil',
+      },
+      id: 'person-profile',
+      label: 'Editar perfil',
+    };
   }
 }

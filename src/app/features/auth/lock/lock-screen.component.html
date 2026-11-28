@@ -1,6 +1,6 @@
 <!-- Figma "Conductia - V1", seção 12, tela 15 (bloqueio por inatividade): cadeado sobre o logo, só o ícone no cabeçalho. -->
 <app-auth-shell
-  logoIcon="lock-key"
+  logoIcon="lock-simple"
   [title]="i18n.t('lock.title')"
   [text]="
     i18n.t(mode() === 'password' ? 'lock.passwordMessage' : 'lock.message')
@@ -61,7 +61,7 @@
         <app-button
           htmlType="submit"
           [fullWidth]="!isDesktop()"
-          [disabled]="busy()"
+          [disabled]="busy() || !canSubmit()"
           [label]="i18n.t('lock.unlock')"
         />
       </div>

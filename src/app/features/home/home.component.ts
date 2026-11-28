@@ -21,6 +21,8 @@ import { CardNotifyComponent } from '../../shared/components/card-notify/card-no
 import { CardPatientsComponent } from '../../shared/components/card-patients/card-patients.component';
 import { IconButtonComponent } from '../../shared/components/icon-button/icon-button.component';
 import { PageContainerComponent } from '../../shared/components/page-container/page-container.component';
+import { type StateKind, stateKindOfError } from '../../shared/components/state-message/state-kind';
+import { StateMessageComponent } from '../../shared/components/state-message/state-message.component';
 import { TagComponent } from '../../shared/components/tag/tag.component';
 import { ClickOutsideDirective } from '../../shared/directives/click-outside.directive';
 import { PhIconComponent } from '../../shared/icons/ph-icon/ph-icon.component';
@@ -83,6 +85,7 @@ function formatTodayLabel(): string {
     CardPatientsComponent,
     ClickOutsideDirective,
     HomeErrorComponent,
+    StateMessageComponent,
     HomeSkeletonComponent,
     IconButtonComponent,
     PageContainerComponent,
@@ -110,6 +113,10 @@ export class HomeComponent implements OnInit, OnDestroy {
   readonly data = signal<HomeData | null>(null);
   /** Dados exibidos podem estar desatualizados; troca de hospital indisponível. */
   readonly stale = signal(false);
+  /** A falha dos dados foi 403 sem revogação: falta acesso ao hospital (não é conexão). */
+  readonly forbidden = signal(false);
+  /** Tipo do erro de tela da Home (sem acesso, sem conexão ou erro ao carregar), decidido pelo status da falha. */
+  readonly errorKind = signal<StateKind>('error');
   readonly loading = signal(false);
   readonly controlsEnabled = computed(() => !this.stale());
   /** Notificações da grade (após o card fixo), da mais recente para a mais antiga (US-003-3-01). */
@@ -300,9 +307,11 @@ export class HomeComponent implements OnInit, OnDestroy {
     try {
       this.data.set(await this.source.load());
       this.stale.set(false);
+      this.forbidden.set(false);
       this.state.setStatus('success');
-    } catch {
+    } catch (failure) {
       if (this.data() === null) {
+        this.errorKind.set(stateKindOfError(failure));
         this.state.setStatus('error');
       } else {
         this.stale.set(true);
@@ -398,11 +407,15 @@ export class HomeComponent implements OnInit, OnDestroy {
         this.nextCursor.set(page.nextCursor);
       }
     } catch (failure) {
+      const denied = (failure as { status?: number }).status === 403;
+
       // 403 também é "sem permissão": só vira revogação se o vínculo constar como REVOGADO (US-001-2-04, Cenário 2).
-      if ((failure as { status?: number }).status === 403 && (await this.revocation.isRevoked(hospitalId))) {
+      if (denied && (await this.revocation.isRevoked(hospitalId))) {
         this.context.revokeAccess(hospitalId);
       } else if (generation === this.feedGeneration) {
-        // Falha do primeiro lote: sem erro genérico (isso é do `refresh()`); sinaliza dados desatualizados.
+        // Falha do primeiro lote: sem erro genérico (isso é do `refresh()`); sinaliza dados desatualizados. Com 403 o
+        // aviso diz que falta acesso, em vez de "sem conexão".
+        this.forbidden.set(denied);
         this.stale.set(true);
       }
     }

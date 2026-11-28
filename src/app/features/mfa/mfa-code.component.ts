@@ -25,6 +25,8 @@ type MfaCodeError = 'invalid-code' | 'locked' | 'expired' | 'network-error' | 'r
 export class MfaCodeComponent implements OnInit {
   protected readonly i18n = inject(I18nService);
   protected readonly code = signal('');
+  /** Campos obrigatórios preenchidos: o CTA fica desabilitado até lá (padrão de formulário de tela). */
+  protected readonly canSubmit = computed(() => this.code().trim() !== '');
   protected readonly useRecovery = signal(false);
   protected readonly loading = signal(false);
   protected readonly error = signal<MfaCodeError | null>(null);

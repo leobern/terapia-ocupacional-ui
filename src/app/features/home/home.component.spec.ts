@@ -646,6 +646,10 @@ describe('HomeComponent', () => {
       expect(TestBed.inject(HospitalContextService).selected()).toEqual(HOSPITALS[0]);
       expect(TestBed.inject(HospitalContextService).hospitals()).toEqual([...HOSPITALS]);
       expect(fixture.componentInstance.stale()).toBeTrue();
+      // 403 não é problema de conexão: o aviso diz que falta acesso.
+      expect(fixture.componentInstance.forbidden()).toBeTrue();
+      expect(q('.home__stale-banner')?.textContent).toContain('não tem acesso aos dados deste hospital');
+      expect(q('.home__stale-banner')?.textContent).not.toContain('Sem conexão');
     });
 
     it('flags stale data (without the generic error) when the first batch fails', async () => {

@@ -4,6 +4,8 @@ import { Injectable, type Signal, signal } from '@angular/core';
 export interface EditorAction {
   readonly id: string;
   readonly label: string;
+  /** Ação principal do cadastro (ex.: "Salvar"): chip preenchido; as demais são o chip outline. */
+  readonly primary?: boolean;
 }
 
 /** O que o rodapé do painel precisa saber do editor aberto. */

@@ -1,0 +1,209 @@
+@use '../../styles/tokens';
+@use '../../styles/breakpoints';
+@use '../../styles/typography';
+
+// A tabela do sistema, portada da lista de Pacientes (Figma "Pacientes · Desktop"): só no desktop; no mobile cada tela
+// mostra a sua lista de cards.
+:host {
+  display: none;
+}
+
+@include breakpoints.md {
+  :host {
+    display: block;
+  }
+}
+
+.data-table {
+  // O z-index da coluna fixa fica contido na tabela: não pode vazar por cima da sidebar de cadastro aberta.
+  isolation: isolate;
+  overflow: auto hidden;
+  border: 1px solid tokens.c(border);
+  border-radius: tokens.$radius-md;
+  background: tokens.c(surface);
+}
+
+.data-table__table {
+  width: 100%;
+  min-width: 1180px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  color: tokens.c(content-1);
+
+  @include typography.body-md;
+
+  th {
+    position: relative;
+    height: 48px;
+    padding: tokens.$space-12 tokens.$space-16 tokens.$space-12 tokens.$space-24;
+    background: tokens.c(surface-2);
+    color: tokens.c(content-4);
+    text-align: left;
+    // Cabeçalho também quebra em até 2 linhas, sem invadir a coluna vizinha.
+    overflow: hidden;
+    overflow-wrap: break-word;
+
+    @include typography.label-md;
+  }
+
+  td {
+    min-height: 64px;
+    height: 64px;
+    padding: tokens.$space-12 tokens.$space-16 tokens.$space-12 tokens.$space-24;
+    border-top: 1px solid tokens.c(border);
+    vertical-align: middle;
+    // Texto da tabela: quebra em até 2 linhas (o conteúdo de cada tela aplica as reticências).
+    overflow-wrap: anywhere;
+  }
+}
+
+// Larguras vêm do componente (ajustáveis pelo usuário); só a coluna da seta é fixa.
+.data-table__col-action {
+  width: 72px;
+}
+
+// Última coluna (botão da seta) fixa à direita, com borda à esquerda: deixa claro que a tabela rola.
+.data-table__sticky {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  background: tokens.c(surface);
+}
+
+// Com rolagem horizontal: raio inferior de 8px e barra com 8px de respiro interno (barra de 24px,
+// polegar de 8px). Sem rolagem, o card volta ao normal. As propriedades padrão do `*` global são
+// desligadas aqui para o estilo `::-webkit-scrollbar` valer.
+.data-table--scrolls {
+  border-bottom-left-radius: tokens.$radius-xs;
+  border-bottom-right-radius: tokens.$radius-xs;
+  scrollbar-color: auto;
+  scrollbar-width: auto;
+
+  &::-webkit-scrollbar {
+    height: 24px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    border: 8px solid transparent;
+    border-radius: tokens.$radius-pill;
+    background: tokens.c(border-2);
+    background-clip: content-box;
+  }
+
+  &::-webkit-scrollbar-thumb:hover {
+    background: tokens.c(content-5);
+    background-clip: content-box;
+  }
+}
+
+// A borda à esquerda só aparece quando a tabela ganha rolagem horizontal.
+.data-table--scrolls .data-table__sticky {
+  box-shadow: inset 1px 0 0 tokens.c(border);
+}
+
+.data-table__table th.data-table__sticky {
+  position: sticky;
+  background: tokens.c(surface-2);
+}
+
+.data-table__tr--clickable {
+  cursor: pointer;
+}
+
+.data-table__tr:hover {
+  background: tokens.c(surface-2);
+
+  .data-table__sticky {
+    background: tokens.c(surface-2);
+  }
+}
+
+// Escolhida (ex.: pacientes do turno): fundo cinza em toda a linha.
+.data-table__tr--picked td {
+  background: tokens.c(surface-2);
+}
+
+// Finalizado no dia: linha em preto e branco e levemente esmaecida; o rótulo da tela garante a distinção sem cor.
+.data-table__tr--finished {
+  filter: grayscale(1);
+  opacity: 0.75;
+}
+
+// Título clicável: cursor de mão só sobre o nome; a seta aparece na coluna ordenada.
+.data-table__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: tokens.$space-4;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+
+  ph-icon {
+    flex: none;
+    color: tokens.c(content-1);
+  }
+}
+
+// Divisória de coluna ajustável: alça invisível no cabeçalho (cursor de redimensionar). No hover do cabeçalho a linha
+// de divisória surge com fade e segue a coluna inteira (`data-line`).
+.data-table__resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 12px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 2px 0 0 tokens.c(secondary);
+  }
+}
+
+.data-table__table th,
+.data-table__table td {
+  transition: box-shadow 0.2s ease;
+}
+
+@for $i from 2 through 13 {
+  .data-table__table[data-line='#{$i}'] tr > :nth-child(#{$i}) {
+    box-shadow: inset 1px 0 0 tokens.c(border-2);
+  }
+
+  .data-table__table[data-line='#{$i}'][data-resizing] tr > :nth-child(#{$i}) {
+    box-shadow: inset 2px 0 0 tokens.c(secondary);
+  }
+}
+
+// Botão de ajustar colunas, no canto fixo do cabeçalho.
+.data-table__fit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: tokens.$radius-pill;
+  background: transparent;
+  color: tokens.c(content-4);
+  cursor: pointer;
+
+  &:hover {
+    background: tokens.c(surface);
+    color: tokens.c(content-1);
+  }
+}
+
+.data-table__table td.data-table__cell-action,
+.data-table__table th.data-table__sticky {
+  padding-right: 0;
+  padding-left: 0;
+  text-align: center;
+}

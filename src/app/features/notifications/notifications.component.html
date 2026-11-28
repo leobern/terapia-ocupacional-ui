@@ -11,21 +11,12 @@
 
     @switch (status()) {
       @case ('error') {
-        <div class="notifications__error">
-          <ph-icon name="wifi-slash" [size]="48" />
-          <p class="notifications__error-title">Erro ao carregar os dados</p>
-          <p>
-            Verifique sua conexão de internet e tente novamente em alguns
-            instantes.
-          </p>
-          <app-icon-button
-            kind="primary"
-            appearance="solid"
-            icon="arrow-clockwise"
-            ariaLabel="Tentar novamente"
-            (click)="onRetry()"
-          />
-        </div>
+        <app-state-message
+          layout="page"
+          subject="as notificações"
+          [kind]="errorKind()"
+          (action)="onRetry()"
+        />
       }
       @default {
         @if (resolveErrorMessage(); as message) {
@@ -38,11 +29,13 @@
           (touchend)="onTouchEnd($event)"
         >
           @if (isEmpty()) {
-            <div class="notifications__empty" role="status">
-              <ph-icon name="bell" [size]="48" />
-              <p class="notifications__empty-title">{{ emptyTitle }}</p>
-              <p class="notifications__empty-text">{{ emptyText }}</p>
-            </div>
+            <app-state-message
+              kind="empty"
+              layout="card"
+              icon="bell"
+              [title]="emptyTitle"
+              [text]="emptyText"
+            />
           }
 
           @if (pendingItems().length > 0) {

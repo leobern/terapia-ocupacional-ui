@@ -1,15 +1,19 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { AiAssistantService } from '../../shared/services/ai-assistant.service';
+import { AssistantEditorController } from '../../shared/services/assistant-editor-controller.service';
 import { UserPhotoService } from '../../shared/services/user-photo.service';
 import { ApiSpy, createApiSpy } from './administration.testing';
 import { AdministrationApi } from './administration-api';
-import { ProfileEditPanelComponent } from './profile-edit-panel.component';
+import { ProfileEditorComponent } from './profile-editor.component';
 
-describe('ProfileEditPanelComponent', () => {
+describe('ProfileEditorComponent', () => {
   let api: ApiSpy;
   let photos: jasmine.SpyObj<UserPhotoService>;
-  let fixture: ComponentFixture<ProfileEditPanelComponent>;
+  let fixture: ComponentFixture<ProfileEditorComponent>;
   let el: HTMLElement;
+  let saved: jasmine.Spy;
+  let closePanel: jasmine.Spy;
 
   const profile = { hasPhoto: false, id: 7, name: 'Rafael Dutra', phone: null, registry: 'CRM 1', specialty: null };
 
@@ -21,17 +25,20 @@ describe('ProfileEditPanelComponent', () => {
     photos.validate.and.returnValue(null);
     photos.upload.and.resolveTo();
     photos.remove.and.resolveTo();
+    saved = jasmine.createSpy('saved');
+    closePanel = jasmine.createSpy('closePanel');
     TestBed.configureTestingModule({
-      imports: [ProfileEditPanelComponent],
+      imports: [ProfileEditorComponent],
       providers: [
+        { provide: AiAssistantService, useValue: { closePanel } },
         { provide: AdministrationApi, useValue: api },
         { provide: UserPhotoService, useValue: photos },
       ],
     });
-    fixture = TestBed.createComponent(ProfileEditPanelComponent);
+    fixture = TestBed.createComponent(ProfileEditorComponent);
     el = fixture.nativeElement as HTMLElement;
     fixture.componentRef.setInput('profile', profile);
-    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('saved', saved);
     fixture.detectChanges();
   });
 
@@ -47,7 +54,7 @@ describe('ProfileEditPanelComponent', () => {
     input.dispatchEvent(new Event('input'));
   }
 
-  const save = (): HTMLElement => el.querySelectorAll('.edit__footer app-button button')[0] as HTMLElement;
+  const save = { click: (): void => TestBed.inject(AssistantEditorController).run('save') };
 
   function pick(file: File): void {
     const input = el.querySelector('[data-testid="photo-input"]') as HTMLInputElement;
@@ -59,10 +66,9 @@ describe('ProfileEditPanelComponent', () => {
   }
 
   it('aceita um perfil só com especialidade e telefone', () => {
+    fixture = TestBed.createComponent(ProfileEditorComponent);
+    el = fixture.nativeElement as HTMLElement;
     fixture.componentRef.setInput('profile', { ...profile, phone: '11', registry: null, specialty: 'X' });
-    fixture.componentRef.setInput('open', false);
-    fixture.detectChanges();
-    fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
 
     expect((el.querySelector('#edit-registry') as HTMLInputElement).value).toBe('');
@@ -75,14 +81,11 @@ describe('ProfileEditPanelComponent', () => {
   });
 
   it('salva os campos editados e avisa', async () => {
-    const saved = jasmine.createSpy('saved');
-
-    fixture.componentInstance.saved.subscribe(saved);
     type('#edit-name', 'Rafael D.');
     type('#edit-specialty', 'Nutrologia');
     type('#edit-registry', 'CRM 2');
     type('#edit-phone', '11 1');
-    save().click();
+    save.click();
     await settle();
 
     expect(api.saveProfile).toHaveBeenCalledWith({
@@ -92,12 +95,13 @@ describe('ProfileEditPanelComponent', () => {
       telefone: '11 1',
     });
 
-    expect(saved).toHaveBeenCalledWith(undefined);
+    expect(saved).toHaveBeenCalledWith();
+    expect(closePanel).toHaveBeenCalledWith();
   });
 
   it('exige o nome e mostra erro se o salvamento falhar', async () => {
     type('#edit-name', '  ');
-    save().click();
+    save.click();
     await settle();
 
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('Informe o seu nome');
@@ -105,7 +109,7 @@ describe('ProfileEditPanelComponent', () => {
 
     type('#edit-name', 'Ok');
     api.saveProfile.and.rejectWith(new Error('x'));
-    save().click();
+    save.click();
     await settle();
 
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('Não foi possível salvar');
@@ -140,6 +144,8 @@ describe('ProfileEditPanelComponent', () => {
   });
 
   it('remove a foto e avisa se falhar', async () => {
+    fixture = TestBed.createComponent(ProfileEditorComponent);
+    el = fixture.nativeElement as HTMLElement;
     fixture.componentRef.setInput('profile', { ...profile, hasPhoto: true });
     fixture.detectChanges();
     (el.querySelector('.edit__remove') as HTMLElement).click();
@@ -148,10 +154,9 @@ describe('ProfileEditPanelComponent', () => {
     expect(photos.remove).toHaveBeenCalledWith();
     expect(el.querySelector('.edit__remove')).toBeNull();
 
+    fixture = TestBed.createComponent(ProfileEditorComponent);
+    el = fixture.nativeElement as HTMLElement;
     fixture.componentRef.setInput('profile', { ...profile, hasPhoto: true });
-    fixture.componentRef.setInput('open', false);
-    fixture.detectChanges();
-    fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
     photos.remove.and.rejectWith(new Error('x'));
     (el.querySelector('.edit__remove') as HTMLElement).click();
@@ -160,13 +165,7 @@ describe('ProfileEditPanelComponent', () => {
     expect(el.textContent).toContain('Não foi possível remover a foto');
   });
 
-  it('expõe o id do perfil e fecha pelo Cancelar', () => {
-    const closed = jasmine.createSpy('closed');
-
-    fixture.componentInstance.closed.subscribe(closed);
-    (el.querySelectorAll('.edit__footer app-button button')[1] as HTMLElement).click();
-
-    expect(closed).toHaveBeenCalledWith(undefined);
+  it('expõe o id do perfil', () => {
     expect(fixture.componentInstance.id()).toBe(7);
   });
 });

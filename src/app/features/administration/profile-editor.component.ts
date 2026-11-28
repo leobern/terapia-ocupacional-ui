@@ -1,12 +1,12 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
 
-import { ButtonComponent } from '../../shared/components/button/button.component';
 import { UserAvatarComponent } from '../../shared/components/user-avatar/user-avatar.component';
+import { AiAssistantService } from '../../shared/services/ai-assistant.service';
+import { AssistantEditorController } from '../../shared/services/assistant-editor-controller.service';
 import { UserPhotoService } from '../../shared/services/user-photo.service';
 import { AdministrationApi } from './administration-api';
-import { SidePanelComponent } from './side-panel.component';
 
-/** Dados que o painel precisa para editar o perfil (subconjunto da tela de detalhe). */
+/** Dados que o editor precisa para editar o perfil (subconjunto da tela de detalhe). */
 export interface EditableProfile {
   readonly id: number;
   readonly name: string;
@@ -16,19 +16,21 @@ export interface EditableProfile {
   readonly hasPhoto: boolean;
 }
 
-/** Editar o meu perfil: nome, especialidade, telefone, registro profissional e foto (JPEG, PNG ou WebP, até 2 MB). */
+/**
+ * Editar o meu perfil no painel lateral conversacional (Thiago, 2026-11-28): nome, especialidade, telefone, registro
+ * profissional e foto (JPEG, PNG ou WebP, até 2 MB). "Salvar" é o chip principal acima do campo de mensagem.
+ */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonComponent, SidePanelComponent, UserAvatarComponent],
-  selector: 'app-profile-edit-panel',
-  styleUrl: './profile-edit-panel.component.scss',
-  templateUrl: './profile-edit-panel.component.html',
+  imports: [UserAvatarComponent],
+  selector: 'app-profile-editor',
+  styleUrl: './profile-editor.component.scss',
+  templateUrl: './profile-editor.component.html',
 })
-export class ProfileEditPanelComponent {
-  readonly open = input.required<boolean>();
+export class ProfileEditorComponent {
   readonly profile = input<EditableProfile | null>(null);
-  readonly closed = output();
-  readonly saved = output();
+  /** Chamado depois de salvar, para a tela recarregar. */
+  readonly saved = input<(() => void) | null>(null);
 
   readonly name = signal('');
   readonly specialty = signal('');
@@ -40,12 +42,16 @@ export class ProfileEditPanelComponent {
 
   private readonly api = inject(AdministrationApi);
   private readonly photos = inject(UserPhotoService);
+  private readonly assistant = inject(AiAssistantService);
+  private readonly editor = inject(AssistantEditorController);
+  private seeded = false;
 
   constructor() {
     effect(() => {
       const current = this.profile();
 
-      if (this.open() && current) {
+      if (!this.seeded && current) {
+        this.seeded = true;
         this.name.set(current.name);
         this.specialty.set(current.specialty ?? '');
         this.phone.set(current.phone ?? '');
@@ -53,6 +59,15 @@ export class ProfileEditPanelComponent {
         this.hasPhoto.set(current.hasPhoto);
         this.error.set(null);
       }
+    });
+    effect(onCleanup => {
+      onCleanup(
+        this.editor.attach({
+          actions: signal([{ id: 'save', label: 'Salvar', primary: true }]),
+          placeholder: 'Escreva a sua mensagem',
+          run: (): void => void this.save(),
+        }),
+      );
     });
   }
 
@@ -113,7 +128,8 @@ export class ProfileEditPanelComponent {
         registroProfissional: this.registry(),
         telefone: this.phone(),
       });
-      this.saved.emit();
+      this.saved()?.();
+      this.assistant.closePanel();
     } catch {
       this.error.set('Não foi possível salvar. Tente novamente.');
     } finally {

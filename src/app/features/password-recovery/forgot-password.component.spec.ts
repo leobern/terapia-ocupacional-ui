@@ -35,7 +35,7 @@ describe('ForgotPasswordComponent', () => {
 
     input.value = value;
     input.dispatchEvent(new Event('input'));
-    submitButton()?.click();
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await fixture.whenStable();
     fixture.detectChanges();
   }
@@ -115,7 +115,7 @@ describe('ForgotPasswordComponent', () => {
     expect(el.querySelector('[role="status"]')).toBeNull();
 
     gateway.requestReset.and.resolveTo('sent');
-    submitButton()?.click();
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -163,6 +163,7 @@ describe('ForgotPasswordComponent (ações)', () => {
 
     input.value = 'medico@hospital.com';
     input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
     buttonByText('Enviar link')?.click();
     await fixture.whenStable();
     fixture.detectChanges();

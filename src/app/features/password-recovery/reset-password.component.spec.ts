@@ -47,7 +47,7 @@ describe('ResetPasswordComponent', () => {
     p.dispatchEvent(new Event('input'));
     c.value = confirmation;
     c.dispatchEvent(new Event('input'));
-    el.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await fixture.whenStable();
     fixture.detectChanges();
   }
@@ -171,7 +171,7 @@ describe('ResetPasswordComponent', () => {
     expect((el.querySelector('input') as HTMLInputElement).value).toBe('Senha12345');
 
     gateway.confirmReset.and.resolveTo('ok');
-    el.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await fixture.whenStable();
 
     expect(gateway.confirmReset).toHaveBeenCalledTimes(2);

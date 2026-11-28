@@ -27,12 +27,12 @@
             </p>
           }
           @case ('error') {
-            <p class="stays__status stays__status--warning" role="alert">
-              Não foi possível carregar o histórico de internações.
-            </p>
-            <button type="button" class="stays__retry" (click)="retry()">
-              Tentar novamente
-            </button>
+            <app-state-message
+              layout="inline"
+              subject="o histórico de internações"
+              [kind]="errorKind()"
+              (action)="retry()"
+            />
           }
           @case ('ready') {
             <span class="stays__ai-tag">

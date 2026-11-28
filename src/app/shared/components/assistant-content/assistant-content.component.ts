@@ -35,7 +35,7 @@ const ACTION_DESCRIPTIONS = {
 /** Linha pequena abaixo da descrição (como "Você também pode enviar via áudio." do Figma). */
 const ACTION_HINTS = {
   conversation: '',
-  editor: 'Você também pode enviar via áudio.',
+  editor: '',
   form: 'Você também pode enviar via áudio.',
   unavailable: '',
 } as const;
@@ -106,7 +106,8 @@ export class AssistantContentComponent {
         action?.form?.description ??
         action?.conversation?.description ??
         ACTION_DESCRIPTIONS[kind],
-      hint: action?.editor?.hint ?? ACTION_HINTS[kind],
+      // Cadastro por editor: o aviso de áudio vai embaixo, acima do campo de mensagem (app.component), não sob a descrição.
+      hint: view === 'editor' ? '' : (action?.editor?.hint ?? ACTION_HINTS[kind]),
       title: action?.editor?.title ?? action?.form?.title ?? action?.conversation?.title ?? action?.label ?? '',
     };
   });

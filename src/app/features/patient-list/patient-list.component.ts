@@ -1,26 +1,24 @@
 import { NgTemplateOutlet } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  type ElementRef,
-  inject,
-  NgZone,
-  OnInit,
-  signal,
-  untracked,
-  viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, OnInit, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { map, of } from 'rxjs';
 
 import { ButtonComponent } from '../../shared/components/button/button.component';
+import {
+  DataTableActionDirective,
+  DataTableCellDirective,
+  DataTableColumn,
+  DataTableComponent,
+  DataTableRowState,
+} from '../../shared/components/data-table/data-table.component';
 import { DateStripComponent } from '../../shared/components/date-strip/date-strip.component';
 import { GraphMetaComponent } from '../../shared/components/graph-meta/graph-meta.component';
 import { PageContainerComponent } from '../../shared/components/page-container/page-container.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
+import { SearchFieldComponent } from '../../shared/components/search-field/search-field.component';
+import { type StateKind, stateKindOfError } from '../../shared/components/state-message/state-kind';
+import { StateMessageComponent } from '../../shared/components/state-message/state-message.component';
 import { SwipeRowComponent } from '../../shared/components/swipe-row/swipe-row.component';
 import { TherapyTagComponent } from '../../shared/components/therapy-tag/therapy-tag.component';
 import { PhIconComponent } from '../../shared/icons/ph-icon/ph-icon.component';
@@ -93,31 +91,18 @@ function matchesTerm(p: PatientCard, term: string): boolean {
   return normalize(`${p.name} ${p.ward} ${p.bed} leito ${p.ward} leito ${p.bed}`).includes(term);
 }
 
-export type ColumnKey = 'name' | 'age' | 'therapy' | 'caloric' | 'protein' | 'location' | 'status';
+const patientKey = (patient: PatientCard): string => patient.id;
 
-/** Larguras padrão (px) da tabela do desktop; o usuário ajusta arrastando a divisória do cabeçalho. */
-const DEFAULT_WIDTHS: Readonly<Record<ColumnKey, number>> = {
-  age: 150,
-  caloric: 170,
-  location: 170,
-  name: 280,
-  protein: 170,
-  status: 200,
-  therapy: 120,
-};
-const MIN_WIDTH: Readonly<Record<ColumnKey, number>> = {
-  age: 110,
-  caloric: 130,
-  location: 130,
-  name: 180,
-  protein: 130,
-  status: 200,
-  therapy: 130,
-};
-const COLUMN_ORDER: readonly ColumnKey[] = ['name', 'age', 'therapy', 'caloric', 'protein', 'location', 'status'];
-const MAX_WIDTH = 560;
-const ACTION_COLUMN_WIDTH = 72;
-const KEY_STEP = 16;
+/** Colunas da tabela do desktop (larguras padrão e mínimas em px); o usuário ajusta arrastando a divisória. */
+const COLUMNS: readonly DataTableColumn[] = [
+  { key: 'name', label: 'Paciente', minWidth: 180, sortable: true, width: 280 },
+  { key: 'age', label: 'Idade / nascimento', minWidth: 110, sortable: true, width: 150 },
+  { key: 'therapy', label: 'Terapia', minWidth: 130, sortable: true, width: 120 },
+  { key: 'caloric', label: 'Meta calórica', minWidth: 130, sortable: true, width: 170 },
+  { key: 'protein', label: 'Meta proteica', minWidth: 130, sortable: true, width: 170 },
+  { key: 'location', label: 'Localização', minWidth: 130, sortable: true, width: 170 },
+  { key: 'status', label: 'Status', minWidth: 200, sortable: true, width: 200 },
+];
 
 export type SortKey = 'name' | 'age' | 'therapy' | 'caloric' | 'protein' | 'location' | 'status' | 'priority';
 export type SortDirection = 'asc' | 'desc';
@@ -188,12 +173,17 @@ const PULL_THRESHOLD = 80;
   imports: [
     ButtonComponent,
     NgTemplateOutlet,
+    DataTableActionDirective,
+    DataTableCellDirective,
+    DataTableComponent,
     DateStripComponent,
     FollowUpClosureSheetComponent,
     GraphMetaComponent,
     PageHeaderComponent,
     PageContainerComponent,
     PhIconComponent,
+    SearchFieldComponent,
+    StateMessageComponent,
     SwipeRowComponent,
     TherapyTagComponent,
   ],
@@ -220,32 +210,20 @@ export class PatientListComponent implements OnInit {
   readonly unreadCount = signal(0);
   /** Aviso (texto, não só cor) quando o encerramento é tentado sem conexão (Offline da US-004-1-08). */
   readonly offlineNotice = signal('');
+  /** Tipo do estado de erro de tela, decidido pelo status da falha (403 sem acesso; sem rede; erro). */
+  readonly errorKind = signal<StateKind>('error');
   /** Paciente do modal de encerramento aberto pelo swipe (FT-004-9); `null` = fechado. */
   readonly closureTarget = signal<ClosurePatient | null>(null);
-  /** Larguras das colunas (V1: só nesta sessão; a persistência por usuário fica para a V2 com o perfil). */
-  readonly widths = signal<Readonly<Record<ColumnKey, number>>>(DEFAULT_WIDTHS);
-  /** Largura fixada da coluna da seta depois do 1º arrasto (a tabela também estica essa coluna); `null` = a padrão. */
-  readonly actionWidth = signal<number | null>(null);
-  readonly resizing = signal<ColumnKey | null>(null);
-  /** Botão de ajustar: só aparece quando as colunas precisam de ajuste (usuário mexeu ou há rolagem). */
-  readonly fitState = signal<'needs' | 'fitted'>('fitted');
-  /** Coluna sob o mouse no cabeçalho: mostra a linha de divisória contínua. */
-  readonly hoverColumn = signal<ColumnKey | null>(null);
-  readonly lineIndex = computed(() => {
-    const dragging = this.resizing();
-
-    if (dragging !== null) {
-      return COLUMN_ORDER.indexOf(dragging) + 2;
+  readonly columns = COLUMNS;
+  readonly rowKey = patientKey;
+  /** Estado visual da linha na tabela: finalizado esmaece; escolhido (turno) pinta o fundo. */
+  readonly rowState = computed(() => (patient: PatientCard): DataTableRowState | null => {
+    if (patient.finished) {
+      return 'finished';
     }
-    const hovered = this.hoverColumn();
 
-    return hovered === null || hovered === 'name' ? null : COLUMN_ORDER.indexOf(hovered) + 1;
+    return this.turnMode() && this.picked().has(patient.id) ? 'picked' : null;
   });
-  readonly tableMinWidth = computed(
-    () => Object.values(this.widths()).reduce((sum, w) => sum + w, 0) + ACTION_COLUMN_WIDTH,
-  );
-  /** A tabela do desktop ganhou rolagem horizontal (mostra a borda da coluna fixa). */
-  readonly tableScrolls = signal(false);
   /**
    * Ordenação pré-definida ativa (FR-019..022). `null` = nenhum chip acionado ainda: a lista segue a ordem
    * estável por leito (suposição da story, a confirmar com UX). Fica na tela enquanto ela estiver aberta,
@@ -336,7 +314,6 @@ export class PatientListComponent implements OnInit {
     { initialValue: false },
   );
   private readonly connectivity = inject(ConnectivityService);
-  private readonly tableCard = viewChild<ElementRef<HTMLElement>>('tableCard');
   private readonly unread = inject(UnreadNotificationsReader);
   private readonly screenActions = inject(ScreenActionsService);
   private readonly patientRegistration = inject(PatientRegistrationAction);
@@ -416,36 +393,6 @@ export class PatientListComponent implements OnInit {
     effect(onCleanup => {
       onCleanup(this.screenActions.registerCommandHandler(command => this.aiCommand.send(command)));
     });
-    const zone = inject(NgZone);
-
-    // Observa o card da tabela: rolagem horizontal só existe quando o conteúdo passa da largura.
-    effect(onCleanup => {
-      const card = this.tableCard()?.nativeElement;
-
-      if (card === undefined || typeof ResizeObserver === 'undefined') {
-        return;
-      }
-      // O ResizeObserver roda fora da zona: reentra nela para a tela atualizar na hora.
-      const update = (): void =>
-        zone.run(() => {
-          const scrolls = card.scrollWidth > card.clientWidth + 1;
-
-          // Rolagem que passa a existir volta a oferecer o botão de ajustar.
-          if (scrolls && !this.tableScrolls()) {
-            this.fitState.set('needs');
-          }
-          this.tableScrolls.set(scrolls);
-        });
-      const observer = new ResizeObserver(update);
-
-      observer.observe(card);
-      if (card.firstElementChild !== null) {
-        observer.observe(card.firstElementChild);
-      }
-      update();
-      onCleanup(() => observer.disconnect());
-    });
-
     effect(() => {
       const hospitalId = this.context.selected()?.id;
 
@@ -499,10 +446,12 @@ export class PatientListComponent implements OnInit {
 
       if (generation === this.generation) {
         this.patients.set(assemblePatientList(census, hospitalId, day));
+        this.errorKind.set('error');
         this.status.set('ready');
       }
-    } catch {
+    } catch (failure) {
       if (generation === this.generation) {
+        this.errorKind.set(stateKindOfError(failure));
         this.status.set('error');
       }
     }
@@ -582,10 +531,6 @@ export class PatientListComponent implements OnInit {
   }
 
   /** Digitação na busca. */
-  onSearch(event: Event): void {
-    this.query.set((event.target as HTMLInputElement).value);
-  }
-
   /** Escolha no seletor "Ordenar". */
   onSortSelect(event: Event): void {
     this.selectSort((event.target as HTMLSelectElement).value as PresetSort);
@@ -613,94 +558,9 @@ export class PatientListComponent implements OnInit {
     }
   }
 
-  /** Arrasta a divisória do cabeçalho para ajustar a largura da coluna. */
-  startResize(event: PointerEvent, key: ColumnKey): void {
-    const handle = event.currentTarget as HTMLElement;
-    const startX = event.clientX;
-    // O que se vê é a largura renderizada: a tabela estica as colunas até preencher o card (`width: 100%`), então ela é
-    // maior que a guardada. Sem fixar isso antes, o primeiro movimento trocava as larguras guardadas pelas renderizadas e
-    // a tabela inteira dava um salto (maior quanto mais larga a tela). Aqui todas as colunas passam a valer o que se vê.
-    const headers = Array.from(handle.closest('tr')?.children ?? []);
-    const rendered = { ...this.widths() };
-
-    COLUMN_ORDER.forEach((column, index) => {
-      const width = headers.at(index)?.getBoundingClientRect().width ?? 0;
-
-      if (width > 0) {
-        rendered[column] = width;
-      }
-    });
-    this.widths.set(rendered);
-    this.actionWidth.set(headers.at(COLUMN_ORDER.length)?.getBoundingClientRect().width || null);
-    const startWidth = rendered[key];
-
-    event.preventDefault();
-    event.stopPropagation();
-    handle.setPointerCapture(event.pointerId);
-    this.resizing.set(key);
-
-    const move = (e: PointerEvent): void => this.setWidth(key, startWidth + e.clientX - startX);
-    const stop = (): void => {
-      handle.removeEventListener('pointermove', move);
-      handle.removeEventListener('pointerup', stop);
-      handle.removeEventListener('pointercancel', stop);
-      this.resizing.set(null);
-    };
-
-    handle.addEventListener('pointermove', move);
-    handle.addEventListener('pointerup', stop);
-    handle.addEventListener('pointercancel', stop);
-  }
-
-  /**
-   * Ajusta as colunas à largura útil do card, sem rolagem horizontal. 1º tenta o tamanho padrão; se não
-   * couber, reduz em proporção ao padrão;
-   * nenhuma passa do mínimo (colunas no mínimo ficam fixas e o resto se reparte). Se nem todas no
-   * mínimo cabem, todas ficam no mínimo e a rolagem horizontal continua.
-   */
-  fitColumns(): void {
-    this.actionWidth.set(null);
-    const card = this.tableCard()?.nativeElement;
-    const available = (card?.clientWidth ?? 0) - ACTION_COLUMN_WIDTH;
-    const current = DEFAULT_WIDTHS;
-
-    // 1ª regra: se o tamanho padrão cabe na área útil, volta ao padrão (a tabela só estica).
-    if (COLUMN_ORDER.reduce((sum, k) => sum + DEFAULT_WIDTHS[k], 0) <= available) {
-      this.widths.set(DEFAULT_WIDTHS);
-      this.fitState.set('fitted');
-
-      return;
-    }
-    const result: Record<ColumnKey, number> = { ...MIN_WIDTH };
-    let free = [...COLUMN_ORDER];
-    let remaining = available;
-
-    while (free.length > 0 && remaining > 0) {
-      const scale = remaining / free.reduce((sum, k) => sum + current[k], 0);
-      const below = free.filter(k => current[k] * scale < MIN_WIDTH[k]);
-
-      if (below.length === 0) {
-        free.forEach(k => (result[k] = Math.floor(Math.min(MAX_WIDTH, current[k] * scale))));
-        break;
-      }
-      below.forEach(k => (remaining -= MIN_WIDTH[k]));
-      free = free.filter(k => !below.includes(k));
-    }
-
-    this.widths.set(result);
-    this.fitState.set('fitted');
-  }
-
-  /** Teclado: setas esquerda e direita ajustam a coluna em passos de 16px; Home volta ao padrão. */
-  resizeByKey(event: KeyboardEvent, key: ColumnKey): void {
-    if (event.key === 'Home') {
-      this.setWidth(key, DEFAULT_WIDTHS[key]);
-    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-      this.setWidth(key, this.widths()[key] + (event.key === 'ArrowRight' ? KEY_STEP : -KEY_STEP));
-    } else {
-      return;
-    }
-    event.preventDefault();
+  /** Linha da tabela clicada: abre o paciente (com o dia da tabela, em somente leitura nas datas anteriores). */
+  openRow(row: unknown, day: Date | null): void {
+    this.openPatient((row as PatientCard).id, day);
   }
 
   /** Cadastro pertence à FT-002-1: abre no painel a mesma conversa do atalho "Cadastrar paciente" (FR-027). */
@@ -838,14 +698,6 @@ export class PatientListComponent implements OnInit {
     return value < 50 ? 'warning' : 'success';
   }
 
-  protected ariaSort(key: SortKey): 'ascending' | 'descending' | 'none' {
-    if (this.sortKey() !== key) {
-      return 'none';
-    }
-
-    return this.sortDir() === 'asc' ? 'ascending' : 'descending';
-  }
-
   protected therapyLabel(therapy: TherapyType | null): string {
     return therapyLabelOf(therapy);
   }
@@ -868,12 +720,5 @@ export class PatientListComponent implements OnInit {
     if (from !== null && event.changedTouches[0].clientY - from > PULL_THRESHOLD) {
       void this.refresh();
     }
-  }
-
-  private setWidth(key: ColumnKey, width: number): void {
-    const clamped = Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH[key], width)));
-
-    this.widths.update(current => ({ ...current, [key]: clamped }));
-    this.fitState.set('needs');
   }
 }

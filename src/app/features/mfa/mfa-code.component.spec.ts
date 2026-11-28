@@ -34,7 +34,7 @@ describe('MfaCodeComponent', () => {
   async function type(value: string): Promise<void> {
     input().value = value;
     input().dispatchEvent(new Event('input'));
-    (el.querySelector('button[type="submit"]') as HTMLButtonElement).click();
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await fixture.whenStable();
     fixture.detectChanges();
   }

@@ -26,30 +26,12 @@
   }
 }
 
-// v2/PageHeader: voltar 48 + Headline + subtítulo de contexto + ações (desktop).
-.notifications__error {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: tokens.$space-16;
-  padding: tokens.$space-16;
-  text-align: center;
-  color: tokens.c(content-4);
-}
-
 .notifications__resolve-error {
   margin: 0;
   padding: tokens.$space-8 tokens.$space-16;
   color: tokens.c(content-1);
 
   @include typography.caption;
-}
-
-.notifications__error-title {
-  margin: 0;
-  color: tokens.c(content-1);
-
-  @include typography.title-lg;
 }
 
 // Abas Ativas | Resolvidas (FR-003): alvo de toque de 44px; a aba ativa leva sublinhado além da
@@ -168,32 +150,6 @@
 .notifications__section-title {
   display: block;
   margin: 0 tokens.$space-16 (-(tokens.$space-8));
-}
-
-.notifications__empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: tokens.$space-8;
-  max-width: 300px;
-  margin: 0 auto;
-  padding-top: 120px;
-  color: tokens.c(content-3);
-  text-align: center;
-}
-
-.notifications__empty-title {
-  margin: 0;
-  color: tokens.c(content-1);
-
-  @include typography.title-lg;
-}
-
-.notifications__empty-text {
-  margin: 0;
-  color: tokens.c(content-4);
-
-  @include typography.body-md;
 }
 
 .notifications__scroll-sentinel {

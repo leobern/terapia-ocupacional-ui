@@ -189,10 +189,10 @@ describe('PharmacyComponent', () => {
     await (fixture.componentInstance as unknown as { load(): Promise<void> }).load();
     fixture.detectChanges();
 
-    expect(text()).toContain('Erro ao carregar');
+    expect(text()).toContain('Não foi possível carregar o catálogo de fórmulas');
     (api.list as jasmine.Spy).and.callThrough();
 
-    (fixture.nativeElement.querySelector('.pharmacy__retry') as HTMLButtonElement).click();
+    (fixture.nativeElement.querySelector('app-state-message app-button button') as HTMLButtonElement).click();
     await settle();
 
     expect(text()).toContain('Enterais');
@@ -384,7 +384,7 @@ describe('PharmacyComponent', () => {
       const context = TestBed.inject(HospitalContextService);
       const load = spyOn(context, 'load').and.resolveTo();
 
-      (fixture.nativeElement.querySelector('.pharmacy__retry') as HTMLButtonElement).click();
+      (fixture.nativeElement.querySelector('app-state-message app-button button') as HTMLButtonElement).click();
 
       expect(load).toHaveBeenCalledWith();
     });

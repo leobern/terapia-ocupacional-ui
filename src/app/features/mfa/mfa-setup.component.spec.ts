@@ -49,7 +49,7 @@ describe('MfaSetupComponent', () => {
   async function activate(code: string): Promise<void> {
     input().value = code;
     input().dispatchEvent(new Event('input'));
-    (el.querySelector('button[type="submit"]') as HTMLButtonElement).click();
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await fixture.whenStable();
     fixture.detectChanges();
   }

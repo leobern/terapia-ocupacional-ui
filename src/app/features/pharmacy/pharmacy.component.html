@@ -52,21 +52,21 @@
             </p>
           }
           @case ('error') {
-            <div class="pharmacy__state" role="alert">
-              <p>Não foi possível carregar os hospitais.</p>
-              <button
-                type="button"
-                class="pharmacy__retry"
-                (click)="reloadHospitals()"
-              >
-                Tentar novamente
-              </button>
-            </div>
+            <app-state-message
+              layout="page"
+              subject="os hospitais"
+              [kind]="hospitalsErrorKind()"
+              (action)="reloadHospitals()"
+            />
           }
           @default {
-            <p class="pharmacy__state" role="status">
-              Nenhum hospital disponível para você.
-            </p>
+            <app-state-message
+              kind="empty"
+              layout="card"
+              icon="hospital"
+              title="Nenhum hospital disponível para você"
+              text="Peça a um administrador para vincular você a um hospital."
+            />
           }
         }
       }
@@ -76,12 +76,12 @@
         </p>
       }
       @case ('error') {
-        <div class="pharmacy__state" role="alert">
-          <p>Erro ao carregar o catálogo de fórmulas.</p>
-          <button type="button" class="pharmacy__retry" (click)="load()">
-            Tentar novamente
-          </button>
-        </div>
+        <app-state-message
+          layout="page"
+          subject="o catálogo de fórmulas"
+          [kind]="errorKind()"
+          (action)="load()"
+        />
       }
       @default {
         @for (group of groups(); track group.key) {
@@ -166,7 +166,13 @@
             </ul>
           </section>
         } @empty {
-          <p class="pharmacy__state">Nenhuma fórmula cadastrada no catálogo.</p>
+          <app-state-message
+            kind="empty"
+            layout="card"
+            icon="pill"
+            title="Nenhuma fórmula cadastrada no catálogo"
+            text="O catálogo é cadastrado pela equipe Conductia."
+          />
         }
       }
     }

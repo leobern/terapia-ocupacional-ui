@@ -1,0 +1,19 @@
+@use '../../shared/styles/tokens';
+@use '../../shared/styles/typography';
+
+:host {
+  display: block;
+}
+
+.hospital-form {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-8;
+}
+
+.hospital-form__error {
+  margin: 0;
+  color: tokens.c(comm-alert);
+
+  @include typography.body-md;
+}

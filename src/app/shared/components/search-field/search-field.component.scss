@@ -1,0 +1,46 @@
+@use '../../styles/breakpoints';
+@use '../../styles/tokens';
+@use '../../styles/typography';
+
+:host {
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+
+  @include breakpoints.md {
+    flex: none;
+    width: 360px;
+  }
+}
+
+// Campo de busca de 40px (pílula, borda), com a lupa dentro.
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: tokens.$space-8;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 40px;
+  padding: 0 tokens.$space-16;
+  border: 1px solid tokens.c(border-2);
+  border-radius: tokens.$radius-pill;
+  background: tokens.c(surface);
+  color: tokens.c(content-4);
+
+  input {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: tokens.c(content-1);
+    outline: 0;
+
+    @include typography.body-md;
+  }
+
+  &:focus-within {
+    outline: var(--focus-ring-width) solid tokens.c(focus-ring);
+    outline-offset: var(--focus-ring-offset);
+  }
+}

@@ -58,12 +58,11 @@ describe('AcceptInviteComponent (cadastro por conversa)', () => {
     input.dispatchEvent(new Event('input'));
   }
 
-  const submit = (): HTMLButtonElement => el.querySelector('button[type="submit"]') as HTMLButtonElement;
   const text = (): string => el.textContent ?? '';
 
   async function answerName(name = 'Ana Silva'): Promise<void> {
     type('#invite-name', name);
-    submit().click();
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await settle();
   }
 
@@ -76,7 +75,7 @@ describe('AcceptInviteComponent (cadastro por conversa)', () => {
 
   async function answerPassword(password = 'Senha-Forte-2026'): Promise<void> {
     type('#invite-password', password);
-    submit().click();
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await settle();
   }
 
@@ -114,7 +113,7 @@ describe('AcceptInviteComponent (cadastro por conversa)', () => {
     expect(text()).toContain('crie uma senha'.replace('c', 'C') && 'Agora crie uma senha');
     await answerPassword();
     type('#invite-confirmation', 'Senha-Forte-2026');
-    submit().click();
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await settle();
 
     expect(gateway.accept).toHaveBeenCalledWith('conv-1', 'Ana Silva', 'Senha-Forte-2026', undefined);
@@ -130,7 +129,7 @@ describe('AcceptInviteComponent (cadastro por conversa)', () => {
     expect(el.querySelector('[role="alert"]')).not.toBeNull();
     await answerPassword();
     type('#invite-confirmation', 'outra-coisa-123');
-    submit().click();
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await settle();
 
     expect(gateway.accept).not.toHaveBeenCalled();
@@ -157,7 +156,7 @@ describe('AcceptInviteComponent (cadastro por conversa)', () => {
     await settle();
     await answerPassword();
     type('#invite-confirmation', 'Senha-Forte-2026');
-    submit().click();
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await settle();
 
     expect(gateway.accept.calls.mostRecent().args[3]).toEqual({ base64: jasmine.any(String), type: 'image/png' });
@@ -214,7 +213,7 @@ describe('AcceptInviteComponent (cadastro por conversa)', () => {
     await skipPhoto();
     await answerPassword();
     type('#invite-confirmation', 'Senha-Forte-2026');
-    submit().click();
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await settle();
 
     expect(text()).toContain('Ir para o login');
@@ -234,7 +233,7 @@ describe('AcceptInviteComponent (cadastro por conversa)', () => {
     await skipPhoto();
     await answerPassword();
     type('#invite-confirmation', 'Senha-Forte-2026');
-    submit().click();
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await settle();
 
     expect(text()).toContain('Não foi possível criar a conta agora');
@@ -248,7 +247,7 @@ describe('AcceptInviteComponent (cadastro por conversa)', () => {
     await skipPhoto();
     await answerPassword();
     type('#invite-confirmation', 'Senha-Forte-2026');
-    submit().click();
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await settle();
 
     expect(navigate).toHaveBeenCalledWith('/login', jasmine.objectContaining({ replaceUrl: true }));

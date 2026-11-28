@@ -347,29 +347,9 @@
   @include typography.caption;
 }
 
+// Estado vazio da grade (app-state-message): ocupa a linha inteira.
 .home__empty {
-  display: flex;
   grid-column: 1 / -1;
-  flex-direction: column;
-  align-items: center;
-  gap: tokens.$space-8;
-  padding: tokens.$space-32 0;
-  color: tokens.c(content-3);
-  text-align: center;
-}
-
-.home__empty-title {
-  margin: 0;
-  color: tokens.c(content-1);
-
-  @include typography.title-md;
-}
-
-.home__empty-text {
-  margin: 0;
-  color: tokens.c(content-4);
-
-  @include typography.body-md;
 }
 
 // Linha do hospital: seletor, "Iniciar turno de trabalho" (16px ao lado) e, à direita, "Cadastrar hospital".

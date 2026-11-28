@@ -1,10 +1,4 @@
-<section
-  #scroller
-  class="evo"
-  aria-label="Evoluções"
-  appScrollReveal
-  (scroll)="onScroll()"
->
+<section class="evo" aria-label="Evoluções">
   @switch (state()) {
     @case ('loading') {
       <p class="evo__status" role="status">Carregando a evolução…</p>

@@ -242,7 +242,7 @@ describe('LockScreenComponent', () => {
     available = false;
     await create();
 
-    expect(el.querySelector('.auth-shell__logo-icon i')?.className).toContain('ph-lock-key');
+    expect(el.querySelector('.auth-shell__logo-icon i')?.className).toContain('ph-lock-simple');
     expect(el.querySelector('.auth-field__toggle')).not.toBeNull();
     expect(el.textContent).toContain('Digite sua senha para continuar');
   });

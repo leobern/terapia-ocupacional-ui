@@ -33,3 +33,21 @@ export const PHARMACY_CONTEXT: ScreenContext = {
     'Você está na Farmácia. Escreva os nomes das fórmulas que você usa e eu procuro no catálogo, para você padronizar várias de uma vez.',
   title: 'Como posso ajudar na farmácia?',
 };
+
+export const TEAM_CONTEXT: ScreenContext = {
+  description:
+    'Você está na Equipe. Posso convidar uma pessoa para o Conductia, por e-mail e com o papel e os hospitais dela. É só escolher um atalho ou me dizer o que você precisa.',
+  title: 'Como posso ajudar na equipe?',
+};
+
+export const HOSPITALS_CONTEXT: ScreenContext = {
+  description:
+    'Você está nos Hospitais. Posso cadastrar um hospital novo, com nome e endereço. É só escolher um atalho ou me dizer o que você precisa.',
+  title: 'Como posso ajudar nos hospitais?',
+};
+
+export const PERSON_CONTEXT: ScreenContext = {
+  description:
+    'Você está no perfil de uma pessoa da equipe. Posso adicionar um hospital a ela, mudar o papel ou editar os dados do perfil. É só escolher um atalho ou me dizer o que você precisa.',
+  title: 'Como posso ajudar com esta pessoa?',
+};

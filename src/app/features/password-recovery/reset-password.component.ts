@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { validatePassword } from '../../shared/auth/password-policy';
@@ -24,6 +24,8 @@ export class ResetPasswordComponent {
   protected readonly state = signal<ResetPasswordState>('FORM');
   protected readonly password = signal('');
   protected readonly confirmation = signal('');
+  /** Campos obrigatórios preenchidos: o CTA fica desabilitado até lá (padrão de formulário de tela). */
+  protected readonly canSubmit = computed(() => this.password() !== '' && this.confirmation() !== '');
   protected readonly passwordError = signal<string | null>(null);
   protected readonly confirmationError = signal<string | null>(null);
   protected readonly serviceError = signal(false);

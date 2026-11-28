@@ -130,3 +130,16 @@ export const INTERACTION_LABELS: Readonly<Record<Interaction['tipo'], string>> =
   MENSAGEM_PACIENTE: 'Mensagem no paciente',
   PRESCRICAO: 'Prescrição',
 };
+
+/** Mensagem de erro das ações administrativas, por status HTTP (0 = genérica). */
+export const ACTION_ERROR_TEXT: Readonly<Record<number, string>> = {
+  0: 'Não foi possível concluir a ação. Tente novamente.',
+  403: 'Você não tem permissão para esta ação.',
+  409: 'Não foi possível: a regra do sistema impede esta ação (por exemplo, o último administrador).',
+};
+
+export function actionErrorText(error: unknown): string {
+  const status = (error as { status?: number }).status;
+
+  return ACTION_ERROR_TEXT[status ?? 0] ?? ACTION_ERROR_TEXT[0];
+}

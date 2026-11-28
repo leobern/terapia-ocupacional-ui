@@ -42,11 +42,21 @@ describe('LoginComponent', () => {
   }
 
   async function submit(): Promise<void> {
-    button().click();
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
   }
+
+  it('mantém o CTA desabilitado até e-mail e senha estarem preenchidos', () => {
+    expect(button().disabled).toBeTrue();
+    fill('a@b.com', '');
+
+    expect(button().disabled).toBeTrue();
+    fill('a@b.com', 'secret');
+
+    expect(button().disabled).toBeFalse();
+  });
 
   it('renders email, password, submit button and forgot-password link', () => {
     expect(input('email')).toBeTruthy();
@@ -173,6 +183,9 @@ describe('LoginComponent', () => {
     resolve({ kind: 'invalid-credentials' });
     await fixture.whenStable();
     fixture.detectChanges();
+    // a senha é limpa após a falha: o CTA só volta quando ela é digitada de novo
+    expect(button().disabled).toBeTrue();
+    fill('a@b.com', 'secret');
 
     expect(button().disabled).toBeFalse();
   });
@@ -297,7 +310,7 @@ describe('LoginComponent', () => {
       expect(gateway.login).toHaveBeenCalledTimes(1);
 
       jasmine.clock().tick(1);
-      fixture.detectChanges();
+      fill('a@b.com', 'secret');
 
       expect(button().disabled).toBeFalse();
       expect(error()).toBe('');
@@ -309,6 +322,8 @@ describe('LoginComponent', () => {
       await submit();
 
       expect(error()).toBe('Muitas tentativas. Tente novamente em alguns minutos ou redefina sua senha.');
+      fill('a@b.com', 'secret');
+
       expect(button().disabled).toBeFalse();
     });
 

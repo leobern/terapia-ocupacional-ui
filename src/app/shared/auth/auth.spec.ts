@@ -24,8 +24,11 @@ describe('gestorGuard', () => {
     return TestBed.runInInjectionContext(() => gestorGuard({} as never, {} as never));
   };
 
-  it('libera o gestor', () => {
+  it('libera o gestor e o administrador (que acessa tudo na v1)', () => {
     expect(run(Role.GESTOR)).toBe(true);
+    TestBed.resetTestingModule();
+
+    expect(run(Role.ADMIN)).toBe(true);
   });
 
   it('nega os demais perfis e volta para a Home', () => {

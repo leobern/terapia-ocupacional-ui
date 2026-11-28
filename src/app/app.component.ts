@@ -103,9 +103,12 @@ export class AppComponent {
   });
   protected readonly suggestionLabels = computed(() => this.navSuggestions().map(s => s.label));
 
-  protected readonly disabledNavItems = computed<readonly NavMenuItemKey[]>(() =>
-    this.roleReader.read() === Role.GESTOR ? [] : ['farmacia'],
-  );
+  /** Itens do menu sem acesso para o perfil: na v1 o administrador acessa tudo; Farmácia é do gestor e do admin. */
+  protected readonly disabledNavItems = computed<readonly NavMenuItemKey[]>(() => {
+    const role = this.roleReader.read();
+
+    return role === Role.GESTOR || role === Role.ADMIN ? [] : ['farmacia'];
+  });
 
   protected readonly viewportBreakpoint = inject(ViewportBreakpointService);
   /** Rotas com `data.hideShell` (ex.: splash) ocultam a navegação e o assistente. */
@@ -141,7 +144,8 @@ export class AppComponent {
     return url.startsWith('/settings') || url.startsWith('/tutorial') ? 'tutorial' : null;
   });
 
-  // Home usa o gradiente de fundo do Figma; as demais telas seguem com os círculos por enquanto.
+  // Gradiente só em Home, Pacientes e Notificações (e nas telas de acesso, que usam o da Home); as demais telas e as
+  // novas usam fundo sólido até o Thiago definir outro (2026-11-28).
   protected readonly backgroundVariant = computed<BackgroundMeshVariant>(() => {
     const url = this.currentUrl();
 
@@ -158,19 +162,21 @@ export class AppComponent {
       url.startsWith(prefix),
     )
       ? 'gradient'
-      : 'blobs';
+      : 'solid';
   });
   protected readonly isNotificationsRoute = computed(() => this.currentUrl().startsWith('/notifications'));
   protected readonly aiSheetSnap = signal<BottomSheetSnap>('default');
   protected readonly aiDrawerSnap = signal<DrawerSnap>('default');
   /** O usuário recolheu o cadastro (100%) para a meia sidebar: vale até fechar o painel. */
   protected readonly drawerCollapsedByUser = signal(false);
+  /** Todo cadastro (conversa ou editor) abre direto em 100% (Thiago, 2026-11-27/28). */
+  protected readonly isRegistrationView = computed(() => ['conversation', 'editor'].includes(this.aiAssistant.view()));
   /**
-   * Cadastro por conversa abre direto em 100% (Thiago, 2026-11-27). O encaixe sai já certo na primeira renderização
-   * (sem abrir na meia e depois expandir), para a sidebar entrar flutuando, com animação e sem mexer no layout.
+   * Cadastro abre direto em 100%. O encaixe sai já certo na primeira renderização (sem abrir na meia e depois
+   * expandir), para a sidebar entrar flutuando (da direita para a esquerda), com animação e sem mexer no layout.
    */
   protected readonly drawerSnap = computed<DrawerSnap>(() =>
-    this.aiAssistant.view() === 'conversation' && !this.drawerCollapsedByUser() ? 'expanded' : this.aiDrawerSnap(),
+    this.isRegistrationView() && !this.drawerCollapsedByUser() ? 'expanded' : this.aiDrawerSnap(),
   );
   protected readonly aiChatValue = signal('');
   protected readonly aiChatMode = signal<InputChatMode>('text');
@@ -191,6 +197,10 @@ export class AppComponent {
 
     if (view === 'conversation') {
       return 'Você também pode responder via áudio.';
+    }
+    // Cadastro por editor: o aviso de áudio fica embaixo, acima do campo de mensagem (não sob a descrição).
+    if (view === 'editor') {
+      return this.aiAssistant.activeAction()?.editor?.hint ?? 'Você também pode enviar via áudio.';
     }
 
     return view === 'chat' ? 'Você pode conversar comigo via texto ou áudio.' : '';
@@ -394,7 +404,7 @@ export class AppComponent {
 
   protected onDrawerSnapChange(snap: DrawerSnap): void {
     this.aiDrawerSnap.set(snap);
-    if (this.aiAssistant.view() === 'conversation') {
+    if (this.isRegistrationView()) {
       this.drawerCollapsedByUser.set(snap === 'default');
     }
   }
