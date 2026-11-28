@@ -10,10 +10,22 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { ButtonComponent } from '../../shared/components/button/button.component';
+import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
+import {
+  DataTableActionDirective,
+  DataTableCellDirective,
+  type DataTableColumn,
+  DataTableComponent,
+} from '../../shared/components/data-table/data-table.component';
+import { DataTableSort } from '../../shared/components/data-table/data-table-sort';
+import { IconButtonComponent } from '../../shared/components/icon-button/icon-button.component';
 import { PageContainerComponent } from '../../shared/components/page-container/page-container.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
+import { SearchFieldComponent } from '../../shared/components/search-field/search-field.component';
 import { type StateKind, stateKindOfError } from '../../shared/components/state-message/state-kind';
 import { StateMessageComponent } from '../../shared/components/state-message/state-message.component';
+import { SwitchComponent } from '../../shared/components/switch/switch.component';
 import { AiAssistantService } from '../../shared/services/ai-assistant.service';
 import {
   FormSubmitError,
@@ -25,12 +37,35 @@ import {
 import { PHARMACY_CONTEXT } from '../../shared/services/screen-contexts';
 import { HospitalContextService } from '../home/hospital-context.service';
 import { UnreadNotificationsReader } from '../home/unread-notifications-reader';
+import { FormulaDetailEditorComponent } from './formula-detail-editor.component';
 import { FormulaListEditorComponent } from './formula-list-editor.component';
 import { findInCatalog } from './formula-matcher';
 import { Formula, FORMULA_CATEGORIES, FormulaRequest } from './formulas.models';
 import { FormulasApi } from './formulas-api';
+import { RequestCardComponent } from './request-card.component';
+import { RequestDetailEditorComponent } from './request-detail-editor.component';
 
 type LoadStatus = 'loading' | 'ready' | 'error';
+
+/** Colunas da tabela do catálogo (Figma Farmácia · Desktop · 3); larguras padrão e mínimas em px, ajustáveis. */
+const COLUMNS: readonly DataTableColumn[] = [
+  { key: 'name', label: 'Fórmula', minWidth: 220, sortable: true, width: 320 },
+  { key: 'manufacturer', label: 'Fabricante', minWidth: 140, sortable: true, width: 200 },
+  { key: 'category', label: 'Categoria', minWidth: 140, sortable: true, width: 180 },
+  { key: 'kcal', label: 'kcal/mL', minWidth: 90, sortable: true, width: 110 },
+  { key: 'protein', label: 'Proteína g/mL', minWidth: 120, sortable: true, width: 140 },
+  { key: 'route', label: 'Via', minWidth: 110, sortable: true, width: 140 },
+  { key: 'restrictions', label: 'Restrições', minWidth: 200, width: 260 },
+  { align: 'center', key: 'standardized', label: 'Padronizar', minWidth: 110, sortable: true, width: 130 },
+];
+
+function formulaKey(formula: Formula): string {
+  return formula.id;
+}
+
+function normalize(value: string): string {
+  return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+}
 
 /**
  * Tela "Farmácia" (spec 012, US-009-2-01): catálogo compartilhado por categoria e padronização
@@ -39,7 +74,20 @@ type LoadStatus = 'loading' | 'ready' | 'error';
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageContainerComponent, PageHeaderComponent, StateMessageComponent],
+  imports: [
+    ButtonComponent,
+    ConfirmDialogComponent,
+    DataTableActionDirective,
+    DataTableCellDirective,
+    DataTableComponent,
+    IconButtonComponent,
+    PageContainerComponent,
+    PageHeaderComponent,
+    RequestCardComponent,
+    SearchFieldComponent,
+    StateMessageComponent,
+    SwitchComponent,
+  ],
   selector: 'app-pharmacy',
   styleUrl: './pharmacy.component.scss',
   templateUrl: './pharmacy.component.html',
@@ -59,13 +107,43 @@ export class PharmacyComponent implements OnInit {
   protected readonly savingId = signal<string | null>(null);
   protected readonly requests = signal<readonly FormulaRequest[]>([]);
   protected readonly notice = signal<string | null>(null);
+  protected readonly search = signal('');
+  protected readonly columns = COLUMNS;
+  protected readonly rowKey = formulaKey;
+  /** Fórmula aguardando a confirmação de "Padronizar" (ligar o switch pergunta antes). */
+  protected readonly toConfirm = signal<Formula | null>(null);
+  protected readonly confirmMessage = computed(() => {
+    const formula = this.toConfirm();
 
-  protected readonly groups = computed(() =>
-    FORMULA_CATEGORIES.map(category => ({
-      ...category,
-      formulas: this.formulas().filter(formula => formula.category === category.key),
-    })).filter(group => group.formulas.length > 0),
-  );
+    if (formula === null) {
+      return '';
+    }
+    const place = this.hospital()?.name ?? 'deste hospital';
+    const where = this.hospital() ? `do ${place}` : place;
+
+    return `“${formula.name}” passará a aparecer na prescrição ${where}. Você pode desmarcar depois.`;
+  });
+  /** Ordenação pelo título da coluna (a mesma da lista de Pacientes). */
+  protected readonly sort = new DataTableSort<Formula>();
+
+  protected readonly visible = computed(() => {
+    const term = normalize(this.search());
+    const found = this.formulas().filter(
+      formula =>
+        term === '' || normalize(formula.name).includes(term) || normalize(formula.manufacturer ?? '').includes(term),
+    );
+
+    return this.sort.apply(found, {
+      category: formula => this.categoryLabel(formula),
+      kcal: formula => formula.kcalPerMl,
+      manufacturer: formula => formula.manufacturer,
+      name: formula => formula.name,
+      protein: formula => formula.proteinPerMl,
+      route: formula => formula.route,
+      standardized: formula => (formula.standardized ? 0 : 1),
+    });
+  });
+  protected readonly standardizedCount = computed(() => this.formulas().filter(formula => formula.standardized).length);
 
   /** Pedido já avisado como parecido com algo do catálogo: enviar o mesmo texto de novo confirma. */
   private warnedRequest = '';
@@ -155,9 +233,97 @@ export class PharmacyComponent implements OnInit {
 
   protected subtitle(): string {
     const name = this.hospital()?.name;
-    const hint = 'Fórmulas padronizadas ficam disponíveis na prescrição deste hospital.';
+    const total = this.formulas().length;
+    const counts = total === 0 ? '' : `${total} fórmulas · ${this.standardizedCount()} padronizadas`;
 
-    return name ? `${name} · ${hint}` : hint;
+    return [name, counts].filter(Boolean).join(' · ') || 'Fórmulas padronizadas ficam disponíveis na prescrição.';
+  }
+
+  /** "Padronizar por lista": o CTA principal do cabeçalho abre a mesma ação dos atalhos. */
+  protected openList(): void {
+    this.assistant.openAction(this.listAction());
+  }
+
+  /** Ligar o switch pergunta antes (a fórmula passa a aparecer na prescrição); desligar é direto. */
+  protected askToggle(formula: Formula): Promise<void> {
+    if (formula.standardized) {
+      return this.toggle(formula);
+    }
+    this.toConfirm.set(formula);
+
+    return Promise.resolve();
+  }
+
+  protected confirmStandardize(): void {
+    const formula = this.toConfirm();
+
+    this.toConfirm.set(null);
+    if (formula !== null) {
+      void this.toggle(formula);
+    }
+  }
+
+  /** Linha da tabela (ou da lista no celular): abre o detalhe da fórmula no painel lateral. */
+  protected openFormula(formula: Formula): void {
+    this.assistant.openDetails({
+      editor: {
+        component: FormulaDetailEditorComponent,
+        description: this.detailDescription(formula),
+        inputs: {
+          canChange: (): boolean => this.online() && this.savingId() === null,
+          formulaOf: (): Formula | undefined => this.formulas().find(item => item.id === formula.id),
+          hospitalName: this.hospital()?.name ?? '',
+          toggle: (item: Formula): Promise<void> => this.askToggle(item),
+        },
+        title: formula.name,
+      },
+      id: 'formula-detail',
+      label: formula.name,
+    });
+  }
+
+  /** Card de pedido de inclusão: abre quem pediu e o quê; o administrador decide ali. */
+  protected openRequest(request: FormulaRequest): void {
+    this.assistant.openDetails({
+      editor: {
+        component: RequestDetailEditorComponent,
+        description: '',
+        inputs: {
+          canDecide: this.online(),
+          decide: (item: FormulaRequest, include: boolean): Promise<void> => this.decideRequest(item, include),
+          hospitalName: this.hospital()?.name ?? '',
+          request,
+        },
+        title: 'Pedido de inclusão',
+      },
+      id: 'request-detail',
+      label: 'Pedido de inclusão',
+    });
+  }
+
+  protected categoryLabel(formula: Formula): string {
+    return FORMULA_CATEGORIES.find(category => category.key === formula.category)?.label ?? '';
+  }
+
+  /** "Sem lactose · Sem glúten · Com fibra"; "—" quando nada se sabe. */
+  protected restrictions(formula: Formula): string {
+    const parts = [
+      formula.fiber === true ? 'Com fibra' : null,
+      formula.sucrose === false ? 'Sem sacarose' : null,
+      formula.lactose === false ? 'Sem lactose' : null,
+      formula.gluten === false ? 'Sem glúten' : null,
+    ].filter((part): part is string => part !== null);
+
+    return parts.length === 0 ? '—' : parts.join(' · ');
+  }
+
+  /** Densidade por mL (ou "/g" nos pós e módulos); "—" quando não informada. */
+  protected density(value: number | null, formula: Formula): string {
+    if (value === null) {
+      return '—';
+    }
+
+    return value.toLocaleString('pt-BR', { maximumFractionDigits: 5 }) + (formula.unit === 'g' ? ' /g' : '');
   }
 
   protected openNotifications(): void {
@@ -202,30 +368,6 @@ export class PharmacyComponent implements OnInit {
     } finally {
       this.savingId.set(null);
     }
-  }
-  protected sentOn(createdAt: string): string {
-    return new Date(createdAt).toLocaleDateString('pt-BR');
-  }
-
-  protected yesNo(value: boolean | null): string {
-    if (value === null) {
-      return 'N/A';
-    }
-
-    return value ? 'Sim' : 'Não';
-  }
-
-  /** Até 5 casas: a proteína por mL perderia precisão com o padrão de 3 (0,0465 viraria 0,047). */
-  protected number(value: number | null): string {
-    return value === null ? 'N/A' : value.toLocaleString('pt-BR', { maximumFractionDigits: 5 });
-  }
-
-  protected text(value: string | null): string {
-    return value || 'N/A';
-  }
-
-  protected unitLabel(formula: Formula): string {
-    return formula.unit === 'g' ? 'g' : 'mL';
   }
 
   /** Envia o pedido pelo formulário dos atalhos; lançar erro mantém o formulário aberto com as respostas. */
@@ -312,6 +454,25 @@ export class PharmacyComponent implements OnInit {
     }
     await this.api.setStandardized(hospitalId, formulaId, true);
     this.formulas.update(list => list.map(item => (item.id === formulaId ? { ...item, standardized: true } : item)));
+  }
+
+  private detailDescription(formula: Formula): string {
+    const maker = formula.manufacturer ? ` da ${formula.manufacturer}` : '';
+
+    return `${this.categoryLabel(formula)}${maker}. Veja a composição e as restrições e decida se ela fica padronizada neste hospital.`;
+  }
+
+  private async decideRequest(request: FormulaRequest, include: boolean): Promise<void> {
+    const hospitalId = this.hospital()?.id;
+
+    if (!hospitalId || !this.online()) {
+      throw new Error('Decisão indisponível');
+    }
+    await this.api.decideRequest(hospitalId, request.id, include);
+    this.notice.set(
+      include ? 'Pedido aceito. A equipe Conductia faz o cadastro da fórmula.' : 'Pedido registrado como não incluído.',
+    );
+    await this.loadRequests(hospitalId);
   }
 
   private listAction(initialText = ''): ScreenAction {

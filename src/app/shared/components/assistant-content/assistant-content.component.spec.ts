@@ -11,6 +11,13 @@ import { UserDirectory } from '../../services/user-directory';
 import { AssistantFormComponent } from '../assistant-form/assistant-form.component';
 import { AssistantContentComponent } from './assistant-content.component';
 
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: 'app-details-probe',
+  template: '<p class="details-probe">conteúdo</p>',
+})
+class DetailsProbeComponent {}
+
 describe('AssistantContentComponent', () => {
   let fixture: ComponentFixture<AssistantContentComponent>;
   let assistant: AiAssistantService;
@@ -154,6 +161,31 @@ describe('AssistantContentComponent', () => {
 
       expect(el().querySelector('.assistant-content__chip')).toBeNull();
     }
+  });
+
+  it('details: mostra o componente da visualização sem digitação, sem título no conteúdo e sem chips', () => {
+    assistant.openDetails({
+      editor: { component: DetailsProbeComponent, description: 'Resumo da visualização', title: 'Dianutri' },
+      id: 'detail',
+      label: 'Dianutri',
+    });
+    fixture.detectChanges();
+
+    expect(el().querySelector('.details-probe')).not.toBeNull();
+    expect(text('.assistant-content__body')).toBe('Resumo da visualização');
+    expect(el().querySelector('.assistant-content__title')).toBeNull();
+    expect(el().querySelector('app-typewriter')).toBeNull();
+  });
+
+  it('details sem descrição não mostra o parágrafo', () => {
+    assistant.openDetails({
+      editor: { component: DetailsProbeComponent, description: '', title: 'Dianutri' },
+      id: 'detail',
+      label: 'Dianutri',
+    });
+    fixture.detectChanges();
+
+    expect(el().querySelector('.assistant-content__body')).toBeNull();
   });
 
   it('shortcuts: lists the screen actions right under the question', () => {

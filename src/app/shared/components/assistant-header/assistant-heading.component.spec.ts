@@ -27,6 +27,22 @@ describe('AssistantHeadingComponent', () => {
     expect(title()).toBe('Atalhos');
   });
 
+  it('numa visualização o título da ação ocupa o lugar do logo (e cai para o rótulo sem editor)', () => {
+    assistant.openDetails({
+      editor: { component: class Empty {}, description: '', title: 'Dianutri' },
+      id: 'detail',
+      label: 'Rótulo',
+    });
+    fixture.detectChanges();
+
+    expect(title()).toBe('Dianutri');
+
+    assistant.openDetails({ id: 'detail', label: 'Rótulo' });
+    fixture.detectChanges();
+
+    expect(title()).toBe('Rótulo');
+  });
+
   it('num cadastro o título sai do cabeçalho (vira o texto digitado no conteúdo)', () => {
     assistant.openAction(withForm);
     fixture.detectChanges();

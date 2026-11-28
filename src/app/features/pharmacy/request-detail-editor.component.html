@@ -1,0 +1,46 @@
+<div class="request">
+  <section class="request__card" aria-labelledby="request-who">
+    <h3 class="request__title" id="request-who">Quem pediu</h3>
+    <div class="request__person">
+      <app-user-avatar
+        [userId]="request().authorId"
+        [name]="request().authorName"
+        [hasPhoto]="request().authorHasPhoto"
+      />
+      <div class="request__person-text">
+        <p class="request__name">{{ request().authorName }}</p>
+        <p class="request__meta">
+          {{ request().authorSpecialty ?? 'Não informada' }} · {{ sent() }}
+        </p>
+      </div>
+    </div>
+    @if (hospitalName()) {
+      <p class="request__meta">{{ hospitalName() }}</p>
+    }
+  </section>
+  <section class="request__card" aria-labelledby="request-what">
+    <h3 class="request__title" id="request-what">Fórmula pedida</h3>
+    <p class="request__text">{{ request().description }}</p>
+    <p class="request__meta">
+      Incluir avisa a equipe Conductia, que faz o cadastro no catálogo.
+    </p>
+  </section>
+  @if (error(); as message) {
+    <p class="request__error" role="alert">{{ message }}</p>
+  }
+  <div class="request__actions">
+    <app-button
+      label="Incluir fórmula"
+      [fullWidth]="!viewport.isDesktop()"
+      [disabled]="!canDecide() || busy()"
+      (click)="choose(true)"
+    />
+    <app-button
+      appearance="outlined"
+      label="Não incluir"
+      [fullWidth]="!viewport.isDesktop()"
+      [disabled]="!canDecide() || busy()"
+      (click)="choose(false)"
+    />
+  </div>
+</div>

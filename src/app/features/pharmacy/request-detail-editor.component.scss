@@ -1,0 +1,82 @@
+@use '../../shared/styles/breakpoints';
+@use '../../shared/styles/tokens';
+@use '../../shared/styles/typography';
+
+:host {
+  display: block;
+}
+
+.request {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-8;
+}
+
+.request__card {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-8;
+  padding: tokens.$space-16;
+  border-radius: tokens.$radius-sm;
+  background: tokens.c(surface-2);
+}
+
+.request__title {
+  margin: 0;
+  color: tokens.c(content-1);
+
+  @include typography.label-md;
+}
+
+.request__person {
+  display: flex;
+  gap: tokens.$space-12;
+  align-items: center;
+}
+
+.request__person-text {
+  min-width: 0;
+}
+
+.request__name {
+  margin: 0;
+  color: tokens.c(content-1);
+
+  @include typography.title-md;
+}
+
+.request__meta {
+  margin: 0;
+  color: tokens.c(content-4);
+
+  @include typography.caption;
+}
+
+.request__text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: tokens.c(content-1);
+
+  @include typography.title-md;
+}
+
+.request__error {
+  margin: 0;
+  color: tokens.c(comm-alert);
+
+  @include typography.body-md;
+}
+
+// Botões de ação (padrão de botões): no mobile um sob o outro, o principal em cima, 8px entre eles; no desktop lado a lado,
+// o principal à esquerda.
+.request__actions {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-8;
+  padding-top: tokens.$space-8;
+
+  @include breakpoints.md {
+    flex-direction: row;
+    gap: tokens.$space-16;
+  }
+}

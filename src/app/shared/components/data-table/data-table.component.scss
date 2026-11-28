@@ -207,3 +207,13 @@
   padding-left: 0;
   text-align: center;
 }
+
+// Coluna centralizada (`align: 'center'`): título e conteúdo no meio da célula.
+.data-table__table .data-table__center {
+  text-align: center;
+
+  .data-table__sort {
+    justify-content: center;
+    width: 100%;
+  }
+}

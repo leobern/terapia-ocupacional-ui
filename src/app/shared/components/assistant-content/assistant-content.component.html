@@ -44,6 +44,19 @@
       <ng-container [ngTemplateOutlet]="conversationTpl" />
     </div>
   }
+  @case ('details') {
+    <!-- Visualização (não é cadastro): sem digitação nem campo de mensagem; o título fica no cabeçalho, no lugar do logo. -->
+    <div class="assistant-content">
+      @if (assistant.activeAction()?.editor; as editor) {
+        @if (editor.description) {
+          <p class="assistant-content__body">{{ editor.description }}</p>
+        }
+        <ng-container
+          *ngComponentOutlet="editor.component; inputs: editor.inputs"
+        />
+      }
+    </div>
+  }
   @case ('form') {
     <!-- Cadastro conversacional: título e descrição são digitados; os campos surgem depois, como parte da digitação. -->
     <div class="assistant-content">

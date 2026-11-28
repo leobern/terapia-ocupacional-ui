@@ -17,6 +17,7 @@
         @for (column of columns(); track column.key; let index = $index) {
           <th
             scope="col"
+            [class.data-table__center]="column.align === 'center'"
             [attr.aria-sort]="column.sortable ? ariaSort(column.key) : null"
             (mouseenter)="hoverColumn.set(column.key)"
             (mouseleave)="hoverColumn.set(null)"
@@ -85,7 +86,7 @@
           (click)="rowClick.emit(row)"
         >
           @for (column of columns(); track column.key) {
-            <td>
+            <td [class.data-table__center]="column.align === 'center'">
               @if (cell(); as definition) {
                 <ng-container
                   [ngTemplateOutlet]="definition.template"

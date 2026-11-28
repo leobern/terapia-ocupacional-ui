@@ -12,6 +12,8 @@ import {
 } from '@angular/core';
 
 import { PhIconComponent } from '../../icons/ph-icon/ph-icon.component';
+import { CalendarPopoverComponent } from '../calendar-popover/calendar-popover.component';
+import { IconButtonComponent } from '../icon-button/icon-button.component';
 
 export interface DateStripDay {
   readonly date: Date;
@@ -40,6 +42,8 @@ const DAY_WIDTH = 48;
 const ARROW_WIDTH = 40;
 const GAP = 4;
 const CHROME_WIDTH = 2 * ARROW_WIDTH + 2 + GAP;
+/** Botão de calendário (48px) e o espaço de 8px até a faixa (Figma 4870:19576). */
+const CALENDAR_BUTTON_WIDTH = 56;
 
 /** Quantos dias cabem na largura: de 1 a 5. */
 export function visibleDaysFor(width: number): number {
@@ -68,14 +72,18 @@ function diffDays(a: Date, b: Date): number {
  * - **Outras:** ao voltar no tempo, o destaque anda para trás e fica **cinza**; a última casa vira "Hoje →" (azul) e
  *   leva direto a hoje. A janela só rola quando o destaque chega a uma extremidade.
  *
- * O componente apenas emite a escolha; a regra de data retroativa é do consumidor.
+ * O botão de calendário à esquerda (Figma 4870:19576) abre o `app-calendar-popover` sob a faixa; escolher um dia fecha o
+ * calendário e emite a data, como os dias da faixa. O componente apenas emite a escolha; a regra de data retroativa é
+ * do consumidor.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
+    '(document:click)': 'onDocumentClick($event)',
+    '(document:keydown.escape)': 'closeCalendar()',
     '[class.date-strip--header]': "variant() === 'header'",
   },
-  imports: [PhIconComponent],
+  imports: [CalendarPopoverComponent, IconButtonComponent, PhIconComponent],
   selector: 'app-date-strip',
   styleUrl: './date-strip.component.scss',
   templateUrl: './date-strip.component.html',
@@ -87,7 +95,12 @@ export class DateStripComponent {
   /** Última data selecionável (hoje, por padrão): o carrossel nunca avança além dela. */
   readonly maxDate = input<Date>(new Date());
 
+  /** Dias com pendências (`aaaa-mm-dd`) para o ponto vermelho e a legenda do calendário; sem isso, o calendário não tem legenda. */
+  readonly pendingDates = input<readonly string[] | null>(null);
+
   readonly dateChange = output<Date>();
+
+  protected readonly calendarOpen = signal(false);
 
   /** Dias visíveis agora, conforme a largura da coluna. */
   protected readonly visible = signal(MAX_VISIBLE_DAYS);
@@ -165,17 +178,40 @@ export class DateStripComponent {
     },
   });
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
   constructor() {
-    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const host = this.host;
     const observer = new ResizeObserver(() => {
       // Elemento escondido (largura 0): mantém o que já mostra, em vez de cair para 1 dia.
       if (host.clientWidth > 0) {
-        this.visible.set(visibleDaysFor(host.clientWidth));
+        this.visible.set(visibleDaysFor(host.clientWidth - CALENDAR_BUTTON_WIDTH));
       }
     });
 
     observer.observe(host);
     inject(DestroyRef).onDestroy(() => observer.disconnect());
+  }
+
+  protected toggleCalendar(): void {
+    this.calendarOpen.update(open => !open);
+  }
+
+  protected closeCalendar(): void {
+    this.calendarOpen.set(false);
+  }
+
+  /** Clique fora da faixa e do calendário fecha o calendário. */
+  protected onDocumentClick(event: Event): void {
+    if (this.calendarOpen() && !this.host.contains(event.target as Node)) {
+      this.calendarOpen.set(false);
+    }
+  }
+
+  /** Dia escolhido no calendário: fecha e emite (sem confirmação); dias futuros nem chegam aqui. */
+  protected pickFromCalendar(date: Date): void {
+    this.calendarOpen.set(false);
+    this.dateChange.emit(startOfDay(date));
   }
 
   protected shift(offset: number): void {

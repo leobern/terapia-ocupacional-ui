@@ -1,5 +1,6 @@
 <app-page-container>
   <div class="pharmacy">
+    <!-- Figma Farmácia · Desktop · 3: busca, CTA principal à frente e o botão secundário à direita, depois sino e atalhos. -->
     <app-page-header
       icon="pill"
       title="Farmácia"
@@ -8,7 +9,30 @@
       [unreadCount]="unreadCount()"
       [bellLabel]="bellLabel()"
       (bellClick)="openNotifications()"
-    />
+    >
+      <div pageHeaderActions class="pharmacy__header-actions">
+        <div class="pharmacy__search-header">
+          <app-search-field
+            placeholder="Buscar fórmula ou fabricante"
+            [(value)]="search"
+          />
+        </div>
+        <app-button
+          size="md"
+          label="Padronizar por lista"
+          [disabled]="!online() || !hospital()"
+          (click)="openList()"
+        />
+      </div>
+    </app-page-header>
+
+    <!-- Mobile: o cabeçalho não comporta a busca, ela vem logo abaixo. -->
+    <div class="pharmacy__search-mobile">
+      <app-search-field
+        placeholder="Buscar fórmula ou fabricante"
+        [(value)]="search"
+      />
+    </div>
 
     @if (!online()) {
       <p class="pharmacy__notice" role="status">
@@ -26,17 +50,21 @@
       <p class="pharmacy__notice" role="status">{{ message }}</p>
     }
     @if (requests().length > 0) {
+      <!-- Pedidos de inclusão: cards de notificação; largura mínima de 400px e preenchem a linha quando a coluna é estreita. -->
       <section class="pharmacy__group" aria-labelledby="requests-title">
-        <h2 class="pharmacy__group-title" id="requests-title">
-          Pedidos de inclusão
-        </h2>
-        <ul class="pharmacy__list">
+        <div class="pharmacy__group-head">
+          <h2 class="pharmacy__group-title" id="requests-title">
+            Pedidos de inclusão
+          </h2>
+          <span class="pharmacy__group-count">{{ requests().length }}</span>
+        </div>
+        <ul class="pharmacy__requests">
           @for (request of requests(); track request.id) {
-            <li class="pharmacy__card">
-              <p class="pharmacy__request">{{ request.description }}</p>
-              <span class="pharmacy__status pharmacy__status--on">
-                Enviado em {{ sentOn(request.createdAt) }}
-              </span>
+            <li>
+              <app-request-card
+                [request]="request"
+                (opened)="openRequest(request)"
+              />
             </li>
           }
         </ul>
@@ -84,88 +112,7 @@
         />
       }
       @default {
-        @for (group of groups(); track group.key) {
-          <section
-            class="pharmacy__group"
-            [attr.aria-labelledby]="'group-' + group.key"
-          >
-            <h2 class="pharmacy__group-title" [id]="'group-' + group.key">
-              {{ group.label }}
-            </h2>
-            <ul class="pharmacy__list">
-              @for (formula of group.formulas; track formula.id) {
-                <li class="pharmacy__card">
-                  <div class="pharmacy__card-head">
-                    <h3 class="pharmacy__name">{{ formula.name }}</h3>
-                    <span
-                      class="pharmacy__status"
-                      [class.pharmacy__status--on]="formula.standardized"
-                    >
-                      {{
-                        formula.standardized ? 'Padronizada' : 'Não padronizada'
-                      }}
-                    </span>
-                  </div>
-                  <dl class="pharmacy__attrs">
-                    <div>
-                      <dt>Fabricante</dt>
-                      <dd>{{ text(formula.manufacturer) }}</dd>
-                    </div>
-                    <div>
-                      <dt>Tipo/apresentação</dt>
-                      <dd>{{ text(formula.presentation) }}</dd>
-                    </div>
-                    <div>
-                      <dt>kcal/{{ unitLabel(formula) }}</dt>
-                      <dd>{{ number(formula.kcalPerMl) }}</dd>
-                    </div>
-                    <div>
-                      <dt>Proteína (g/{{ unitLabel(formula) }})</dt>
-                      <dd>{{ number(formula.proteinPerMl) }}</dd>
-                    </div>
-                    <div>
-                      <dt>Fibra</dt>
-                      <dd>{{ yesNo(formula.fiber) }}</dd>
-                    </div>
-                    <div>
-                      <dt>Sacarose</dt>
-                      <dd>{{ yesNo(formula.sucrose) }}</dd>
-                    </div>
-                    <div>
-                      <dt>Lactose</dt>
-                      <dd>{{ yesNo(formula.lactose) }}</dd>
-                    </div>
-                    <div>
-                      <dt>Glúten</dt>
-                      <dd>{{ yesNo(formula.gluten) }}</dd>
-                    </div>
-                    <div>
-                      <dt>Via</dt>
-                      <dd>{{ text(formula.route) }}</dd>
-                    </div>
-                    <div>
-                      <dt>Embalagem</dt>
-                      <dd>{{ text(formula.packaging) }}</dd>
-                    </div>
-                  </dl>
-                  <button
-                    type="button"
-                    class="pharmacy__toggle"
-                    [attr.aria-pressed]="formula.standardized"
-                    [disabled]="!online() || savingId() !== null"
-                    (click)="toggle(formula)"
-                  >
-                    {{
-                      formula.standardized
-                        ? 'Desmarcar padronização'
-                        : 'Padronizar'
-                    }}
-                  </button>
-                </li>
-              }
-            </ul>
-          </section>
-        } @empty {
+        @if (formulas().length === 0) {
           <app-state-message
             kind="empty"
             layout="card"
@@ -173,8 +120,106 @@
             title="Nenhuma fórmula cadastrada no catálogo"
             text="O catálogo é cadastrado pela equipe Conductia."
           />
+        } @else if (visible().length === 0) {
+          <app-state-message
+            kind="search"
+            layout="card"
+            title="Nenhuma fórmula encontrada"
+            text="Confira o nome ou o fabricante, ou peça a inclusão em Solicitar fórmula."
+            (action)="search.set('')"
+          />
+        } @else {
+          <!-- Desktop: a tabela do sistema (app-data-table). Mobile: lista compacta, com o switch de padronizar. -->
+          <app-data-table
+            ariaLabel="Catálogo de fórmulas"
+            [columns]="columns"
+            [rows]="visible()"
+            [rowKey]="rowKey"
+            [sortKey]="sort.key()"
+            [sortDir]="sort.dir()"
+            (sortChange)="sort.toggle($event)"
+            (rowClick)="openFormula($any($event))"
+          >
+            <ng-template let-formula let-key="key" appDataTableCell>
+              @switch (key) {
+                @case ('name') {
+                  <span class="pharmacy__name">{{ formula.name }}</span>
+                }
+                @case ('manufacturer') {
+                  <span>{{ formula.manufacturer || '—' }}</span>
+                }
+                @case ('category') {
+                  <span>{{ categoryLabel(formula) }}</span>
+                }
+                @case ('kcal') {
+                  <span>{{ density(formula.kcalPerMl, formula) }}</span>
+                }
+                @case ('protein') {
+                  <span>{{ density(formula.proteinPerMl, formula) }}</span>
+                }
+                @case ('route') {
+                  <span>{{ formula.route || '—' }}</span>
+                }
+                @case ('restrictions') {
+                  <span>{{ restrictions(formula) }}</span>
+                }
+                @case ('standardized') {
+                  <app-switch
+                    [ariaLabel]="'Padronizar ' + formula.name"
+                    [checked]="formula.standardized"
+                    [disabled]="!online() || savingId() !== null"
+                    (toggled)="askToggle(formula)"
+                  />
+                }
+              }
+            </ng-template>
+            <ng-template let-formula appDataTableAction>
+              <app-icon-button
+                kind="primary"
+                appearance="icon"
+                size="small"
+                icon="caret-right"
+                [ariaLabel]="'Abrir ' + formula.name"
+                (click)="$event.stopPropagation(); openFormula(formula)"
+              />
+            </ng-template>
+          </app-data-table>
+          <ul class="pharmacy__list">
+            @for (formula of visible(); track formula.id) {
+              <li class="pharmacy__item">
+                <button
+                  type="button"
+                  class="pharmacy__item-main"
+                  (click)="openFormula(formula)"
+                >
+                  <span class="pharmacy__name">{{ formula.name }}</span>
+                  <span class="pharmacy__item-meta"
+                    >{{ categoryLabel(formula) }} ·
+                    {{ formula.manufacturer || '—' }}</span
+                  >
+                </button>
+                <app-switch
+                  [ariaLabel]="'Padronizar ' + formula.name"
+                  [checked]="formula.standardized"
+                  [disabled]="!online() || savingId() !== null"
+                  (toggled)="askToggle(formula)"
+                />
+              </li>
+            }
+          </ul>
         }
       }
     }
   </div>
 </app-page-container>
+
+<!-- Padronizar pede confirmação: a fórmula passa a aparecer na prescrição do hospital. Desmarcar é direto. -->
+<app-confirm-dialog
+  title="Padronizar esta fórmula?"
+  confirmLabel="Padronizar"
+  cancelLabel="Cancelar"
+  [message]="confirmMessage()"
+  [open]="toConfirm() !== null"
+  (confirmed)="confirmStandardize()"
+  (cancelled)="toConfirm.set(null)"
+/>

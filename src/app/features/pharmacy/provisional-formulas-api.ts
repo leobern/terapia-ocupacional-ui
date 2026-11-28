@@ -90,6 +90,7 @@ const CATALOG: readonly CatalogItem[] = [
 export class ProvisionalFormulasApi extends FormulasApi {
   /** Pedidos registrados nesta sessão (provisório; a API real guarda hospital, solicitante e data/hora). */
   readonly requests: { readonly createdAt: string; readonly description: string; readonly hospitalId: number }[] = [];
+  private readonly decided = new Set<number>();
   private readonly standardizedByHospital = new Map<number, Set<string>>();
 
   list(hospitalId: number): Promise<readonly Formula[]> {
@@ -118,17 +119,29 @@ export class ProvisionalFormulasApi extends FormulasApi {
   listRequests(hospitalId: number): Promise<readonly FormulaRequest[]> {
     const requests = this.requests
       .map(({ createdAt, description, hospitalId: id }, index) => ({
+        authorHasPhoto: false,
+        authorId: null,
+        authorName: 'Você',
+        authorSpecialty: null,
         createdAt,
+        decided: this.decided.has(index + 1),
         description,
         id: String(index + 1),
         of: id,
+        status: 'PENDENTE' as const,
       }))
-      .filter(request => request.of === hospitalId)
-      .map(({ createdAt, description, id }) => ({ createdAt, description, id }));
+      .filter(request => request.of === hospitalId && !request.decided)
+      .map(({ decided: _, of: __, ...request }) => request);
 
     requests.reverse();
 
     return Promise.resolve(requests);
+  }
+
+  decideRequest(_: number, requestId: string, __: boolean): Promise<void> {
+    this.decided.add(Number(requestId));
+
+    return Promise.resolve();
   }
 
   requestFormula(hospitalId: number, description: string): Promise<void> {

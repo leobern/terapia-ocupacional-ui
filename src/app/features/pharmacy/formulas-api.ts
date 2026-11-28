@@ -17,6 +17,8 @@ export abstract class FormulasApi {
   abstract setStandardized(hospitalId: number, formulaId: string, standardized: boolean): Promise<void>;
   /** Pedidos de inclusão do hospital, do mais recente para o mais antigo. */
   abstract listRequests(hospitalId: number): Promise<readonly FormulaRequest[]>;
+  /** O administrador decide um pedido pendente: incluir (a equipe cadastra a fórmula) ou não incluir. */
+  abstract decideRequest(hospitalId: number, requestId: string, include: boolean): Promise<void>;
   /** Registra o pedido de inclusão de fórmula nova (hospital, descrição); tratado manualmente pela equipe, sem fluxo de aprovação (FR-009). */
   abstract requestFormula(hospitalId: number, description: string): Promise<void>;
 }

@@ -1,0 +1,27 @@
+<button
+  type="button"
+  class="request-card"
+  [attr.aria-label]="'Abrir pedido de inclusão: ' + request().description"
+  (click)="opened.emit()"
+>
+  <span class="request-card__col">
+    <span class="request-card__who">
+      <app-user-avatar
+        [userId]="request().authorId"
+        [name]="request().authorName"
+        [hasPhoto]="request().authorHasPhoto"
+      />
+      <span class="request-card__who-text">
+        <span class="request-card__name">{{ request().authorName }}</span>
+        <span class="request-card__meta">{{ meta() }}</span>
+      </span>
+    </span>
+    <span class="request-card__body">
+      <span class="request-card__tag">Inclusão</span>
+      <span class="request-card__text">{{ request().description }}</span>
+    </span>
+  </span>
+  <span class="request-card__open" aria-hidden="true">
+    <ph-icon name="caret-right" [size]="24" />
+  </span>
+</button>

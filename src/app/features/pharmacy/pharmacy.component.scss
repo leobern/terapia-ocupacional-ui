@@ -18,6 +18,27 @@
   }
 }
 
+.pharmacy__header-actions {
+  display: flex;
+  align-items: center;
+  gap: tokens.$space-8;
+}
+
+// Busca: app-search-field. No desktop fica no cabeçalho, ao lado do CTA; no mobile, logo abaixo dele.
+.pharmacy__search-header {
+  display: none;
+
+  @include breakpoints.md {
+    display: block;
+  }
+}
+
+.pharmacy__search-mobile {
+  @include breakpoints.md {
+    display: none;
+  }
+}
+
 .pharmacy__notice,
 .pharmacy__state {
   margin: 0;
@@ -26,117 +47,98 @@
   @include typography.body-md;
 }
 
-.pharmacy__request {
-  margin: 0;
-  overflow-wrap: anywhere;
-  color: tokens.c(content-1);
-
-  @include typography.body-md;
-}
-
 .pharmacy__notice--error {
   color: tokens.c(content-1);
 }
 
+// Seção = título (v2/SectionHeader) + cards, a 8px (padrão de cluster); título com 16px de recuo.
 .pharmacy__group {
   display: flex;
   flex-direction: column;
   gap: tokens.$space-8;
+  scroll-margin-top: tokens.$space-16;
+}
+
+.pharmacy__group-head {
+  display: flex;
+  gap: tokens.$space-16;
+  align-items: center;
+  padding: 0 tokens.$space-16;
 }
 
 .pharmacy__group-title {
   margin: 0;
   color: tokens.c(content-1);
 
-  @include typography.title-lg;
+  @include typography.label-lg;
 }
 
-.pharmacy__list {
+.pharmacy__group-count {
+  color: tokens.c(content-4);
+
+  @include typography.body-md;
+}
+
+// Cards de pedido: no mínimo 400px (ou a largura toda quando a coluna é mais estreita) e crescem para preencher a linha.
+// Com poucos pedidos eles não esticam: as colunas vazias seguem reservadas, então um card nunca passa de uma coluna.
+.pharmacy__requests {
   display: grid;
-  gap: tokens.$space-8;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
+  gap: tokens.$space-16;
   margin: 0;
   padding: 0;
   list-style: none;
-
-  @include breakpoints.md {
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  }
-}
-
-.pharmacy__card {
-  display: flex;
-  flex-direction: column;
-  gap: tokens.$space-8;
-  padding: tokens.$space-16;
-  border-radius: tokens.$radius-sm;
-  background: tokens.c(surface);
-}
-
-.pharmacy__card-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: tokens.$space-8;
 }
 
 .pharmacy__name {
-  margin: 0;
   color: tokens.c(content-1);
 
   @include typography.title-md;
 }
 
-.pharmacy__status {
+// Mobile: lista compacta no lugar da tabela (a tabela só existe no desktop).
+.pharmacy__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid tokens.c(border);
+  border-radius: tokens.$radius-md;
+  background: tokens.c(surface);
+  list-style: none;
+
+  @include breakpoints.md {
+    display: none;
+  }
+}
+
+.pharmacy__item {
+  display: flex;
+  gap: tokens.$space-12;
+  align-items: center;
+  padding: tokens.$space-12 tokens.$space-16;
+
+  & + & {
+    border-top: 1px solid tokens.c(border);
+  }
+}
+
+.pharmacy__item-main {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pharmacy__item-meta {
   color: tokens.c(content-4);
 
-  @include typography.label-sm;
-}
-
-.pharmacy__status--on {
-  color: tokens.c(secondary);
-}
-
-.pharmacy__attrs {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: tokens.$space-4 tokens.$space-8;
-  margin: 0;
-
-  div {
-    display: flex;
-    flex-direction: column;
-  }
-
-  dt {
-    color: tokens.c(content-4);
-
-    @include typography.caption;
-  }
-
-  dd {
-    margin: 0;
-    color: tokens.c(content-1);
-
-    @include typography.body-md;
-  }
-}
-
-.pharmacy__toggle,
-.pharmacy__retry {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 tokens.$space-16;
-  border: 1px solid tokens.c(secondary);
-  border-radius: tokens.$radius-sm;
-  background: transparent;
-  color: tokens.c(secondary);
-  cursor: pointer;
-
-  @include typography.label-lg;
-
-  &:disabled {
-    border-color: tokens.c(content-4);
-    color: tokens.c(content-4);
-    cursor: not-allowed;
-  }
+  @include typography.caption;
 }

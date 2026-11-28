@@ -94,7 +94,7 @@
         [open]="aiAssistant.isOpen()"
         [showLogo]="!showAssistantHeading()"
         [expandable]="!showAssistantHeading()"
-        [plain]="aiAssistant.view() === 'shortcuts'"
+        [plain]="showAssistantHeading()"
         [snap]="drawerSnap()"
         [shortcuts]="shortcuts()"
         [confirmBeforeClose]="registrationInProgress()"

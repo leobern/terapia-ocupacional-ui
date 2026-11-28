@@ -1,0 +1,185 @@
+@use '../../styles/tokens';
+@use '../../styles/typography';
+
+:host {
+  display: block;
+}
+
+// Figma v2/CalendarPopover (4869:18569): surface, raio 16, sombra, padding 16, gap 12; 320px de largura.
+.calendar {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-12;
+  width: 320px;
+  max-width: 100%;
+  padding: tokens.$space-16;
+  border-radius: tokens.$radius-sm;
+  background: tokens.c(surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 14%);
+}
+
+.calendar__header {
+  display: flex;
+  gap: tokens.$space-8;
+  align-items: center;
+  height: 40px;
+}
+
+.calendar__spacer {
+  flex: 1 1 0;
+}
+
+.calendar__arrow {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: tokens.$radius-pill;
+  background: transparent;
+  color: tokens.c(secondary);
+  cursor: pointer;
+
+  &:disabled {
+    color: tokens.c(state-disabled);
+    cursor: default;
+  }
+}
+
+// Seletor de mês e de ano: pílula com borda e seta; ambos abrem a view de meses.
+.calendar__select {
+  display: inline-flex;
+  gap: tokens.$space-4;
+  align-items: center;
+  padding: tokens.$space-8 tokens.$space-8 tokens.$space-8 tokens.$space-12;
+  border: 1px solid tokens.c(border);
+  border-radius: tokens.$radius-pill;
+  background: transparent;
+  color: tokens.c(content-1);
+  cursor: pointer;
+
+  @include typography.label-md;
+}
+
+.calendar__select--static {
+  padding-right: tokens.$space-12;
+  cursor: default;
+}
+
+.calendar__weekdays,
+.calendar__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.calendar__weekdays {
+  color: tokens.c(content-4);
+  text-align: center;
+
+  @include typography.caption;
+}
+
+.calendar__day,
+.calendar__empty {
+  height: 40px;
+}
+
+.calendar__day {
+  position: relative;
+  padding: 0;
+  border: 1.5px solid transparent;
+  border-radius: tokens.$radius-sm;
+  background: transparent;
+  color: tokens.c(content-1);
+  cursor: pointer;
+
+  @include typography.body-md;
+
+  &:disabled {
+    color: tokens.c(state-disabled);
+    cursor: default;
+  }
+}
+
+.calendar__day--today {
+  border-color: tokens.c(secondary);
+}
+
+.calendar__day--selected {
+  background: tokens.c(secondary);
+  color: tokens.c(content-6);
+}
+
+// Ponto vermelho (comm-alert) sob o número nos dias com pendências.
+.calendar__day--pending::after {
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: tokens.$radius-pill;
+  background: tokens.c(comm-alert);
+  content: '';
+  transform: translateX(-50%);
+}
+
+.calendar__footer {
+  display: flex;
+  gap: tokens.$space-8;
+  align-items: center;
+}
+
+.calendar__legend {
+  display: inline-flex;
+  gap: tokens.$space-8;
+  align-items: center;
+  color: tokens.c(content-4);
+
+  @include typography.caption;
+}
+
+.calendar__legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: tokens.$radius-pill;
+  background: tokens.c(comm-alert);
+}
+
+.calendar__months {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: tokens.$space-8;
+}
+
+.calendar__month {
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid tokens.c(border);
+  border-radius: tokens.$radius-sm;
+  background: transparent;
+  color: tokens.c(content-1);
+  cursor: pointer;
+
+  @include typography.label-md;
+
+  &:disabled {
+    color: tokens.c(state-disabled);
+    cursor: default;
+  }
+}
+
+.calendar__month--selected {
+  border-color: tokens.c(secondary);
+  background: tokens.c(secondary);
+  color: tokens.c(content-6);
+}
+
+.calendar__hint {
+  margin: 0;
+  color: tokens.c(content-4);
+
+  @include typography.caption;
+}

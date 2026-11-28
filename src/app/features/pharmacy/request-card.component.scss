@@ -1,0 +1,94 @@
+@use '../../shared/styles/tokens';
+@use '../../shared/styles/typography';
+
+:host {
+  display: block;
+}
+
+// Figma card-farmacia (4894:22471): surface, borda sutil, raio 24, padding 20, gap 12; seta de 40px centralizada à direita.
+.request-card {
+  display: flex;
+  gap: tokens.$space-12;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  padding: tokens.$space-20;
+  border: 1px solid tokens.c(border);
+  border-radius: tokens.$radius-md;
+  background: tokens.c(surface);
+  text-align: left;
+  cursor: pointer;
+}
+
+.request-card__col {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: tokens.$space-12;
+  min-width: 0;
+}
+
+.request-card__who {
+  display: flex;
+  gap: tokens.$space-12;
+  align-items: flex-start;
+}
+
+.request-card__who-text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.request-card__name {
+  color: tokens.c(content-1);
+
+  @include typography.label-lg;
+}
+
+.request-card__meta {
+  color: tokens.c(content-4);
+
+  @include typography.caption;
+}
+
+.request-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-4;
+  align-items: flex-start;
+}
+
+// Etiqueta "Inclusão": pílula de 24px, surface-2 com borda, texto em verde-água (informação cadastrada).
+.request-card__tag {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 tokens.$space-8;
+  border: 1px solid tokens.c(border);
+  border-radius: tokens.$radius-pill;
+  background: tokens.c(surface-2);
+  color: tokens.c(content-3);
+
+  @include typography.label-sm;
+}
+
+// Fórmula pedida: Title/Md (Semi Bold 16), recuada 8px, quebra de linha pelo conteúdo.
+.request-card__text {
+  padding: 0 tokens.$space-8;
+  overflow-wrap: anywhere;
+  color: tokens.c(content-1);
+
+  @include typography.title-md;
+}
+
+.request-card__open {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  color: tokens.c(secondary);
+}

@@ -63,6 +63,13 @@ describe('AiAssistantService', () => {
     expect(navigate).toHaveBeenCalledTimes(1);
   });
 
+  it('openDetails abre uma visualização: view details com a ação ativa, sem navegar nem virar cadastro', () => {
+    service.openDetails({ id: 'detail', label: 'Dianutri' });
+
+    expect([service.isOpen(), service.view(), service.activeAction()?.id]).toEqual([true, 'details', 'detail']);
+    expect(service.shortcutsOpen()).toBeFalse();
+  });
+
   it('back returns to the shortcuts and clears the active action', () => {
     service.openAction(withForm);
     service.back();
