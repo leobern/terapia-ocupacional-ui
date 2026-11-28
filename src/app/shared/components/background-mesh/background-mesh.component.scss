@@ -182,3 +182,12 @@
     opacity: 1;
   }
 }
+
+// Fundo sólido das telas sem gradiente definido (token surface-2, claro e escuro).
+.background-mesh__solid {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  min-height: 100lvh;
+  background: var(--color-surface-2);
+}

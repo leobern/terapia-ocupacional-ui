@@ -169,6 +169,17 @@ describe('BackgroundMeshComponent', () => {
     expect(gradientStops()[1].getAttribute('stop-opacity')).toBe('0');
   });
 
+  it('variante solid mostra só a cor sólida, sem círculos nem degradê', async () => {
+    await create();
+    fixture.componentRef.setInput('variant', 'solid');
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('.background-mesh__solid')).not.toBeNull();
+    expect(el.querySelector('.background-mesh__blobs')).toBeNull();
+    expect(el.querySelector('.background-mesh__gradient')).toBeNull();
+  });
+
   it('elemento raiz é aria-hidden e não intercepta interação (pointer-events: none)', async () => {
     await create();
 

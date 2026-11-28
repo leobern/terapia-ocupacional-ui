@@ -273,7 +273,7 @@ describe('NotificationsComponent', () => {
       await configureStore({ status: 'success' });
       createComponent();
 
-      expect(fixture.nativeElement.querySelector('.notifications__empty')?.textContent).toContain(
+      expect(fixture.nativeElement.querySelector('app-state-message')?.textContent).toContain(
         'Nenhuma notificação pendente no momento',
       );
     });

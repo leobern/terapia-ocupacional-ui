@@ -2,6 +2,10 @@
 @use '../../shared/styles/typography';
 @use 'admin';
 
+:host {
+  display: block;
+}
+
 .invite {
   display: flex;
   flex-direction: column;
@@ -88,6 +92,16 @@
   @include typography.body-md;
 }
 
-.invite__footer {
-  display: contents;
+// "Copiar link": ação secundária = botão outline (padrão do sistema).
+.invite__copy {
+  align-self: flex-start;
+  min-height: 40px;
+  padding: 0 tokens.$space-16;
+  border: 1.5px solid tokens.c(primary);
+  border-radius: tokens.$radius-sm;
+  background: transparent;
+  color: tokens.c(primary);
+  cursor: pointer;
+
+  @include typography.label-md;
 }

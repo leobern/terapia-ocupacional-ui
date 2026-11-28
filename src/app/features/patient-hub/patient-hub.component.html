@@ -319,7 +319,6 @@
                   [patientId]="p.id"
                   [day]="day()"
                   [refreshKey]="evolutionsVersion()"
-                  (dayChange)="day.set($event)"
                 />
               </div>
               <!-- Mensagens do paciente: abaixo das Evoluções, com rolagem própria; "+" abre o cadastro na sidebar conversacional. -->
@@ -354,18 +353,28 @@
         @if (profile(); as p) {}
       }
       @case ('not-found') {
-        <p class="hub__message" role="status">Paciente não encontrado.</p>
+        <app-state-message
+          kind="notfound"
+          layout="page"
+          title="Paciente não encontrado"
+          (action)="back()"
+        />
       }
       @case ('revoked') {
-        <p class="hub__message" role="alert">
-          Seu acesso a {{ revokedName() }} foi revogado pelo gestor. Os dados
-          deste hospital não estão mais disponíveis.
-        </p>
+        <app-state-message
+          title="Seu acesso a {{ revokedName() }} foi revogado pelo gestor"
+          kind="forbidden"
+          layout="page"
+          text="Os dados deste hospital não estão mais disponíveis."
+        />
       }
       @case ('error') {
-        <p class="hub__message" role="alert">
-          Não foi possível carregar o paciente. Tente novamente em instantes.
-        </p>
+        <app-state-message
+          layout="page"
+          subject="o paciente"
+          [kind]="errorKind()"
+          [hideAction]="true"
+        />
       }
       @default {
         <p class="hub__message" role="status">Carregando paciente…</p>

@@ -4,6 +4,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { ButtonComponent } from '../../shared/components/button/button.component';
 import { PageContainerComponent } from '../../shared/components/page-container/page-container.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
+import { type StateKind, stateKindOfError } from '../../shared/components/state-message/state-kind';
+import { StateMessageComponent } from '../../shared/components/state-message/state-message.component';
 import { PhIconComponent } from '../../shared/icons/ph-icon/ph-icon.component';
 import { ACCESS_BLOCKED_PARAM, ACCESS_BLOCKED_VALUE } from './approved-hospital-link.guard';
 import { HOSPITAL_LINK_STATUS_VIEW, HospitalLink } from './hospital-links.models';
@@ -20,13 +22,15 @@ export const REQUEST_HOSPITAL_LINK_URL = '/hospital-links/request';
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonComponent, PageContainerComponent, PageHeaderComponent, PhIconComponent],
+  imports: [ButtonComponent, PageContainerComponent, PageHeaderComponent, PhIconComponent, StateMessageComponent],
   selector: 'app-hospital-links',
   styleUrl: './hospital-links.component.scss',
   templateUrl: './hospital-links.component.html',
 })
 export class HospitalLinksComponent implements OnInit {
   protected readonly status = signal<LoadStatus>('loading');
+  /** Tipo do erro de tela, decidido pelo status da falha. */
+  protected readonly errorKind = signal<StateKind>('error');
   protected readonly links = signal<readonly HospitalLink[]>([]);
   protected readonly statusView = HOSPITAL_LINK_STATUS_VIEW;
 
@@ -46,7 +50,8 @@ export class HospitalLinksComponent implements OnInit {
     try {
       this.links.set((await this.source.list()).items);
       this.status.set('ready');
-    } catch {
+    } catch (failure) {
+      this.errorKind.set(stateKindOfError(failure));
       this.status.set('error');
     }
   }

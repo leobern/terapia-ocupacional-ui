@@ -1,0 +1,51 @@
+<div class="panel-form">
+  <div class="panel-card">
+    <p class="panel-label" id="link-hospitals">Hospitais ainda sem vínculo</p>
+    <ul class="panel-list" aria-labelledby="link-hospitals">
+      @for (hospital of hospitals(); track hospital.id) {
+        <li>
+          <button
+            type="button"
+            class="panel-option"
+            [attr.aria-pressed]="hospitalId() === hospital.id"
+            (click)="hospitalId.set(hospital.id)"
+          >
+            <span class="panel-option__name">{{ hospital.nome }}</span>
+            @if (hospital.endereco) {
+              <span class="panel-option__meta">{{ hospital.endereco }}</span>
+            }
+          </button>
+        </li>
+      } @empty {
+        <li class="panel-empty">Nenhum hospital disponível.</li>
+      }
+    </ul>
+  </div>
+  @if (canAppointManager()) {
+    <div class="panel-card">
+      <p class="panel-label">Papel neste hospital</p>
+      <div class="panel-chips" role="group" aria-label="Papel neste hospital">
+        <button
+          type="button"
+          class="panel-chip"
+          [attr.aria-pressed]="hospitalRole() === 'PROFISSIONAL'"
+          (click)="hospitalRole.set('PROFISSIONAL')"
+        >
+          Profissional
+        </button>
+        <button
+          type="button"
+          class="panel-chip"
+          [attr.aria-pressed]="hospitalRole() === 'GESTOR'"
+          (click)="hospitalRole.set('GESTOR')"
+        >
+          Gestor
+        </button>
+      </div>
+      <p class="panel-hint">Só o administrador nomeia gestor.</p>
+    </div>
+  }
+  @if (error(); as message) {
+    <p class="panel-error" role="alert">{{ message }}</p>
+  }
+</div>

@@ -54,6 +54,10 @@ export class AcceptInviteComponent implements OnInit {
   protected readonly fullName = signal('');
   protected readonly password = signal('');
   protected readonly confirmation = signal('');
+  /** Campos obrigatórios preenchidos: o CTA fica desabilitado até lá (padrão de formulário de tela). */
+  protected readonly nameFilled = computed(() => this.fullName().trim() !== '');
+  protected readonly passwordFilled = computed(() => this.password() !== '');
+  protected readonly confirmationFilled = computed(() => this.confirmation() !== '');
   protected readonly photoPreview = signal<string | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly summary = signal<InviteSummary | null>(null);

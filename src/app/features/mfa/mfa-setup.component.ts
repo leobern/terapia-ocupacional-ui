@@ -34,6 +34,8 @@ export class MfaSetupComponent implements OnInit {
   /** QR code do `otpauthUri` como imagem (data URL); vazio enquanto não foi gerado. */
   protected readonly qrCode = signal('');
   protected readonly code = signal('');
+  /** Campos obrigatórios preenchidos: o CTA fica desabilitado até lá (padrão de formulário de tela). */
+  protected readonly canSubmit = computed(() => this.code().trim() !== '');
   protected readonly loading = signal(false);
   protected readonly error = signal<'invalid-code' | 'locked' | 'expired' | 'network-error' | 'required' | null>(null);
   protected readonly recoveryCodes = signal<readonly string[]>([]);

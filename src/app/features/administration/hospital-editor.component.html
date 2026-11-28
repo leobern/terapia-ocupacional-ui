@@ -1,0 +1,19 @@
+<div class="hospital-form">
+  <app-field-card
+    label="Nome do hospital"
+    inputId="hospital-name"
+    caption="Obrigatório. Deve ser único."
+    [value]="name()"
+    (valueChange)="onName($event)"
+  />
+  <app-field-card
+    label="Endereço"
+    inputId="hospital-address"
+    caption="Rua, número, cidade e estado."
+    [value]="address()"
+    (valueChange)="onAddress($event)"
+  />
+  @if (error(); as message) {
+    <p class="hospital-form__error" role="alert">{{ message }}</p>
+  }
+</div>

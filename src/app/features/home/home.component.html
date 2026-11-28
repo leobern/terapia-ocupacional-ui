@@ -58,8 +58,13 @@
     @if (stale()) {
       <!-- Figma v2/Banner Type=offline -->
       <p class="home__stale-banner" role="status">
-        <ph-icon name="wifi-x" [size]="20" />
-        <span>Sem conexão. Os dados podem estar desatualizados.</span>
+        @if (forbidden()) {
+          <ph-icon name="lock" [size]="20" />
+          <span>Seu perfil não tem acesso aos dados deste hospital.</span>
+        } @else {
+          <ph-icon name="wifi-x" [size]="20" />
+          <span>Sem conexão. Os dados podem estar desatualizados.</span>
+        }
       </p>
     }
 
@@ -78,7 +83,7 @@
         <app-home-skeleton />
       }
       @case ('error') {
-        <app-home-error (retry)="refresh()" />
+        <app-home-error [kind]="errorKind()" (retry)="refresh()" />
       }
       @default {
         <div class="home__local">
@@ -180,13 +185,14 @@
             />
           }
           @if (isFeedEmpty()) {
-            <div class="home__empty" role="status">
-              <ph-icon name="check-circle" [size]="40" />
-              <p class="home__empty-title">Nenhuma notificação no momento</p>
-              <p class="home__empty-text">
-                Avisaremos quando chegar algo novo.
-              </p>
-            </div>
+            <app-state-message
+              class="home__empty"
+              kind="empty"
+              layout="card"
+              icon="check-circle"
+              title="Nenhuma notificação no momento"
+              text="Avisaremos quando chegar algo novo."
+            />
           }
           @if (hasMore()) {
             <div

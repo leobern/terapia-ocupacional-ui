@@ -34,6 +34,9 @@ $hub-three-columns: 1100px;
 // "Evoluir Paciente": no cabeçalho quando há 2 ou 3 colunas; no mobile, botão de largura total no fim da tela.
 .hub__threads {
   display: block;
+  // Mensagens têm rolagem própria em toda largura (Thiago, 2026-11-28): mostra todas as trocadas sobre o paciente.
+  max-height: var(--msg-max-height, 420px);
+  overflow-y: auto;
 }
 
 .hub__evolve--header {
@@ -117,7 +120,6 @@ $hub-three-columns: 1100px;
   // A coluna de Evoluções rola à parte; a altura vai até o fim da janela.
   // Evoluções e Mensagens dividem a altura útil e cada uma rola à parte (Thiago, 2026-11-25).
   .hub__col--evolutions {
-    --evo-max-height: calc((100dvh - 240px) * 0.55);
     --msg-max-height: calc((100dvh - 240px) * 0.45);
   }
 

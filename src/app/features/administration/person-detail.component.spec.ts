@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 
 import { Role, SessionRoleReader } from '../../shared/auth/session-role';
+import { AiAssistantService } from '../../shared/services/ai-assistant.service';
 import { UserPhotoService } from '../../shared/services/user-photo.service';
 import { ApiSpy, createApiSpy, DETAIL, INTERACTIONS, MEMBER, PROFILE } from './administration.testing';
 import { AdministrationApi } from './administration-api';
@@ -42,6 +43,7 @@ describe('PersonDetailComponent', () => {
         },
       ],
     });
+    spyOn(TestBed.inject(AiAssistantService), 'openAction');
     navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     fixture = TestBed.createComponent(PersonDetailComponent);
     el = fixture.nativeElement as HTMLElement;
@@ -107,81 +109,40 @@ describe('PersonDetailComponent', () => {
       expect(api.unlink).toHaveBeenCalledWith(7, 1);
     });
 
-    it('adiciona hospital com o papel escolhido', async () => {
+    const editorOf = (): { title: string; inputs: Record<string, unknown> } => {
+      const openAction = TestBed.inject(AiAssistantService).openAction as jasmine.Spy;
+      const editor = openAction.calls.mostRecent().args[0].editor;
+
+      return { inputs: editor.inputs, title: editor.title };
+    };
+
+    it('"Adicionar hospital" abre o cadastro conversacional com os hospitais já vinculados', () => {
       button('Adicionar hospital')?.click();
-      await settle();
+      const { inputs, title } = editorOf();
 
-      expect(el.textContent).toContain('Hospitais ainda sem vínculo');
-      api.listHospitals.and.resolveTo([]);
-      fixture.componentInstance.newHospitalId.set(2);
-      fixture.componentInstance.newHospitalRole.set('GESTOR');
-      await fixture.componentInstance.addLink();
-      await settle();
-
-      expect(api.link).toHaveBeenCalledWith(7, 2, 'GESTOR');
+      expect(title).toBe('Adicionar hospital');
+      expect(inputs['personId']).toBe(7);
+      expect(inputs['canAppointManager']).toBeTrue();
+      expect(inputs['linkedHospitalIds']).toEqual([1]);
     });
 
-    it('lista só os hospitais ainda sem vínculo e escolhe pelo clique', async () => {
-      api.listHospitals.and.resolveTo([
-        {
-          ativo: true,
-          criadoEm: null,
-          endereco: 'R',
-          gestor: null,
-          id: 2,
-          nome: 'Hospital C',
-          pacientes: 0,
-          pessoas: 0,
-        },
-        {
-          ativo: false,
-          criadoEm: null,
-          endereco: null,
-          gestor: null,
-          id: 3,
-          nome: 'Inativo',
-          pacientes: 0,
-          pessoas: 0,
-        },
-        {
-          ativo: true,
-          criadoEm: null,
-          endereco: null,
-          gestor: null,
-          id: 1,
-          nome: 'Hospital A',
-          pacientes: 0,
-          pessoas: 0,
-        },
-      ]);
+    it('recarrega a pessoa depois de adicionar hospital, mudar papel ou editar perfil', async () => {
       button('Adicionar hospital')?.click();
-      await settle();
-      const options = Array.from(el.querySelectorAll('.panel-option')) as HTMLElement[];
-
-      expect(options.map(o => o.textContent?.trim())).toEqual(['Hospital CR']);
-      options[0].click();
-      fixture.detectChanges();
-
-      expect(fixture.componentInstance.newHospitalId()).toBe(2);
-      (
-        Array.from(el.querySelectorAll('.panel-chip')).find(c => c.textContent?.includes('Gestor')) as HTMLElement
-      ).click();
-      button('Adicionar')?.click();
+      api.personDetail.calls.reset();
+      (editorOf().inputs['linked'] as () => void)();
       await settle();
 
-      expect(api.link).toHaveBeenCalledWith(7, 2, 'GESTOR');
-    });
+      expect(api.personDetail).toHaveBeenCalledTimes(1);
 
-    it('muda o papel', async () => {
       button('Mudar papel')?.click();
-      fixture.detectChanges();
-      (
-        Array.from(el.querySelectorAll('.panel-chip')).find(c => c.textContent?.includes('Terapeuta')) as HTMLElement
-      ).click();
-      button('Salvar')?.click();
+      const { inputs, title } = editorOf();
+
+      expect(title).toBe('Mudar papel');
+      expect(inputs['currentRole']).toBe('MEDICO');
+      (inputs['changed'] as () => void)();
       await settle();
 
-      expect(api.changeRole).toHaveBeenCalledWith(7, 'TERAPEUTA');
+      expect(api.personDetail).toHaveBeenCalledTimes(2);
     });
 
     it('mostra o vínculo de gestor e convite sem data', async () => {
@@ -214,12 +175,6 @@ describe('PersonDetailComponent', () => {
 
       return (el.querySelector('.person__error')?.textContent ?? '').toLowerCase();
     }
-
-    it('não adiciona vínculo sem escolher o hospital', async () => {
-      await fixture.componentInstance.addLink();
-
-      expect(api.link).not.toHaveBeenCalled();
-    });
 
     it('erro sem status também vira a mensagem genérica', async () => {
       api.deactivate.and.rejectWith(new Error('rede'));
@@ -313,13 +268,15 @@ describe('PersonDetailComponent', () => {
       expect(el.querySelector('app-banner')).toBeNull();
     });
 
-    it('abre a edição e recarrega depois de salvar', async () => {
+    it('abre a edição do perfil no painel conversacional e recarrega depois de salvar', async () => {
       button('Editar perfil')?.click();
-      fixture.detectChanges();
+      const openAction = TestBed.inject(AiAssistantService).openAction as jasmine.Spy;
+      const editor = openAction.calls.mostRecent().args[0].editor;
 
-      expect(el.querySelector('app-profile-edit-panel .side-panel')).not.toBeNull();
+      expect(editor.title).toBe('Editar perfil');
       api.myProfile.calls.reset();
-      await fixture.componentInstance.profileSaved();
+      editor.inputs.saved();
+      await settle();
 
       expect(api.myProfile).toHaveBeenCalledWith();
     });

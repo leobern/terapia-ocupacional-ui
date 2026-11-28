@@ -50,6 +50,9 @@
     </defs>
     <rect width="1" height="1" fill="url(#bg-gradient-patients)" />
   </svg>
+} @else if (variant() === 'solid') {
+  <!-- Telas sem padrão de fundo definido: cor sólida de token (Thiago, 2026-11-28), sem degradê. -->
+  <div class="background-mesh__solid"></div>
 } @else {
   <div class="background-mesh__blobs">
     @if (showColor3()) {

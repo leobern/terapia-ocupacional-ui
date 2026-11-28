@@ -12,27 +12,27 @@
             <app-button
               size="md"
               label="Editar perfil"
-              (click)="editOpen.set(true)"
+              (click)="openProfileEditor()"
             />
           } @else {
             @if (isAdmin) {
               <app-button
                 size="md"
-                kind="secondary"
+                appearance="outlined"
                 label="Mudar papel"
-                (click)="openRolePanel()"
+                (click)="openRoleEditor()"
               />
               @if (view.status === 'DESATIVADO') {
                 <app-button
                   size="md"
-                  kind="secondary"
+                  appearance="outlined"
                   label="Reativar usuário"
                   (click)="reactivate()"
                 />
               } @else {
                 <app-button
                   size="md"
-                  kind="secondary"
+                  appearance="outlined"
                   label="Desativar usuário"
                   (click)="confirm.set({ kind: 'deactivate' })"
                 />
@@ -119,9 +119,9 @@
               @if (canManage()) {
                 <app-button
                   size="md"
-                  kind="secondary"
+                  appearance="outlined"
                   label="Adicionar hospital"
-                  (click)="openLinkPanel()"
+                  (click)="openLinkEditor()"
                 />
               }
             </div>
@@ -147,7 +147,7 @@
                   @if (canManage()) {
                     <app-button
                       size="sm"
-                      kind="secondary"
+                      appearance="outlined"
                       label="Remover do hospital"
                       (click)="confirm.set({ kind: 'unlink', link: link })"
                     />
@@ -205,10 +205,13 @@
         </section>
       </div>
     } @else if (status() === 'error') {
-      <p class="person__error" role="alert">
-        Não foi possível carregar a pessoa.
-      </p>
-      <app-button kind="secondary" label="Tentar novamente" (click)="load()" />
+      <app-state-message
+        title="{{ errorKind() === 'notfound' ? 'Pessoa não encontrada' : '' }}"
+        layout="page"
+        subject="a pessoa"
+        [kind]="errorKind()"
+        (action)="errorKind() === 'notfound' ? back() : load()"
+      />
     } @else {
       <p class="person__empty" role="status">Carregando…</p>
     }
@@ -223,122 +226,4 @@
   [confirmLabel]="confirm()?.kind === 'unlink' ? 'Remover' : 'Desativar'"
   (confirmed)="confirmed()"
   (cancelled)="confirm.set(null)"
-/>
-
-<app-side-panel
-  title="Adicionar hospital"
-  [open]="linkPanelOpen()"
-  [description]="
-    'Escolha o hospital em que ' +
-    firstName() +
-    ' vai atuar. O vínculo já nasce aprovado.'
-  "
-  (closed)="linkPanelOpen.set(false)"
->
-  <div panelBody class="panel-form">
-    <div class="panel-card">
-      <p class="panel-label" id="link-hospitals">Hospitais ainda sem vínculo</p>
-      <ul class="panel-list" aria-labelledby="link-hospitals">
-        @for (hospital of availableHospitals(); track hospital.id) {
-          <li>
-            <button
-              type="button"
-              class="panel-option"
-              [attr.aria-pressed]="newHospitalId() === hospital.id"
-              (click)="newHospitalId.set(hospital.id)"
-            >
-              <span class="panel-option__name">{{ hospital.nome }}</span>
-              @if (hospital.endereco) {
-                <span class="panel-option__meta">{{ hospital.endereco }}</span>
-              }
-            </button>
-          </li>
-        } @empty {
-          <li class="person__empty">Nenhum hospital disponível.</li>
-        }
-      </ul>
-    </div>
-    @if (isAdmin) {
-      <div class="panel-card">
-        <p class="panel-label">Papel neste hospital</p>
-        <div class="panel-chips" role="group" aria-label="Papel neste hospital">
-          <button
-            type="button"
-            class="panel-chip"
-            [attr.aria-pressed]="newHospitalRole() === 'PROFISSIONAL'"
-            (click)="newHospitalRole.set('PROFISSIONAL')"
-          >
-            Profissional
-          </button>
-          <button
-            type="button"
-            class="panel-chip"
-            [attr.aria-pressed]="newHospitalRole() === 'GESTOR'"
-            (click)="newHospitalRole.set('GESTOR')"
-          >
-            Gestor
-          </button>
-        </div>
-        <p class="person__link-meta">Só o administrador nomeia gestor.</p>
-      </div>
-    }
-    @if (error(); as message) {
-      <p class="person__error" role="alert">{{ message }}</p>
-    }
-  </div>
-  <div panelFooter class="panel-footer">
-    <app-button
-      label="Adicionar"
-      [disabled]="newHospitalId() === null"
-      (click)="addLink()"
-    />
-    <app-button
-      kind="secondary"
-      label="Cancelar"
-      (click)="linkPanelOpen.set(false)"
-    />
-  </div>
-</app-side-panel>
-
-<app-side-panel
-  title="Mudar papel"
-  description="O papel define o que a pessoa pode ver e fazer no sistema."
-  [open]="rolePanelOpen()"
-  (closed)="rolePanelOpen.set(false)"
->
-  <div panelBody class="panel-form">
-    <div class="panel-card">
-      <p class="panel-label">Papel</p>
-      <div class="panel-chips" role="group" aria-label="Papel">
-        @for (key of roleKeys; track key) {
-          <button
-            type="button"
-            class="panel-chip"
-            [attr.aria-pressed]="newRole() === key"
-            (click)="newRole.set(key)"
-          >
-            {{ roleLabels[key] }}
-          </button>
-        }
-      </div>
-    </div>
-    @if (error(); as message) {
-      <p class="person__error" role="alert">{{ message }}</p>
-    }
-  </div>
-  <div panelFooter class="panel-footer">
-    <app-button label="Salvar" (click)="changeRole()" />
-    <app-button
-      kind="secondary"
-      label="Cancelar"
-      (click)="rolePanelOpen.set(false)"
-    />
-  </div>
-</app-side-panel>
-
-<app-profile-edit-panel
-  [open]="editOpen()"
-  [profile]="person()"
-  (closed)="editOpen.set(false)"
-  (saved)="profileSaved()"
 />

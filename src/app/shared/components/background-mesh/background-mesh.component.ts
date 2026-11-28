@@ -4,8 +4,9 @@ import { ThemeService } from '../../services/theme.service';
 
 /** `blobs`: 3 círculos com blur; `gradient`: gradiente de fundo (Figma, tokens bg-gradient);
  * `patients`: gradiente exclusivo da tela de Pacientes (tokens bg-gradient-patients);
- * `notifications`: gradiente exclusivo da tela de Notificações (tokens bg-gradient-notifications). */
-export type BackgroundMeshVariant = 'blobs' | 'gradient' | 'patients' | 'notifications';
+ * `notifications`: gradiente exclusivo da tela de Notificações (tokens bg-gradient-notifications);
+ * `solid`: cor sólida `surface-2` das telas sem fundo definido (gradiente só em Home, Pacientes e Notificações). */
+export type BackgroundMeshVariant = 'blobs' | 'gradient' | 'patients' | 'notifications' | 'solid';
 
 /**
  * Fundo decorativo puramente visual (DS-component-background-mesh): 3 círculos de cor

@@ -29,18 +29,21 @@
           <p class="access__status" role="status">Carregando profissionais…</p>
         }
         @case ('error') {
-          <p class="access__status" role="alert">
-            Não foi possível carregar os profissionais.
-          </p>
-          <div class="access__actions">
-            <app-button size="md" label="Tentar novamente" (click)="load()" />
-          </div>
+          <app-state-message
+            layout="inline"
+            subject="os profissionais"
+            [kind]="errorKind()"
+            (action)="load()"
+          />
         }
         @default {
           @if (professionals().length === 0) {
-            <p class="access__status" role="status">
-              Nenhum profissional com acesso aprovado neste hospital.
-            </p>
+            <app-state-message
+              kind="empty"
+              layout="inline"
+              icon="users-three"
+              title="Nenhum profissional com acesso aprovado neste hospital"
+            />
           } @else {
             <ul class="access__list">
               @for (professional of professionals(); track professional.id) {

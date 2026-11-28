@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 
+import { type StateKind, stateKindOfError } from '../../../shared/components/state-message/state-kind';
+import { StateMessageComponent } from '../../../shared/components/state-message/state-message.component';
 import { PhIconComponent } from '../../../shared/icons/ph-icon/ph-icon.component';
 import { ConnectivityService } from '../../../shared/services/connectivity.service';
 import { PriorStaysSource, PriorStaysSynthesizer } from '../patient-hub-source';
@@ -12,7 +14,7 @@ type SynthesisState = 'idle' | 'loading' | 'ready' | 'error';
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PhIconComponent],
+  imports: [PhIconComponent, StateMessageComponent],
   selector: 'app-prior-stays-box',
   styleUrl: './prior-stays-box.component.scss',
   templateUrl: './prior-stays-box.component.html',
@@ -22,6 +24,8 @@ export class PriorStaysBoxComponent {
   readonly hospitalId = input.required<number>();
 
   protected readonly connectivity = inject(ConnectivityService);
+  /** Tipo do erro: sem rede quando o navegador está offline; senão erro ao carregar. */
+  protected readonly errorKind = computed<StateKind>(() => stateKindOfError(null, this.connectivity.online()));
   protected readonly visible = signal(false);
   protected readonly expanded = signal(false);
   protected readonly state = signal<SynthesisState>('idle');

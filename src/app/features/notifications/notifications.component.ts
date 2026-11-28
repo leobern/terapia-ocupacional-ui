@@ -27,6 +27,8 @@ import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/c
 import { IconButtonComponent } from '../../shared/components/icon-button/icon-button.component';
 import { PageContainerComponent } from '../../shared/components/page-container/page-container.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
+import { type StateKind, stateKindOfError } from '../../shared/components/state-message/state-kind';
+import { StateMessageComponent } from '../../shared/components/state-message/state-message.component';
 import { ScrollRevealDirective } from '../../shared/directives/scroll-reveal.directive';
 import { PhIconComponent } from '../../shared/icons/ph-icon/ph-icon.component';
 import { AiAssistantService } from '../../shared/services/ai-assistant.service';
@@ -115,6 +117,7 @@ const NO_DRAFTS: Readonly<Record<number, string>> = {};
     NotificationSectionTitleComponent,
     PageContainerComponent,
     PhIconComponent,
+    StateMessageComponent,
   ],
   selector: 'app-notifications',
   styleUrl: './notifications.component.scss',
@@ -487,6 +490,11 @@ export class NotificationsComponent implements OnDestroy {
       return;
     }
     await this.router.navigate(['/hospital-links']);
+  }
+
+  /** Tipo do erro de tela: sem rede quando o navegador está offline; senão erro ao carregar (a falha não traz status). */
+  protected errorKind(): StateKind {
+    return stateKindOfError(null);
   }
 
   protected onRetry(): void {

@@ -94,7 +94,7 @@
         <app-button
           htmlType="submit"
           [fullWidth]="!isDesktop()"
-          [disabled]="loading() || setup() === null"
+          [disabled]="loading() || setup() === null || !canSubmit()"
           [label]="i18n.t('mfa.setup.submit')"
         />
       </div>

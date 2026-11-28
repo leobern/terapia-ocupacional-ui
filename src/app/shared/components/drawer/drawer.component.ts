@@ -235,7 +235,7 @@ export class DrawerComponent {
       // semântica (foco preso a mão + `role`/`aria-modal`), não mecanismo do <dialog>.
       if (this.dialogMode === 'closed') {
         element.show();
-        // Abriu direto em 100% (ex.: cadastro): flutua por cima da página e se revela da esquerda para a direita. Só na
+        // Abriu direto em 100% (ex.: cadastro): flutua por cima da página e se revela da DIREITA para a ESQUERDA (padrão de todo cadastro; Thiago, 2026-11-28). Só na
         // abertura; expandir/recolher a partir da meia sidebar não anima, para o layout não se remontar (Thiago, 2026-11-27).
         if (wantModal) {
           this.playEntrance(element);
@@ -356,7 +356,7 @@ export class DrawerComponent {
     }
     element.animate(
       [
-        { clipPath: 'inset(-40px 100% -40px 0)', transform: 'translateX(-32px)' },
+        { clipPath: 'inset(-40px 0 -40px 100%)', transform: 'translateX(32px)' },
         { clipPath: 'inset(-40px)', transform: 'translateX(0)' },
       ],
       { duration: ENTRANCE_MS, easing: 'cubic-bezier(0.2, 0, 0, 1)' },

@@ -38,6 +38,8 @@ export class LoginComponent {
   protected readonly i18n = inject(I18nService);
   protected readonly email = signal('');
   protected readonly password = signal('');
+  /** Campos obrigatórios preenchidos: o CTA fica desabilitado até lá (padrão de formulário de tela). */
+  protected readonly canSubmit = computed(() => this.email().trim() !== '' && this.password() !== '');
   /** Erro de formato do e-mail: aparece ao sair do campo (blur) ou ao enviar, sob o próprio campo. */
   protected readonly emailError = signal('');
   protected readonly loading = signal(false);

@@ -43,7 +43,7 @@
       <app-targets-editor [patientId]="patientId()" [editable]="true" />
     } @else {
       <app-button
-        kind="secondary"
+        appearance="outlined"
         label="Ajustar meta"
         data-testid="adjust-targets"
         [disabled]="!online() || busy()"

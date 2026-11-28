@@ -13,39 +13,23 @@
 
 .team__header-actions {
   display: flex;
+  align-items: center;
   gap: tokens.$space-8;
 }
 
-.team__toolbar {
-  display: flex;
-  flex-direction: column;
-  gap: tokens.$space-8;
+// Busca: app-search-field. No desktop fica no cabeçalho, ao lado do CTA; no mobile, logo abaixo dele.
+.team__search-header {
+  display: none;
 
   @include breakpoints.md {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
+    display: block;
   }
 }
 
-.team__search {
-  @include admin.field-input;
-
-  border-radius: tokens.$radius-pill;
-
+.team__search-mobile {
   @include breakpoints.md {
-    width: 360px;
+    display: none;
   }
-}
-
-.team__filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: tokens.$space-8;
-}
-
-.team__chip {
-  @include admin.chip;
 }
 
 .team__state {
@@ -59,7 +43,6 @@
   color: tokens.c(comm-alert);
 }
 
-.team__retry,
 .team__link {
   min-height: 44px;
   padding: 0 tokens.$space-8;
@@ -71,62 +54,11 @@
   @include typography.label-md;
 }
 
-.team__table {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border: 1px solid tokens.c(border);
-  border-radius: tokens.$radius-md;
-  background: tokens.c(surface);
-}
-
-.team__row {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: tokens.$space-4 tokens.$space-16;
-  align-items: center;
-  padding: tokens.$space-12 tokens.$space-16;
-  border-top: 1px solid tokens.c(border);
-
-  @include breakpoints.md {
-    grid-template-columns: minmax(260px, 2fr) 1fr 100px 1fr 140px 160px;
-    padding: tokens.$space-12 tokens.$space-24;
-  }
-}
-
-.team__row--head {
-  display: none;
-  border-top: 0;
-  background: tokens.c(surface-2);
-  color: tokens.c(content-4);
-
-  @include typography.label-md;
-
-  @include breakpoints.md {
-    display: grid;
-  }
-}
-
+// Conteúdo das células da tabela do sistema (app-data-table); a tabela em si não tem estilo por tela.
 .team__person {
   display: flex;
   align-items: center;
   gap: tokens.$space-12;
-  min-height: 48px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-
-  &:disabled {
-    cursor: default;
-  }
-}
-
-.team__person-text {
-  display: flex;
-  flex-direction: column;
   min-width: 0;
 }
 
@@ -144,29 +76,12 @@
   @include typography.caption;
 }
 
-.team__cell {
-  color: tokens.c(content-1);
-
-  @include typography.body-md;
+.team__strong {
+  @include typography.label-md;
 }
 
-.team__cell--muted {
+.team__accent {
   color: tokens.c(content-3);
-}
-
-.team__cell--actions {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.team__cell--role,
-.team__cell:nth-of-type(2),
-.team__cell:nth-of-type(3) {
-  display: none;
-
-  @include breakpoints.md {
-    display: block;
-  }
 }
 
 .team__status {
@@ -183,4 +98,63 @@
   &[data-status='DESATIVADO'] {
     color: tokens.c(content-4);
   }
+}
+
+.team__invite-actions {
+  display: inline-flex;
+  gap: tokens.$space-4;
+  margin-left: tokens.$space-8;
+}
+
+// Mobile: lista de cards no lugar da tabela (a tabela só existe no desktop).
+.team__cards {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid tokens.c(border);
+  border-radius: tokens.$radius-md;
+  background: tokens.c(surface);
+  list-style: none;
+
+  @include breakpoints.md {
+    display: none;
+  }
+}
+
+.team__card {
+  display: flex;
+  align-items: center;
+  gap: tokens.$space-8;
+  padding: tokens.$space-12 tokens.$space-16;
+
+  & + & {
+    border-top: 1px solid tokens.c(border);
+  }
+}
+
+.team__card-person {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: tokens.$space-12;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.team__card-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }

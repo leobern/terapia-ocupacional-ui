@@ -318,6 +318,17 @@ describe('DrawerComponent', () => {
     expect(animate).not.toHaveBeenCalled();
   });
 
+  it('a entrada em 100% se revela da direita para a esquerda (padrão de todo cadastro)', () => {
+    const animate = spyOn(HTMLElement.prototype, 'animate').and.callThrough();
+
+    openDrawer('expanded');
+    const [frames] = animate.calls.mostRecent().args as [Keyframe[]];
+
+    expect(frames[0]['transform']).toBe('translateX(32px)');
+    expect(frames[0]['clipPath']).toBe('inset(-40px 0 -40px 100%)');
+    expect(frames[1]['transform']).toBe('translateX(0)');
+  });
+
   it('com "reduzir movimento" a entrada em 100% não anima', () => {
     const animate = spyOn(HTMLElement.prototype, 'animate').and.callThrough();
     const original = window.matchMedia;

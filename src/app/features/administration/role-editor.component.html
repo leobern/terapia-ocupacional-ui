@@ -1,0 +1,20 @@
+<div class="panel-form">
+  <div class="panel-card">
+    <p class="panel-label">Papel</p>
+    <div class="panel-chips" role="group" aria-label="Papel">
+      @for (key of roleKeys; track key) {
+        <button
+          type="button"
+          class="panel-chip"
+          [attr.aria-pressed]="role() === key"
+          (click)="role.set(key)"
+        >
+          {{ roleLabels[key] }}
+        </button>
+      }
+    </div>
+  </div>
+  @if (error(); as message) {
+    <p class="panel-error" role="alert">{{ message }}</p>
+  }
+</div>

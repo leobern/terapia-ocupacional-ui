@@ -2,7 +2,11 @@
   @if (actions().length > 0) {
     <div class="assistant-editor-footer__actions">
       @for (action of actions(); track action.id) {
-        <app-tip [label]="action.label" (click)="controller.run(action.id)" />
+        <app-tip
+          [label]="action.label"
+          [primary]="action.primary ?? false"
+          (click)="controller.run(action.id)"
+        />
       }
     </div>
   }

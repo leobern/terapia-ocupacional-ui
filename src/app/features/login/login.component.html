@@ -65,7 +65,7 @@
       <app-button
         htmlType="submit"
         [fullWidth]="!isDesktop()"
-        [disabled]="loading() || locked()"
+        [disabled]="loading() || locked() || !canSubmit()"
         [label]="
           loading() ? i18n.t('login.submitting') : i18n.t('login.submit')
         "

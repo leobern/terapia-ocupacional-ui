@@ -372,192 +372,15 @@ describe('PatientListComponent', () => {
     });
   });
 
-  describe('colunas ajustáveis (desktop)', () => {
-    const handle = (index = 0): HTMLElement => fixture.nativeElement.querySelectorAll('.patient-list__resizer')[index];
-    const width = (key: 'name' | 'age'): number => fixture.componentInstance.widths()[key];
-
-    beforeEach(async () => {
-      source.result = Promise.resolve(census(2));
-      await create();
-    });
-
-    it('tem uma divisória por coluna ajustável, com rótulo acessível', () => {
-      const handles = fixture.nativeElement.querySelectorAll('.patient-list__resizer');
-
-      expect(handles.length).toBe(6);
-      expect(handle(0).getAttribute('role')).toBe('separator');
-      expect(handle(0).getAttribute('aria-label')).toContain('Paciente');
-    });
-
-    it('sem coluna anterior no DOM, parte da largura guardada ao arrastar', () => {
-      const detached = document.createElement('span');
-      const event = {
-        clientX: 0,
-        currentTarget: detached,
-        pointerId: 1,
-        preventDefault: (): void => undefined,
-        stopPropagation: (): void => undefined,
-      } as unknown as PointerEvent;
-
-      detached.setPointerCapture = (): void => undefined;
-      fixture.componentInstance.startResize(event, 'name');
-      detached.dispatchEvent(new PointerEvent('pointermove', { clientX: 20 }));
-
-      expect(width('name')).toBe(300);
-
-      detached.dispatchEvent(new PointerEvent('pointerup'));
-
-      expect(fixture.componentInstance.resizing()).toBeNull();
-    });
-
-    it('ajusta pelo teclado em passos de 16px, respeita o mínimo e volta ao padrão com Home', () => {
-      const start = width('name');
-
-      handle(0).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
-
-      expect(width('name')).toBe(start + 16);
-
-      for (let i = 0; i < 40; i++) {
-        handle(0).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
-      }
-
-      expect(width('name')).toBe(180);
-
-      handle(0).dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' }));
-
-      expect(width('name')).toBe(start);
-
-      const ignored = new KeyboardEvent('keydown', { cancelable: true, key: 'a' });
-
-      handle(0).dispatchEvent(ignored);
-
-      expect(ignored.defaultPrevented).toBeFalse();
-    });
-
-    it('ajusta arrastando a divisória (mouse) e respeita o máximo', () => {
-      const el = handle(1);
-
-      el.setPointerCapture = (): void => undefined;
-      const th = (el.closest('th') as HTMLElement).previousElementSibling as HTMLElement;
-      // Sem layout (tabela oculta no teste) vale a largura guardada.
-      const startWidth = th.getBoundingClientRect().width || width('age');
-
-      el.dispatchEvent(
-        new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 100, pointerId: 1 }),
-      );
-
-      expect(fixture.componentInstance.resizing()).toBe('age');
-      fixture.detectChanges();
-
-      // durante o arrasto a linha fica na borda esquerda do cabeçalho seguinte (Terapia = 3ª coluna)
-      expect(q('.patient-list__table')?.getAttribute('data-line')).toBe('3');
-
-      el.dispatchEvent(new PointerEvent('pointermove', { clientX: 400, pointerId: 1 }));
-
-      expect(width('age')).toBe(Math.min(560, Math.max(110, Math.round(startWidth + 300))));
-
-      el.dispatchEvent(new PointerEvent('pointermove', { clientX: 5000, pointerId: 1 }));
-
-      expect(width('age')).toBe(560);
-
-      el.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 }));
-
-      expect(fixture.componentInstance.resizing()).toBeNull();
-    });
-  });
-
-  describe('ajustar colunas', () => {
-    const widths = (): number[] => Object.values(fixture.componentInstance.widths());
-    const clickFit = (clientWidth: number): void => {
-      const card = q('.patient-list__table-card') as HTMLElement;
-
-      Object.defineProperty(card, 'clientWidth', { configurable: true, value: clientWidth });
-      // O botão só aparece depois que o usuário ajusta alguma coluna.
-      fixture.componentInstance.fitState.set('needs');
-      fixture.detectChanges();
-      (q('.patient-list__fit') as HTMLElement).click();
-      fixture.detectChanges();
-    };
-
-    beforeEach(async () => {
-      source.result = Promise.resolve(census(2));
-      await create();
-    });
-
-    it('encaixa todas as colunas na largura útil (sem rolagem horizontal)', () => {
-      clickFit(1272);
-
-      const sum = widths().reduce((a, b) => a + b, 0);
-
-      expect(sum).toBeLessThanOrEqual(1200);
-      expect(sum).toBeGreaterThan(1180);
-    });
-
-    it('volta ao tamanho padrão quando ele cabe na área útil', () => {
-      (q('.patient-list__resizer') as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
-      clickFit(1500);
-
-      expect(fixture.componentInstance.widths()).toEqual({
-        age: 150,
-        caloric: 170,
-        status: 200,
-        location: 170,
-        name: 280,
-        protein: 170,
-        therapy: 120,
-      });
-    });
-
-    it('nunca passa do mínimo: com pouco espaço todas ficam no mínimo', () => {
-      clickFit(300);
-
-      expect(fixture.componentInstance.widths()).toEqual({
-        age: 110,
-        caloric: 130,
-        status: 200,
-        location: 130,
-        name: 180,
-        protein: 130,
-        therapy: 130,
-      });
-    });
-
-    it('reparte o que sobra quando alguma coluna bateria no mínimo', () => {
-      clickFit(1200);
-
-      const w = fixture.componentInstance.widths();
-
-      expect(w.therapy).toBe(130);
-      expect(widths().reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(1128);
-    });
-  });
-
-  it('o botão de ajustar some depois de usado e volta quando o usuário redimensiona', async () => {
-    source.result = Promise.resolve(census(2));
-    await create();
-
-    expect(q('.patient-list__fit')).toBeNull();
-
-    q('.patient-list__resizer')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
-    fixture.detectChanges();
-
-    expect(q('.patient-list__fit')).not.toBeNull();
-
-    (q('.patient-list__fit') as HTMLElement).click();
-    fixture.detectChanges();
-
-    expect(q('.patient-list__fit')).toBeNull();
-  });
-
   describe('ordenação da tabela', () => {
     const rowNames = (): string[] =>
-      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.patient-list__table tbody tr')).map(
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.data-table__table tbody tr')).map(
         r => r.querySelector('.patient-list__name')?.textContent?.trim() ?? '',
       );
     const sortButton = (index: number): HTMLElement =>
-      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.patient-list__sort')[index];
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.data-table__sort')[index];
     const arrow = (): string[] =>
-      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.patient-list__sort ph-icon')).map(
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.data-table__sort ph-icon')).map(
         i => i.getAttribute('ng-reflect-name') ?? i.querySelector('i')?.className ?? '',
       );
 
@@ -667,28 +490,6 @@ describe('PatientListComponent', () => {
     });
   });
 
-  it('mostra a linha de divisória da coluna sob o mouse no cabeçalho', async () => {
-    source.result = Promise.resolve(census(2));
-    await create();
-    const th = q('.patient-list__table th:nth-child(2)') as HTMLElement;
-
-    th.dispatchEvent(new MouseEvent('mouseenter'));
-    fixture.detectChanges();
-
-    expect(q('.patient-list__table')?.getAttribute('data-line')).toBe('2');
-
-    th.dispatchEvent(new MouseEvent('mouseleave'));
-    fixture.detectChanges();
-
-    expect(q('.patient-list__table')?.getAttribute('data-line')).toBeNull();
-
-    // a primeira coluna não tem divisória à esquerda
-    (q('.patient-list__table th:nth-child(1)') as HTMLElement).dispatchEvent(new MouseEvent('mouseenter'));
-    fixture.detectChanges();
-
-    expect(q('.patient-list__table')?.getAttribute('data-line')).toBeNull();
-  });
-
   it('mostra Indisponível no lugar do gráfico e a Primeira avaliação antes do nome no mobile', async () => {
     source.result = Promise.resolve([{ ...census(1)[0], adequacy: null, completedCycles: 0, id: 'n' }]);
     await create();
@@ -740,7 +541,7 @@ describe('PatientListComponent', () => {
     expect(text()).toContain('80% · na meta');
     expect(text()).toContain('Indisponível');
     expect(text()).toContain('01/01/1980');
-    q('.patient-list__tr')?.click();
+    q('.data-table__tr')?.click();
 
     expect(router.navigate).toHaveBeenCalledWith(['/patients', 'p0']);
     (fixture.nativeElement.querySelector('.patient-list__open') as HTMLElement).click();
@@ -750,7 +551,7 @@ describe('PatientListComponent', () => {
 
   describe('busca e coluna Status (Figma 4690:24100)', () => {
     const names = (): string[] =>
-      Array.from(fixture.nativeElement.querySelectorAll('.patient-list__tr .patient-list__name')).map(
+      Array.from(fixture.nativeElement.querySelectorAll('.data-table__tr .patient-list__name')).map(
         n => (n as HTMLElement).textContent?.trim() ?? '',
       );
     const search = async (value: string): Promise<void> => {
@@ -828,10 +629,10 @@ describe('PatientListComponent', () => {
         fixture.detectChanges();
 
         expect(labels()).toEqual([`Data ${formatDayShortYear(yesterday())}`]);
-        expect(qa('.patient-list__table').length).toBe(1);
+        expect(qa('.data-table__table').length).toBe(1);
         expect(text()).toContain('Zélia Antiga');
         expect(text()).not.toContain('Nenhum paciente encontrado');
-        q('.patient-list__tr')?.click();
+        q('.data-table__tr')?.click();
         const d = yesterday();
         const month = String(d.getMonth() + 1).padStart(2, '0');
         const day = String(d.getDate()).padStart(2, '0');
@@ -868,7 +669,7 @@ describe('PatientListComponent', () => {
         fixture.detectChanges();
 
         expect(labels()).toEqual(['Hoje']);
-        q('.patient-list__tr')?.click();
+        q('.data-table__tr')?.click();
 
         expect(router.navigate).toHaveBeenCalledWith(['/patients', 'old']);
       });
@@ -885,11 +686,11 @@ describe('PatientListComponent', () => {
     });
 
     it('todas as tags de status (menos a terapia) ficam na coluna Status; linha normal não tem tag', () => {
-      const rows = Array.from(fixture.nativeElement.querySelectorAll('.patient-list__tr')) as HTMLElement[];
+      const rows = Array.from(fixture.nativeElement.querySelectorAll('.data-table__tr')) as HTMLElement[];
       const statusOf = (name: string): string =>
         rows
           .find(r => r.textContent?.includes(name))
-          ?.querySelector('.patient-list__cell-first')
+          ?.querySelector('td:nth-child(7)')
           ?.textContent?.trim() ?? '';
 
       expect(statusOf('Ana Souza')).toBe('Primeira avaliação');
@@ -901,7 +702,7 @@ describe('PatientListComponent', () => {
     });
 
     it('ordena pela coluna Status; linhas sem tag ficam sempre no fim', () => {
-      const header = Array.from(fixture.nativeElement.querySelectorAll('th .patient-list__sort')).find(b =>
+      const header = Array.from(fixture.nativeElement.querySelectorAll('th .data-table__sort')).find(b =>
         (b as HTMLElement).textContent?.includes('Status'),
       ) as HTMLButtonElement;
 
@@ -961,7 +762,7 @@ describe('PatientListComponent', () => {
   });
 
   describe('escolha dos pacientes do turno (?turno=1)', () => {
-    const rows = (): HTMLElement[] => qa('.patient-list__tr');
+    const rows = (): HTMLElement[] => qa('.data-table__tr');
     const shifts = (): ShiftSource => TestBed.inject(ShiftSource);
     const startMine = async (patientIds: string[] = []): Promise<void> => {
       const mine = await shifts().start({
@@ -1127,9 +928,9 @@ describe('PatientListComponent', () => {
 
       expect(text()).toContain('2 pacientes');
       expect(qa('.patient-list__row--finished').length).toBe(1);
-      expect(qa('.patient-list__tr--finished').length).toBe(1);
+      expect(qa('.data-table__tr--finished').length).toBe(1);
       expect(q('.patient-list__row--finished')?.textContent).toContain('Finalizado');
-      expect(q('.patient-list__tr--finished')?.textContent).toContain('Finalizado');
+      expect(q('.data-table__tr--finished')?.textContent).toContain('Finalizado');
       expect(q('.patient-list__row--finished')?.getAttribute('aria-label')).toContain('finalizado no dia');
     });
 
@@ -1225,13 +1026,45 @@ describe('PatientListComponent', () => {
     });
   });
 
+  it('403 mostra "sem acesso a este hospital" em vez de erro de conexão', async () => {
+    source.result = Promise.reject({ status: 403 });
+    await create();
+
+    expect(text()).toContain('Sem acesso a este hospital');
+    expect(text()).not.toContain('Sem conexão');
+    expect(q('app-state-message app-button button')).toBeNull();
+    source.result = Promise.resolve(census(2));
+    fixture.componentInstance.retry();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(text()).toContain('2 pacientes');
+    expect(fixture.componentInstance.errorKind()).toBe('error');
+  });
+
+  it('sem rede mostra "Sem conexão" e tenta de novo', async () => {
+    source.result = Promise.reject({ status: 0 });
+    await create();
+
+    expect(text()).toContain('Sem conexão');
+    expect(fixture.componentInstance.errorKind()).toBe('offline');
+  });
+
+  it('estado vazio do dia convida a cadastrar e a busca sem resultado limpa a busca', async () => {
+    source.result = Promise.resolve([]);
+    await create();
+
+    expect(q('app-state-message')?.textContent).toContain('Nenhum paciente para este dia');
+    expect(q('app-state-message app-button button')?.textContent).toContain('Cadastrar paciente');
+  });
+
   it('mostra erro e tenta de novo', async () => {
     source.result = Promise.reject(new Error('x'));
     await create();
 
-    expect(text()).toContain('Erro ao carregar os pacientes');
+    expect(text()).toContain('Não foi possível carregar os pacientes');
     source.result = Promise.resolve(census(2));
-    q('.patient-list__state app-button button')?.click();
+    q('app-state-message app-button button')?.click();
     await fixture.whenStable();
     fixture.detectChanges();
 

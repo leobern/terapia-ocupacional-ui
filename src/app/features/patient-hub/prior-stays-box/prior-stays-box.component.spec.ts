@@ -148,7 +148,7 @@ describe('PriorStaysBoxComponent', () => {
 
     expect(el().textContent).toContain('Não foi possível carregar o histórico');
     synth.result = Promise.resolve('Agora foi');
-    el().querySelector<HTMLButtonElement>('.stays__retry')?.click();
+    el().querySelector<HTMLButtonElement>('app-state-message button')?.click();
     await settle();
 
     expect(el().textContent).toContain('Agora foi');

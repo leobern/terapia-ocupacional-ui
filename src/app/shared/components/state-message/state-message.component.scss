@@ -1,0 +1,93 @@
+@use '../../styles/tokens';
+@use '../../styles/typography';
+
+:host {
+  display: block;
+}
+
+// Figma v2/StateMessage (seção 16): coluna centralizada, gap 0; o bloco de texto tem 8px em cima e 24px embaixo.
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  padding: tokens.$space-64 tokens.$space-24;
+  text-align: center;
+}
+
+// Card branco centralizado de até 600px (padrão já usado na Equipe).
+.state--card {
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto;
+  padding: tokens.$space-40 tokens.$space-24;
+  border: 1px solid tokens.c(border);
+  border-radius: tokens.$radius-md;
+  background: tokens.c(surface);
+}
+
+.state__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 96px;
+  border-radius: tokens.$radius-pill;
+  background: tokens.c(surface-2);
+  color: tokens.c(secondary);
+}
+
+.state__text {
+  align-self: stretch;
+  padding: tokens.$space-8 0 tokens.$space-24;
+}
+
+.state__title {
+  margin: 0;
+  color: tokens.c(content-1);
+
+  @include typography.title-lg;
+}
+
+.state__body {
+  margin: 0;
+  color: tokens.c(content-4);
+
+  @include typography.body-md;
+}
+
+// Linha compacta dentro de uma seção: surface-2, raio 12, padding 12/16, gap 16.
+.state--inline {
+  flex-direction: row;
+  align-items: center;
+  gap: tokens.$space-16;
+  padding: tokens.$space-12 tokens.$space-16;
+  border-radius: tokens.$radius-12;
+  background: tokens.c(surface-2);
+  text-align: left;
+}
+
+.state__inline-icon {
+  flex: none;
+  color: tokens.c(secondary);
+}
+
+.state__inline-text {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  color: tokens.c(content-1);
+
+  @include typography.body-md;
+}
+
+.state__inline-action {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: tokens.c(content-3);
+  cursor: pointer;
+
+  @include typography.label-md;
+}

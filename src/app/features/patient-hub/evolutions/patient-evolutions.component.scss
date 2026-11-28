@@ -5,13 +5,11 @@
   display: block;
 }
 
-// Lista com rolagem própria quando a tela dá uma altura máxima (3 colunas); sem ela, rola com a página.
+// Um único card: a evolução do dia escolhido.
 .evo {
   display: flex;
   flex-direction: column;
   gap: tokens.$space-16;
-  max-height: var(--evo-max-height, none);
-  overflow-y: auto;
 }
 
 // Figma v2/NotificationThread (State=pendencias): card surface, raio 24, padding 20, gap 12, borda sutil.

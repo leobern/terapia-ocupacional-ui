@@ -1,27 +1,36 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { Role, SessionRoleReader } from '../../shared/auth/session-role';
+import { AiAssistantService } from '../../shared/services/ai-assistant.service';
+import { AssistantEditorController } from '../../shared/services/assistant-editor-controller.service';
 import { ApiSpy, createApiSpy } from './administration.testing';
 import { AdministrationApi } from './administration-api';
-import { InvitePanelComponent } from './invite-panel.component';
+import { InviteEditorComponent } from './invite-editor.component';
 
-describe('InvitePanelComponent', () => {
+describe('InviteEditorComponent', () => {
   let api: ApiSpy;
-  let fixture: ComponentFixture<InvitePanelComponent>;
+  let fixture: ComponentFixture<InviteEditorComponent>;
   let el: HTMLElement;
+  let controller: AssistantEditorController;
+  let invited: jasmine.Spy;
+  let closePanel: jasmine.Spy;
 
   function setup(role: Role): void {
     api = createApiSpy();
+    invited = jasmine.createSpy('invited');
+    closePanel = jasmine.createSpy('closePanel');
     TestBed.configureTestingModule({
-      imports: [InvitePanelComponent],
+      imports: [InviteEditorComponent],
       providers: [
         { provide: AdministrationApi, useValue: api },
         { provide: SessionRoleReader, useValue: { read: (): Role => role } },
+        { provide: AiAssistantService, useValue: { closePanel } },
       ],
     });
-    fixture = TestBed.createComponent(InvitePanelComponent);
+    controller = TestBed.inject(AssistantEditorController);
+    fixture = TestBed.createComponent(InviteEditorComponent);
+    fixture.componentRef.setInput('invited', invited);
     el = fixture.nativeElement as HTMLElement;
-    fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
   }
 
@@ -30,18 +39,24 @@ describe('InvitePanelComponent', () => {
     fixture.detectChanges();
   }
 
-  function fill(email: string): void {
+  function type(email: string): void {
     const input = el.querySelector('#invite-email') as HTMLInputElement;
 
     input.value = email;
     input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
+  function fill(email: string): void {
+    type(email);
     (el.querySelector('.invite__check input') as HTMLInputElement).click();
     fixture.detectChanges();
   }
 
-  const button = (label: string): HTMLElement =>
-    Array.from(el.querySelectorAll('app-button')).find(b => b.textContent?.includes(label)) as HTMLElement;
+  const labels = (): string[] => (controller.active()?.actions() ?? []).map(a => a.label);
   const chips = (): string[] => Array.from(el.querySelectorAll('.invite__chip')).map(c => c.textContent?.trim() ?? '');
+  const pick = (label: string): void =>
+    (Array.from(el.querySelectorAll('.invite__chip')).find(c => c.textContent?.includes(label)) as HTMLElement).click();
 
   it('ADMIN vê todos os papéis e só os hospitais ativos', async () => {
     setup(Role.ADMIN);
@@ -58,24 +73,49 @@ describe('InvitePanelComponent', () => {
     expect(chips()).toEqual(['Médico', 'Recepcionista', 'Terapeuta']);
   });
 
-  it('só habilita o envio com e-mail válido e um hospital', async () => {
+  it('"Enviar convite" fica sempre ativo e valida ao enviar (e-mail, depois hospital)', async () => {
     setup(Role.ADMIN);
     await settle();
 
-    expect(button('Enviar convite').querySelector('button')?.disabled).toBeTrue();
-    fill('novo@hsl.org');
+    expect(labels()).toEqual(['Enviar convite']);
+    expect(controller.active()?.actions()[0].primary).toBeTrue();
+    controller.run('submit');
+    fixture.detectChanges();
 
-    expect(button('Enviar convite').querySelector('button')?.disabled).toBeFalse();
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('e-mail válido');
+    type('novo@hsl.org');
+    controller.run('submit');
+    fixture.detectChanges();
+
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('ao menos um hospital');
+    expect(api.invite).not.toHaveBeenCalled();
   });
 
-  it('envia o convite e mostra o link copiável', async () => {
+  it('papel Administrador esconde os hospitais e envia sem vínculo', async () => {
+    setup(Role.ADMIN);
+    await settle();
+    type('novo@hsl.org');
+    pick('Administrador');
+    fixture.detectChanges();
+
+    expect(el.querySelector('.invite__check')).toBeNull();
+    controller.run('submit');
+    await settle();
+
+    expect(api.invite).toHaveBeenCalledWith({
+      email: 'novo@hsl.org',
+      hospitalIds: [],
+      papel: 'ADMIN',
+      papelHospital: 'PROFISSIONAL',
+    });
+  });
+
+  it('envia o convite, avisa a lista e mostra o link copiável', async () => {
     setup(Role.ADMIN);
     await settle();
     fill('novo@hsl.org');
-    (
-      Array.from(el.querySelectorAll('.invite__chip')).find(c => c.textContent?.includes('Gestor')) as HTMLElement
-    ).click();
-    button('Enviar convite').querySelector('button')?.click();
+    pick('Gestor');
+    controller.run('submit');
     await settle();
 
     expect(api.invite).toHaveBeenCalledWith({
@@ -85,27 +125,35 @@ describe('InvitePanelComponent', () => {
       papelHospital: 'GESTOR',
     });
 
+    expect(invited).toHaveBeenCalledWith();
     expect(el.querySelector('[data-testid="invite-link"]')?.textContent).toContain('token=abc');
+    expect(labels()).toEqual(['Convidar outra pessoa', 'Concluir']);
   });
 
-  it('copia o link e permite convidar outra pessoa', async () => {
+  it('copia o link, permite convidar outra pessoa e conclui fechando o painel', async () => {
     setup(Role.ADMIN);
     const copy = spyOn(navigator.clipboard, 'writeText').and.resolveTo();
 
     await settle();
     fill('novo@hsl.org');
-    button('Enviar convite').querySelector('button')?.click();
+    controller.run('submit');
     await settle();
-    button('Copiar link').querySelector('button')?.click();
+    (el.querySelector('.invite__copy') as HTMLElement).click();
     await settle();
 
     expect(copy).toHaveBeenCalledWith('https://x/invite?token=abc');
-    expect(button('Link copiado')).toBeDefined();
+    expect(el.querySelector('.invite__copy')?.textContent).toContain('Link copiado');
 
-    button('Convidar outra pessoa').querySelector('button')?.click();
+    controller.run('another');
     await settle();
 
     expect(el.querySelector('#invite-email')).not.toBeNull();
+    fill('outro@hsl.org');
+    controller.run('submit');
+    await settle();
+    controller.run('close');
+
+    expect(closePanel).toHaveBeenCalledWith();
   });
 
   it('quem já tinha conta só ganha o vínculo (sem link)', async () => {
@@ -121,7 +169,7 @@ describe('InvitePanelComponent', () => {
     });
     await settle();
     fill('rafael@hsl.org');
-    button('Enviar convite').querySelector('button')?.click();
+    controller.run('submit');
     await settle();
 
     expect(el.textContent).toContain('já tinha conta');
@@ -138,7 +186,7 @@ describe('InvitePanelComponent', () => {
       api.invite.and.rejectWith({ status });
       await settle();
       fill('novo@hsl.org');
-      button('Enviar convite').querySelector('button')?.click();
+      controller.run('submit');
       await settle();
 
       expect(el.querySelector('[role="alert"]')?.textContent).toContain(text);
@@ -146,33 +194,29 @@ describe('InvitePanelComponent', () => {
   }
 
   it('avisa quando os hospitais não carregam e não envia sem estar válido', async () => {
-    setup(Role.ADMIN);
+    api = createApiSpy();
     api.listHospitals.and.rejectWith(new Error('x'));
-    fixture.componentRef.setInput('open', false);
-    fixture.detectChanges();
-    fixture.componentRef.setInput('open', true);
+    TestBed.configureTestingModule({
+      imports: [InviteEditorComponent],
+      providers: [
+        { provide: AdministrationApi, useValue: api },
+        { provide: SessionRoleReader, useValue: { read: (): Role => Role.ADMIN } },
+        { provide: AiAssistantService, useValue: { closePanel: jasmine.createSpy('closePanel') } },
+      ],
+    });
+    fixture = TestBed.createComponent(InviteEditorComponent);
+    el = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
     await settle();
 
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('carregar os hospitais');
-    button('Enviar convite').querySelector('button')?.click();
+    TestBed.inject(AssistantEditorController).run('submit');
 
     expect(api.invite).not.toHaveBeenCalled();
   });
 
-  it('não envia sem e-mail e hospital', async () => {
+  it('marca e desmarca o hospital', async () => {
     setup(Role.ADMIN);
-    await settle();
-    await fixture.componentInstance.submit();
-
-    expect(api.invite).not.toHaveBeenCalled();
-  });
-
-  it('marca e desmarca o hospital e fecha pelo Cancelar', async () => {
-    setup(Role.ADMIN);
-    const closed = jasmine.createSpy('closed');
-
-    fixture.componentInstance.closed.subscribe(closed);
     await settle();
     const box = el.querySelector('.invite__check input') as HTMLInputElement;
 
@@ -181,8 +225,5 @@ describe('InvitePanelComponent', () => {
     fixture.detectChanges();
 
     expect(box.checked).toBeFalse();
-    button('Cancelar').querySelector('button')?.click();
-
-    expect(closed).toHaveBeenCalledWith(undefined);
   });
 });

@@ -1,0 +1,48 @@
+@if (view(); as v) {
+  @if (layout() === 'inline') {
+    <div
+      class="state state--inline"
+      [attr.role]="
+        kind() === 'error' || kind() === 'offline' ? 'alert' : 'status'
+      "
+    >
+      <ph-icon class="state__inline-icon" [name]="v.icon" [size]="24" />
+      <p class="state__inline-text">{{ v.line }}</p>
+      @if (v.action) {
+        <button
+          type="button"
+          class="state__inline-action"
+          (click)="action.emit()"
+        >
+          {{ v.action }}
+        </button>
+      }
+    </div>
+  } @else {
+    <div
+      class="state"
+      [class.state--card]="layout() === 'card'"
+      [attr.role]="
+        kind() === 'error' || kind() === 'offline' ? 'alert' : 'status'
+      "
+    >
+      <span class="state__icon" aria-hidden="true">
+        <ph-icon [name]="v.icon" [size]="48" />
+      </span>
+      <div class="state__text">
+        <h2 class="state__title">{{ v.title }}</h2>
+        @if (v.text) {
+          <p class="state__body">{{ v.text }}</p>
+        }
+      </div>
+      @if (v.action) {
+        <app-button
+          size="md"
+          [appearance]="v.outlined ? 'outlined' : 'solid'"
+          [label]="v.action"
+          (click)="action.emit()"
+        />
+      }
+    </div>
+  }
+}

@@ -4,23 +4,22 @@
       <p class="messages__status" role="status">Carregando as mensagens…</p>
     }
     @case ('error') {
-      <p class="messages__status messages__status--warning" role="alert">
-        {{ loadFailedHint }}
-      </p>
-      <app-button
-        size="md"
-        kind="primary"
-        appearance="outlined"
-        iconLeft="arrow-counter-clockwise"
-        label="Tentar novamente"
-        (click)="load()"
+      <app-state-message
+        layout="inline"
+        subject="as mensagens"
+        [kind]="errorKind()"
+        (action)="load()"
       />
     }
     @default {
       @if (threads().length === 0) {
-        <p class="messages__status" data-testid="threads-empty">
-          {{ emptyText }}
-        </p>
+        <app-state-message
+          data-testid="threads-empty"
+          kind="empty"
+          layout="inline"
+          icon="chat-text"
+          [title]="emptyText"
+        />
       }
       @for (thread of ordered(); track thread.id) {
         <article class="thread" data-testid="thread">

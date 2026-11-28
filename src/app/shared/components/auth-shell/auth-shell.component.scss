@@ -377,8 +377,9 @@
   height: 48px;
 }
 
-// Ícone por cima do logo (Figma 15: `lock-key` de 32px centrado no logo de 48px, na cor secundária).
-.auth-shell__logo-icon {
+// Ícone por cima do logo (Figma 4847:28419: cadeado `lock-simple` sólido de 32px centrado no logo de 48px, na cor
+// secundária). O seletor leva o slot junto para ganhar do `color` do próprio ph-icon.
+.auth-shell__logo-slot .auth-shell__logo-icon {
   position: absolute;
   top: 50%;
   left: 50%;

@@ -1,0 +1,96 @@
+@use '../../shared/styles/tokens';
+@use '../../shared/styles/typography';
+@use 'admin';
+
+:host {
+  display: block;
+}
+
+.panel-form {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-16;
+}
+
+.panel-card {
+  @include admin.card;
+
+  gap: tokens.$space-8;
+  padding: tokens.$space-16;
+  border-radius: tokens.$radius-sm;
+}
+
+.panel-label {
+  margin: 0;
+  color: tokens.c(content-1);
+
+  @include typography.label-md;
+}
+
+.panel-list {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-8;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panel-option {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-4;
+  width: 100%;
+  padding: tokens.$space-12;
+  border: 1px solid tokens.c(border);
+  border-radius: tokens.$radius-12;
+  background: tokens.c(surface);
+  color: tokens.c(content-1);
+  text-align: left;
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    border: 2px solid tokens.c(secondary);
+  }
+}
+
+.panel-option__name {
+  @include typography.title-md;
+}
+
+.panel-option__meta {
+  color: tokens.c(content-4);
+
+  @include typography.caption;
+}
+
+.panel-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: tokens.$space-8;
+}
+
+.panel-chip {
+  @include admin.chip;
+}
+
+.panel-error {
+  margin: 0;
+  color: tokens.c(comm-alert);
+
+  @include typography.body-md;
+}
+
+.panel-hint {
+  margin: 0;
+  color: tokens.c(content-4);
+
+  @include typography.caption;
+}
+
+.panel-empty {
+  margin: 0;
+  color: tokens.c(content-4);
+
+  @include typography.body-md;
+}

@@ -31,6 +31,32 @@ const TEST_PROVIDERS = [
   { provide: UserDirectory, useValue: { search: (): Promise<[]> => Promise.resolve([]) } },
 ];
 
+describe('AppComponent: itens do menu por perfil', () => {
+  const disabledFor = (role: Role): readonly string[] => {
+    TestBed.configureTestingModule({
+      imports: [AppComponent, RouterModule.forRoot(ROUTES)],
+      providers: [
+        ...TEST_PROVIDERS.filter(p => p.provide !== SessionRoleReader),
+        { provide: SessionRoleReader, useValue: { read: (): Role => role } },
+      ],
+    });
+
+    return (
+      TestBed.createComponent(AppComponent).componentInstance as unknown as { disabledNavItems(): string[] }
+    ).disabledNavItems();
+  };
+
+  it('gestor e administrador acessam tudo (Farmácia incluída); os demais perfis, sem Farmácia', () => {
+    expect(disabledFor(Role.GESTOR)).toEqual([]);
+    TestBed.resetTestingModule();
+
+    expect(disabledFor(Role.ADMIN)).toEqual([]);
+    TestBed.resetTestingModule();
+
+    expect(disabledFor(Role.MEDICO)).toEqual(['farmacia']);
+  });
+});
+
 describe('AppComponent', () => {
   let fixture: ComponentFixture<AppComponent>;
   let originalMatchMedia: PropertyDescriptor | undefined;
@@ -851,6 +877,20 @@ describe('AppComponent', () => {
       app().onDrawerSnapChange('expanded');
 
       expect(app().drawerSnap()).toBe('expanded');
+    });
+
+    it('cadastro por editor abre em 100% e a dica de áudio fica embaixo, acima do campo de mensagem', () => {
+      fixture.componentInstance.aiAssistant.openAction({
+        editor: { component: Object, description: 'd', title: 'Convidar pessoa' },
+        id: 'invite-person',
+        label: 'Convidar pessoa',
+      });
+
+      expect(app().drawerSnap()).toBe('expanded');
+      expect(app().assistantHint()).toBe('Você também pode enviar via áudio.');
+      app().onDrawerSnapChange('default');
+
+      expect(app().drawerSnap()).toBe('default');
     });
 
     it('a dica de texto/áudio entra 5s depois de cada mensagem', () => {

@@ -84,7 +84,8 @@
 
 .page-header__text {
   display: flex;
-  flex: 1 0 auto;
+  // Pode encolher: um subtítulo longo (ex.: Farmácia) quebra de linha em vez de vazar pela direita no mobile.
+  flex: 1 1 auto;
   flex-direction: column;
   gap: tokens.$space-4;
   min-width: 0;
