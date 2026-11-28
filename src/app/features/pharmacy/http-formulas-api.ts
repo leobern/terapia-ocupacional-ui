@@ -8,6 +8,18 @@ import { Formula, FormulaCategory, FormulaRequest } from './formulas.models';
 import { FormulasApi } from './formulas-api';
 import { ProvisionalFormulasApi } from './provisional-formulas-api';
 
+/** `SolicitacaoFormulaResponse` do backend (`GET /hospitais/{id}/solicitacoes-formula`). */
+interface RequestDto {
+  readonly id: number;
+  readonly usuarioId: number;
+  readonly descricao: string;
+  readonly createdAt: string;
+  readonly autorNome: string | null;
+  readonly autorEspecialidade: string | null;
+  readonly autorTemFoto: boolean;
+  readonly status: FormulaRequest['status'];
+}
+
 /** `Formula` de openapi/formulas-api.yaml (`GET /hospitais/{id}/formulas` e `GET /pacientes/{id}/formulas-padronizadas`). */
 interface FormulaDto {
   readonly id: number;
@@ -115,13 +127,27 @@ export class HttpFormulasApi extends FormulasApi {
     if (!isApiHospitalId(hospitalId)) {
       return this.provisional.listRequests(hospitalId);
     }
-    const dtos = await firstValueFrom(
-      this.http.get<{ id: number; descricao: string; createdAt: string }[]>(
-        `${this.base(hospitalId)}/solicitacoes-formula`,
-      ),
-    );
+    const dtos = await firstValueFrom(this.http.get<RequestDto[]>(`${this.base(hospitalId)}/solicitacoes-formula`));
 
-    return dtos.map(dto => ({ createdAt: dto.createdAt, description: dto.descricao, id: String(dto.id) }));
+    return dtos.map(dto => ({
+      authorHasPhoto: dto.autorTemFoto,
+      authorId: dto.usuarioId,
+      authorName: dto.autorNome ?? 'Pessoa removida',
+      authorSpecialty: dto.autorEspecialidade ?? null,
+      createdAt: dto.createdAt,
+      description: dto.descricao,
+      id: String(dto.id),
+      status: dto.status,
+    }));
+  }
+
+  async decideRequest(hospitalId: number, requestId: string, include: boolean): Promise<void> {
+    if (!isApiHospitalId(hospitalId)) {
+      return this.provisional.decideRequest(hospitalId, requestId, include);
+    }
+    await firstValueFrom(
+      this.http.post(`${this.base(hospitalId)}/solicitacoes-formula/${requestId}/decisao`, { incluir: include }),
+    );
   }
 
   async requestFormula(hospitalId: number, description: string): Promise<void> {

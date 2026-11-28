@@ -3,18 +3,38 @@
 // Figma v2/DateStrip (4598:1613, estados "hoje" e "outras"): 56px de altura, borda, raio md, sem padding e gap 4. Ocupa
 // 100% da coluna (os dias se distribuem sozinhos) e mostra de 5 a 1 dia conforme a largura (Thiago, 2026-11-24).
 :host {
+  position: relative;
   display: block;
   width: 100%;
 }
 
-// No cabeçalho (Figma 4772:25062): 250px, 3 dias.
+// No cabeçalho (Figma 4772:25062): faixa de 250px (3 dias) mais o botão de calendário de 48px e o espaço de 8px.
 :host(.date-strip--header) {
   flex: none;
-  width: 250px;
+  width: 306px;
+}
+
+// Botão de calendário à esquerda da faixa (Figma 4870:19576), a 8px.
+.date-bar {
+  display: flex;
+  gap: tokens.$space-8;
+  align-items: center;
+}
+
+// Calendário aberto sob a faixa, alinhado à esquerda; no mobile ocupa a largura da coluna.
+.date-calendar {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 20;
+  max-width: 100%;
+  margin-top: tokens.$space-8;
 }
 
 .date-strip {
   display: flex;
+  flex: 1 1 0;
+  min-width: 0;
   align-items: center;
   justify-content: space-between;
   height: 56px;

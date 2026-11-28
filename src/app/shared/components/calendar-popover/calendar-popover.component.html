@@ -1,0 +1,124 @@
+<div class="calendar" role="dialog" aria-label="Escolher data">
+  @if (view() === 'days') {
+    <div class="calendar__header">
+      <button
+        type="button"
+        class="calendar__arrow"
+        aria-label="Mês anterior"
+        (click)="shiftMonth(-1)"
+      >
+        <ph-icon name="caret-left" [size]="24" />
+      </button>
+      <span class="calendar__spacer"></span>
+      <button
+        type="button"
+        class="calendar__select"
+        aria-label="Escolher o mês"
+        (click)="openMonths()"
+      >
+        {{ monthName() }}
+        <ph-icon name="caret-down" [size]="16" />
+      </button>
+      <button
+        type="button"
+        class="calendar__select"
+        aria-label="Escolher o ano"
+        (click)="openMonths()"
+      >
+        {{ year() }}
+        <ph-icon name="caret-down" [size]="16" />
+      </button>
+      <span class="calendar__spacer"></span>
+      <button
+        type="button"
+        class="calendar__arrow"
+        aria-label="Próximo mês"
+        [disabled]="!canNextMonth()"
+        (click)="shiftMonth(1)"
+      >
+        <ph-icon name="caret-right" [size]="24" />
+      </button>
+    </div>
+    <div class="calendar__weekdays" aria-hidden="true">
+      @for (weekday of weekdays; track $index) {
+        <span>{{ weekday }}</span>
+      }
+    </div>
+    <div class="calendar__grid">
+      @for (cell of cells(); track $index) {
+        @if (cell === null) {
+          <span class="calendar__empty"></span>
+        } @else {
+          <button
+            type="button"
+            class="calendar__day"
+            [class.calendar__day--selected]="cell.selected"
+            [class.calendar__day--today]="cell.today"
+            [class.calendar__day--pending]="cell.pending"
+            [attr.aria-label]="cell.label"
+            [attr.aria-pressed]="cell.selected"
+            [attr.aria-current]="cell.today ? 'date' : null"
+            [disabled]="cell.disabled"
+            (click)="pickDay(cell)"
+          >
+            {{ cell.day }}
+          </button>
+        }
+      }
+    </div>
+    <div class="calendar__footer">
+      @if (showLegend()) {
+        <span class="calendar__legend">
+          <span class="calendar__legend-dot" aria-hidden="true"></span>
+          Dia com pendências
+        </span>
+      }
+      <span class="calendar__spacer"></span>
+      <app-button
+        size="sm"
+        appearance="outlined"
+        label="Ir para hoje"
+        (click)="goToday()"
+      />
+    </div>
+  } @else {
+    <div class="calendar__header">
+      <button
+        type="button"
+        class="calendar__arrow"
+        aria-label="Ano anterior"
+        (click)="shiftYear(-1)"
+      >
+        <ph-icon name="caret-left" [size]="24" />
+      </button>
+      <span class="calendar__spacer"></span>
+      <span class="calendar__select calendar__select--static">{{
+        year()
+      }}</span>
+      <span class="calendar__spacer"></span>
+      <button
+        type="button"
+        class="calendar__arrow"
+        aria-label="Próximo ano"
+        [disabled]="!canNextYear()"
+        (click)="shiftYear(1)"
+      >
+        <ph-icon name="caret-right" [size]="24" />
+      </button>
+    </div>
+    <div class="calendar__months">
+      @for (month of months(); track month.index) {
+        <button
+          type="button"
+          class="calendar__month"
+          [class.calendar__month--selected]="month.selected"
+          [disabled]="month.disabled"
+          (click)="pickMonth(month)"
+        >
+          {{ month.name }}
+        </button>
+      }
+    </div>
+    <p class="calendar__hint">Escolha o mês; o ano muda pelas setas.</p>
+  }
+</div>

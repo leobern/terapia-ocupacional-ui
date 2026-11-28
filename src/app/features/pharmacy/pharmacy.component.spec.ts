@@ -6,6 +6,7 @@ import { type FormSubmitError, ScreenActionsService } from '../../shared/service
 import { HospitalContextService } from '../home/hospital-context.service';
 import { LinkedHospitalsReader } from '../home/linked-hospitals';
 import { UnreadNotificationsReader } from '../home/unread-notifications-reader';
+import { FormulaDetailEditorComponent } from './formula-detail-editor.component';
 import { FormulasApi } from './formulas-api';
 import { PharmacyComponent } from './pharmacy.component';
 import { ProvisionalFormulasApi } from './provisional-formulas-api';
@@ -24,10 +25,23 @@ describe('PharmacyComponent', () => {
   let api: ProvisionalFormulasApi;
 
   const text = (): string => fixture.nativeElement.textContent as string;
-  const buttons = (): HTMLButtonElement[] => Array.from(fixture.nativeElement.querySelectorAll('.pharmacy__toggle'));
+  const buttons = (): HTMLButtonElement[] =>
+    Array.from(fixture.nativeElement.querySelectorAll('app-data-table app-switch button'));
+  const on = (): number => buttons().filter(b => b.getAttribute('aria-checked') === 'true').length;
+  /** Liga o switch da linha e confirma no diálogo "Padronizar esta fórmula?". */
+  const confirmDialogButton = (label: string): HTMLButtonElement | undefined =>
+    Array.from(document.querySelectorAll<HTMLButtonElement>('app-confirm-dialog app-button button')).find(b =>
+      b.textContent.includes(label),
+    );
   const settle = async (): Promise<void> => {
     await fixture.whenStable();
     fixture.detectChanges();
+  };
+  const turnOn = async (index: number): Promise<void> => {
+    buttons()[index].click();
+    fixture.detectChanges();
+    confirmDialogButton('Padronizar')?.click();
+    await settle();
   };
 
   beforeEach(async () => {
@@ -46,27 +60,244 @@ describe('PharmacyComponent', () => {
     await settle();
   });
 
-  it('mostra o catálogo agrupado nas 6 categorias com os atributos', () => {
-    const titles = Array.from(fixture.nativeElement.querySelectorAll('.pharmacy__group-title')).map(el =>
+  it('mostra o catálogo na tabela do sistema, com busca, CTAs e restrições', () => {
+    const headers = Array.from(fixture.nativeElement.querySelectorAll('app-data-table th')).map(el =>
       (el as HTMLElement).textContent?.trim(),
     );
 
-    expect(titles).toEqual([
-      'Enterais',
-      'Parenterais',
-      'Módulos proteicos',
-      'Suplementos orais',
-      'Espessantes',
-      'Medicamentos',
-    ]);
-    for (const label of ['Fabricante', 'Tipo/apresentação', 'kcal/mL', 'Proteína (g/mL)', 'Via', 'Embalagem']) {
-      expect(text()).toContain(label);
+    for (const label of [
+      'Fórmula',
+      'Fabricante',
+      'Categoria',
+      'kcal/mL',
+      'Proteína g/mL',
+      'Via',
+      'Restrições',
+      'Padronizar',
+    ]) {
+      expect(headers.join('|')).toContain(label);
     }
 
-    expect(text()).toContain('Proteína (g/g)');
-    expect(text()).toContain('N/A');
-    expect(text()).toContain('Sim');
+    expect(text()).toContain('Enterais');
+    expect(text()).toContain('Sem glúten');
+    expect(text()).toContain('/g');
+    expect(fixture.nativeElement.querySelector('app-search-field')).not.toBeNull();
+    expect(text()).toContain('Padronizar por lista');
     expect(text()).not.toContain('Vegetariano');
+  });
+
+  it('a busca filtra por nome ou fabricante e mostra o estado de busca sem resultado', async () => {
+    const field = fixture.nativeElement.querySelector('app-search-field input') as HTMLInputElement;
+    const before = buttons().length;
+
+    field.value = 'hipercalórica';
+    field.dispatchEvent(new Event('input'));
+    await settle();
+
+    expect(buttons().length).toBeGreaterThan(0);
+    expect(buttons().length).toBeLessThan(before);
+
+    field.value = 'zzzz inexistente';
+    field.dispatchEvent(new Event('input'));
+    await settle();
+
+    expect(text()).toContain('Nenhuma fórmula encontrada');
+    (fixture.nativeElement.querySelector('app-state-message app-button button') as HTMLButtonElement).click();
+    await settle();
+
+    expect(buttons().length).toBe(before);
+  });
+
+  it('o subtítulo conta as fórmulas e as padronizadas', async () => {
+    expect(text()).toContain('0 padronizadas');
+    await turnOn(0);
+
+    expect(text()).toContain('1 padronizadas');
+  });
+
+  it('a linha abre o detalhe da fórmula no painel lateral', async () => {
+    const assistant = TestBed.inject(AiAssistantService);
+
+    spyOn(assistant, 'openDetails');
+    (fixture.nativeElement.querySelector('app-data-table .data-table__tr td') as HTMLElement).click();
+    const call = (assistant.openDetails as jasmine.Spy<AiAssistantService['openDetails']>).calls.mostRecent().args[0];
+
+    expect(call.id).toBe('formula-detail');
+    expect(call.editor?.component).toBe(FormulaDetailEditorComponent);
+    const inputs = call.editor?.inputs as {
+      canChange: () => boolean;
+      formulaOf: () => { name: string } | undefined;
+      toggle: (f: unknown) => Promise<void>;
+    };
+
+    expect(inputs.canChange()).toBeTrue();
+    expect(inputs.formulaOf()?.name).toBe(call.editor?.title as string);
+    await inputs.toggle((await api.list(1))[0]);
+    fixture.detectChanges();
+    confirmDialogButton('Padronizar')?.click();
+    await settle();
+
+    expect(on()).toBe(1);
+  });
+
+  it('"Padronizar por lista" no cabeçalho abre a mesma ação dos atalhos', () => {
+    const assistant = TestBed.inject(AiAssistantService);
+
+    spyOn(assistant, 'openAction');
+    const button = Array.from(fixture.nativeElement.querySelectorAll('app-page-header app-button button')).find(el =>
+      (el as HTMLElement).textContent?.includes('Padronizar por lista'),
+    ) as HTMLButtonElement;
+
+    button.click();
+
+    expect((assistant.openAction as jasmine.Spy).calls.mostRecent().args[0].id).toBe('standardize-list');
+  });
+
+  it('cada coluna ordenável ordena pelo título (e clicar de novo inverte)', async () => {
+    const headerButtons = (): HTMLButtonElement[] =>
+      Array.from(fixture.nativeElement.querySelectorAll('app-data-table th button'));
+    const names = (): string[] =>
+      Array.from(fixture.nativeElement.querySelectorAll('app-data-table .data-table__tr td:first-child')).map(el =>
+        (el as HTMLElement).textContent.trim(),
+      );
+
+    for (const index of [0, 1, 2, 3, 4, 5, 6]) {
+      headerButtons()[index]?.click();
+      fixture.detectChanges();
+    }
+    headerButtons()[0].click();
+    await settle();
+    const ascending = names();
+
+    headerButtons()[0].click();
+    await settle();
+
+    expect(names()).toEqual([...ascending].reverse());
+  });
+
+  it('no celular a lista compacta abre o detalhe e tem o seu switch', async () => {
+    const assistant = TestBed.inject(AiAssistantService);
+
+    spyOn(assistant, 'openDetails');
+    (fixture.nativeElement.querySelector('.pharmacy__item-main') as HTMLButtonElement).click();
+    (fixture.nativeElement.querySelector('.pharmacy__list app-switch button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    confirmDialogButton('Padronizar')?.click();
+    await settle();
+
+    expect((assistant.openDetails as jasmine.Spy).calls.mostRecent().args[0].id).toBe('formula-detail');
+    expect(on()).toBe(1);
+  });
+
+  describe('confirmar antes de padronizar', () => {
+    it('ligar o switch abre o diálogo com o nome da fórmula e o hospital; cancelar não grava', async () => {
+      spyOn(api, 'setStandardized').and.callThrough();
+      buttons()[0].click();
+      fixture.detectChanges();
+      const dialog = document.querySelector('app-confirm-dialog') as HTMLElement;
+
+      expect(dialog.textContent).toContain('Padronizar esta fórmula?');
+      expect(dialog.textContent).toContain('passará a aparecer na prescrição do Hospital A');
+      expect(dialog.textContent).toContain('Você pode desmarcar depois.');
+      confirmDialogButton('Cancelar')?.click();
+      await settle();
+
+      expect(api.setStandardized).not.toHaveBeenCalled();
+      expect(on()).toBe(0);
+    });
+
+    it('confirmar grava; desligar é direto, sem diálogo', async () => {
+      await turnOn(0);
+
+      expect(on()).toBe(1);
+      buttons()[0].click();
+      fixture.detectChanges();
+
+      expect(confirmDialogButton('Padronizar')?.closest('[popover]')?.matches(':popover-open') ?? false).toBeFalse();
+      await settle();
+
+      expect(on()).toBe(0);
+    });
+  });
+
+  it('confirmar sem fórmula pendente não grava nada', async () => {
+    spyOn(api, 'setStandardized');
+    (fixture.componentInstance as unknown as { confirmStandardize(): void }).confirmStandardize();
+    await settle();
+
+    expect(api.setStandardized).not.toHaveBeenCalled();
+  });
+
+  describe('pedidos de inclusão (cards e painel)', () => {
+    const cards = (): HTMLElement[] =>
+      Array.from(fixture.nativeElement.querySelectorAll('.pharmacy__requests app-request-card'));
+    const openRequestInputs = (): {
+      canDecide: boolean;
+      decide: (request: unknown, include: boolean) => Promise<void>;
+      request: { id: string; description: string };
+    } => {
+      const assistant = TestBed.inject(AiAssistantService);
+
+      if (!jasmine.isSpy(assistant.openDetails)) {
+        spyOn(assistant, 'openDetails');
+      }
+      cards()[0].querySelector<HTMLElement>('button.request-card')?.click();
+
+      return (assistant.openDetails as jasmine.Spy<AiAssistantService['openDetails']>).calls.mostRecent().args[0].editor
+        ?.inputs as never;
+    };
+
+    beforeEach(async () => {
+      const send = (
+        TestBed.inject(ScreenActionsService)
+          .actions()
+          .find(action => action.id === 'standardize-list')?.editor?.inputs as {
+          request: (description: string) => Promise<void>;
+        }
+      ).request;
+
+      await send('Fresubin Energy 1.5 Drink');
+      await send('Módulo de proteína hidrolisada');
+      await settle();
+    });
+
+    it('mostra um card por pedido, com a etiqueta Inclusão, e não há botão secundário no cabeçalho', () => {
+      expect(cards().length).toBe(2);
+      expect(cards()[0].textContent).toContain('Módulo de proteína hidrolisada');
+      expect(cards()[0].querySelector('.request-card__tag')?.textContent).toBe('Inclusão');
+      expect(fixture.nativeElement.querySelector('app-page-header').textContent).not.toContain('Pedidos de inclusão');
+    });
+
+    it('o gestor decide: o painel abre como visualização, com as decisões habilitadas', () => {
+      expect(openRequestInputs().canDecide).toBeTrue();
+    });
+
+    it('incluir ou não incluir grava a decisão, avisa na tela e tira o card', async () => {
+      const inputs = openRequestInputs();
+
+      await inputs.decide(inputs.request, true);
+      await settle();
+
+      expect(text()).toContain('Pedido aceito. A equipe Conductia faz o cadastro da fórmula.');
+      expect(cards().length).toBe(1);
+
+      const second = openRequestInputs();
+
+      await second.decide(second.request, false);
+      await settle();
+
+      expect(text()).toContain('Pedido registrado como não incluído.');
+      expect(cards().length).toBe(0);
+    });
+
+    it('offline ou sem hospital a decisão é recusada', async () => {
+      const inputs = openRequestInputs();
+
+      window.dispatchEvent(new Event('offline'));
+      await settle();
+
+      await expectAsync(inputs.decide(inputs.request, true)).toBeRejected();
+    });
   });
 
   describe('padronizar por lista e pedidos', () => {
@@ -92,7 +323,7 @@ describe('PharmacyComponent', () => {
       await settle();
 
       expect(failed).toEqual(['Fórmula hipercalórica com fibras']);
-      expect(fixture.nativeElement.querySelectorAll('.pharmacy__status--on').length).toBe(1);
+      expect(on()).toBe(1);
     });
 
     it('o pedido enviado confirma na tela e entra na lista', async () => {
@@ -104,7 +335,8 @@ describe('PharmacyComponent', () => {
       expect(text()).toContain('Pedido enviado. A equipe Conductia faz o cadastro da fórmula.');
       expect(text()).toContain('Pedidos de inclusão');
       expect(text()).toContain('Peptamen');
-      expect(text()).toContain(`Enviado em ${new Date().toLocaleDateString('pt-BR')}`);
+      expect(text()).toContain('Inclusão');
+      expect(text()).toContain('Hoje, ');
     });
 
     it('nomes escritos no assistente abrem a busca; áudio ainda não é entendido', async () => {
@@ -122,17 +354,16 @@ describe('PharmacyComponent', () => {
     });
   });
 
-  it('padroniza e desmarca com estado em texto', async () => {
+  it('o switch padroniza e desmarca na hora', async () => {
+    expect(buttons()[0].getAttribute('role')).toBe('switch');
+    await turnOn(0);
+
+    expect(buttons()[0].getAttribute('aria-checked')).toBe('true');
+
     buttons()[0].click();
     await settle();
 
-    expect(text()).toContain('Desmarcar padronização');
-    expect(fixture.nativeElement.querySelector('.pharmacy__status--on').textContent).toContain('Padronizada');
-
-    buttons()[0].click();
-    await settle();
-
-    expect(fixture.nativeElement.querySelector('.pharmacy__status--on')).toBeNull();
+    expect(on()).toBe(0);
   });
 
   it('provisório: o editor da prescrição só recebe as fórmulas padronizadas do hospital', async () => {
@@ -177,11 +408,10 @@ describe('PharmacyComponent', () => {
 
   it('falha ao salvar mostra erro e preserva o estado', async () => {
     spyOn(api, 'setStandardized').and.rejectWith(new Error('x'));
-    buttons()[0].click();
-    await settle();
+    await turnOn(0);
 
     expect(text()).toContain('Não foi possível salvar');
-    expect(buttons()[0].textContent).toContain('Padronizar');
+    expect(buttons()[0].getAttribute('aria-checked')).toBe('false');
   });
 
   it('erro de carga mostra texto e permite tentar de novo', async () => {

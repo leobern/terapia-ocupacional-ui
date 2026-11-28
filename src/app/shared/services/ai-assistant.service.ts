@@ -21,7 +21,7 @@ import { type ScreenAction, ScreenActionsService, type ScreenCommand } from './s
  * - `editor`: editor com componente próprio (ex.: Avaliação clínica);
  * - `unavailable`: ação listada que ainda não existe.
  */
-export type AssistantView = 'chat' | 'shortcuts' | 'form' | 'editor' | 'conversation' | 'unavailable';
+export type AssistantView = 'chat' | 'shortcuts' | 'form' | 'editor' | 'conversation' | 'unavailable' | 'details';
 
 /** Pergunta do profissional e o andamento da resposta (sem histórico entre aberturas do painel). */
 export interface AssistantConversation {
@@ -187,6 +187,14 @@ export class AiAssistantService {
       return;
     }
     this.show(action.form ? 'form' : 'unavailable', action);
+  }
+
+  /**
+   * Abre uma VISUALIZAÇÃO (não é cadastro) no painel lateral do padrão de Atalhos: título no lugar do logo, sem a borda azul,
+   * sem a digitação, sem campo de mensagem e abrindo na meia sidebar. Cadastro segue em `openAction` (conversacional, 100%).
+   */
+  openDetails(action: ScreenAction): void {
+    this.show('details', action);
   }
 
   /** Volta de um formulário/aviso para as ações da tela. */

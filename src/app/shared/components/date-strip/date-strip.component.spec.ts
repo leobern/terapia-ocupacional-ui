@@ -109,6 +109,71 @@ describe('DateStripComponent', () => {
     expect(emitted.map(d => d.getDate())).toEqual([18]);
   });
 
+  describe('calendário (Figma 4870:19576)', () => {
+    const calendarButton = (): HTMLButtonElement =>
+      root().querySelector('.date-bar app-icon-button button') as HTMLButtonElement;
+    const popover = (): HTMLElement | null => root().querySelector('app-calendar-popover');
+
+    it('o botão à esquerda abre e fecha o calendário', () => {
+      expect(calendarButton().getAttribute('aria-label')).toBe('Abrir calendário');
+      expect(popover()).toBeNull();
+
+      calendarButton().click();
+      fixture.detectChanges();
+
+      expect(popover()).not.toBeNull();
+      expect(calendarButton().getAttribute('aria-expanded')).toBe('true');
+
+      calendarButton().click();
+      fixture.detectChanges();
+
+      expect(popover()).toBeNull();
+    });
+
+    it('escolher um dia fecha o calendário e emite a data', () => {
+      calendarButton().click();
+      fixture.detectChanges();
+      const day = Array.from(root().querySelectorAll<HTMLButtonElement>('.calendar__day')).find(
+        b => b.textContent.trim() === '10',
+      );
+
+      day?.click();
+      fixture.detectChanges();
+
+      expect(emitted.map(d => d.getDate())).toEqual([10]);
+      expect(popover()).toBeNull();
+    });
+
+    it('Esc e clique fora fecham; clique dentro mantém aberto', () => {
+      calendarButton().click();
+      fixture.detectChanges();
+      root().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      fixture.detectChanges();
+
+      expect(popover()).not.toBeNull();
+
+      document.body.click();
+      fixture.detectChanges();
+
+      expect(popover()).toBeNull();
+
+      calendarButton().click();
+      fixture.detectChanges();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+
+      expect(popover()).toBeNull();
+    });
+
+    it('com pendingDates o calendário mostra a legenda', () => {
+      fixture.componentRef.setInput('pendingDates', ['2026-11-18']);
+      calendarButton().click();
+      fixture.detectChanges();
+
+      expect(root().querySelector('.calendar__legend')).not.toBeNull();
+    });
+  });
+
   it('visibleDaysFor: de 1 a 5 dias conforme a largura da coluna', () => {
     expect(visibleDaysFor(578)).toBe(5);
     expect(visibleDaysFor(370)).toBe(5);
@@ -118,7 +183,7 @@ describe('DateStripComponent', () => {
   });
 
   it('numa coluna estreita mostra menos dias e mantém o selecionado visível', async () => {
-    (fixture.nativeElement as HTMLElement).style.width = '200px';
+    (fixture.nativeElement as HTMLElement).style.width = '256px';
     await new Promise(resolve => setTimeout(resolve, 100));
     fixture.detectChanges();
     const days = buttons('.date-strip__day');

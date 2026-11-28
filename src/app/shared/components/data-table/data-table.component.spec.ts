@@ -290,4 +290,13 @@ describe('DataTableComponent', () => {
 
     expect(table.widths()['name']).toBe(111);
   });
+
+  it('coluna com align center centraliza o título e as células', () => {
+    host.columns.set([{ ...COLUMNS[0], align: 'center' }, ...COLUMNS.slice(1)]);
+    fixture.detectChanges();
+
+    expect(q('th')?.classList).toContain('data-table__center');
+    expect(q('tbody td')?.classList).toContain('data-table__center');
+    expect(q('th:nth-child(2)')?.classList).not.toContain('data-table__center');
+  });
 });

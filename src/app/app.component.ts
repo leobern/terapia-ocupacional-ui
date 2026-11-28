@@ -209,7 +209,7 @@ export class AppComponent {
 
   /** Faixa de botões do painel: perguntas rápidas só no chat; as ações da tela aparecem no próprio conteúdo. */
   /** Atalhos: o cabeçalho mostra o título "Atalhos" no lugar do logo (e não há redimensionar). */
-  protected readonly showAssistantHeading = computed(() => this.aiAssistant.view() === 'shortcuts');
+  protected readonly showAssistantHeading = computed(() => ['shortcuts', 'details'].includes(this.aiAssistant.view()));
 
   // Figma (seção 09): os chips ficam junto do campo de mensagem e somem quando a
   // resposta já foi exibida (tela A2); continuam durante a busca e no aviso de falha.
@@ -319,7 +319,7 @@ export class AppComponent {
     // (Thiago, 2026-11-25).
     effect(() => {
       if (this.aiAssistant.isOpen()) {
-        this.aiSheetSnap.set(this.aiAssistant.view() === 'shortcuts' ? 'default' : 'full');
+        this.aiSheetSnap.set(this.showAssistantHeading() ? 'default' : 'full');
       }
     });
 

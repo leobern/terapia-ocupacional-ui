@@ -13,12 +13,21 @@ export const FORMULA_CATEGORIES: readonly { readonly key: FormulaCategory; reado
 /** Base das densidades: por mL (líquidos) ou por grama (pós e módulos). */
 export type FormulaUnit = 'ml' | 'g';
 
-/** Pedido de inclusão de fórmula já enviado pelo hospital (sem status: o cadastro é manual, FR-009). */
+/** Decisão do administrador sobre um pedido; o cadastro da fórmula no catálogo segue manual (FR-009). */
+export type FormulaRequestStatus = 'PENDENTE' | 'INCLUIDA' | 'NAO_INCLUIDA';
+
+/** Pedido de inclusão de fórmula enviado pelo hospital, com quem pediu e a decisão. */
 export interface FormulaRequest {
   readonly id: string;
   readonly description: string;
   /** Data e hora do envio (ISO). */
   readonly createdAt: string;
+  readonly authorId: number | null;
+  readonly authorName: string;
+  /** Profissão ou especialidade de quem pediu ("Nutricionista"); `null` quando não informada. */
+  readonly authorSpecialty: string | null;
+  readonly authorHasPhoto: boolean;
+  readonly status: FormulaRequestStatus;
 }
 
 /** Fórmula do catálogo compartilhado (FR-002/FR-003); `null` = não se aplica ou não informado (exibido "N/A"). */

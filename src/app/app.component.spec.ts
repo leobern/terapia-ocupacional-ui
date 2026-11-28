@@ -393,6 +393,13 @@ describe('AppComponent', () => {
       expect(dialog().classList).toContain('bottom-sheet--full');
     });
 
+    it('uma visualização (detalhe) abre na altura de hoje, como os Atalhos, e não na máxima', () => {
+      fixture.componentInstance.aiAssistant.openDetails({ id: 'detail', label: 'Dianutri' });
+      fixture.detectChanges();
+
+      expect(dialog().classList).not.toContain('bottom-sheet--full');
+    });
+
     it('os Atalhos abrem na altura de hoje, não na máxima', () => {
       fixture.componentInstance.aiAssistant.openShortcuts();
       fixture.detectChanges();

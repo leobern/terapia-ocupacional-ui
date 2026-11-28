@@ -1,0 +1,79 @@
+@if (formula(); as f) {
+  <div class="detail">
+    <section class="detail__card" aria-labelledby="detail-composition">
+      <h3 class="detail__title" id="detail-composition">Composição</h3>
+      <dl class="detail__rows">
+        <div>
+          <dt>Categoria</dt>
+          <dd>{{ categoryLabel() }}</dd>
+        </div>
+        <div>
+          <dt>Fabricante</dt>
+          <dd>{{ text(f.manufacturer) }}</dd>
+        </div>
+        <div>
+          <dt>Apresentação</dt>
+          <dd>{{ text(f.presentation) }}</dd>
+        </div>
+        <div>
+          <dt>Embalagem</dt>
+          <dd>{{ text(f.packaging) }}</dd>
+        </div>
+        <div>
+          <dt>kcal por {{ unit(f) }}</dt>
+          <dd>{{ number(f.kcalPerMl) }}</dd>
+        </div>
+        <div>
+          <dt>Proteína por {{ unit(f) }}</dt>
+          <dd>{{ number(f.proteinPerMl) }} g</dd>
+        </div>
+        <div>
+          <dt>Via</dt>
+          <dd>{{ text(f.route) }}</dd>
+        </div>
+      </dl>
+    </section>
+    <section class="detail__card" aria-labelledby="detail-restrictions">
+      <h3 class="detail__title" id="detail-restrictions">Restrições</h3>
+      <dl class="detail__rows">
+        <div>
+          <dt>Fibra</dt>
+          <dd>{{ yesNo(f.fiber) }}</dd>
+        </div>
+        <div>
+          <dt>Sacarose</dt>
+          <dd>{{ yesNo(f.sucrose) }}</dd>
+        </div>
+        <div>
+          <dt>Lactose</dt>
+          <dd>{{ yesNo(f.lactose) }}</dd>
+        </div>
+        <div>
+          <dt>Glúten</dt>
+          <dd>{{ yesNo(f.gluten) }}</dd>
+        </div>
+      </dl>
+    </section>
+    <section class="detail__card" aria-labelledby="detail-hospital">
+      <h3 class="detail__title" id="detail-hospital">
+        {{ hospitalName() || 'Hospital' }}
+      </h3>
+      <div class="detail__switch-row">
+        <span>Padronizada neste hospital</span>
+        <app-switch
+          ariaLabel="Padronizada neste hospital"
+          [checked]="f.standardized"
+          [disabled]="!canChange()()"
+          (toggled)="change()"
+        />
+      </div>
+      <p class="detail__hint">
+        {{
+          f.standardized
+            ? 'Disponível na prescrição deste hospital.'
+            : 'Não aparece na prescrição deste hospital.'
+        }}
+      </p>
+    </section>
+  </div>
+}

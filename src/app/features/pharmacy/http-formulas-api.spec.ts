@@ -129,11 +129,73 @@ describe('HttpFormulasApi', () => {
   it('lista os pedidos do hospital', async () => {
     const promise = api.listRequests(1);
 
-    controller
-      .expectOne('/api/v1/hospitais/1/solicitacoes-formula')
-      .flush([{ createdAt: '2026-11-28T10:00:00', descricao: 'Fórmula Z', id: 4 }]);
+    controller.expectOne('/api/v1/hospitais/1/solicitacoes-formula').flush([
+      {
+        autorEspecialidade: 'Nutricionista',
+        autorNome: 'Filippa Martins',
+        autorTemFoto: true,
+        createdAt: '2026-11-28T10:00:00',
+        descricao: 'Fórmula Z',
+        id: 4,
+        status: 'PENDENTE',
+        usuarioId: 9,
+      },
+    ]);
 
-    expect(await promise).toEqual([{ createdAt: '2026-11-28T10:00:00', description: 'Fórmula Z', id: '4' }]);
+    expect(await promise).toEqual([
+      {
+        authorHasPhoto: true,
+        authorId: 9,
+        authorName: 'Filippa Martins',
+        authorSpecialty: 'Nutricionista',
+        createdAt: '2026-11-28T10:00:00',
+        description: 'Fórmula Z',
+        id: '4',
+        status: 'PENDENTE',
+      },
+    ]);
+  });
+
+  it('pedido de quem foi removido vem sem nome nem especialidade', async () => {
+    const promise = api.listRequests(1);
+
+    controller.expectOne('/api/v1/hospitais/1/solicitacoes-formula').flush([
+      {
+        autorEspecialidade: null,
+        autorNome: null,
+        autorTemFoto: false,
+        createdAt: '2026-11-28T10:00:00',
+        descricao: 'Fórmula Z',
+        id: 4,
+        status: 'PENDENTE',
+        usuarioId: 9,
+      },
+    ]);
+    const [request] = await promise;
+
+    expect(request.authorName).toBe('Pessoa removida');
+    expect(request.authorSpecialty).toBeNull();
+  });
+
+  it('decide o pedido com POST em /decisao', async () => {
+    const promise = api.decideRequest(1, '4', true);
+    const request = controller.expectOne('/api/v1/hospitais/1/solicitacoes-formula/4/decisao');
+
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ incluir: true });
+    request.flush({});
+    await promise;
+  });
+
+  it('decisão de hospital só do aparelho tira o pedido da lista provisória', async () => {
+    const hospitalId = -7;
+
+    await api.requestFormula(hospitalId, 'Primeira');
+    const [pending] = await api.listRequests(hospitalId);
+
+    await api.decideRequest(hospitalId, pending.id, false);
+
+    expect(await api.listRequests(hospitalId)).toEqual([]);
   });
 
   it('pedidos de hospital só do aparelho ficam no provisório', async () => {

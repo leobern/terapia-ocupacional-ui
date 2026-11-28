@@ -134,6 +134,12 @@ $icon-hit-inset: ($min-touch-target - tokens.$control-height-md) * 0.5;
   width: 84px;
 }
 
+// A caixa do logo (84px) traz 18px de folga com o brilho: recua para o círculo começar na mesma coluna do título e do texto,
+// à esquerda (Thiago, 2026-11-28).
+.drawer__logo {
+  margin-left: -26px;
+}
+
 // Cadastro (Figma 4722:10998): logo de 40px (caixa de 70px com o brilho) ao lado do título.
 .drawer__logo--compact {
   --icon-logo-size: 40px;

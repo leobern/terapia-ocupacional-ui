@@ -26,6 +26,8 @@ export interface DataTableColumn {
   readonly width: number;
   readonly minWidth: number;
   readonly sortable?: boolean;
+  /** `center` centraliza o título e o conteúdo da coluna (ex.: a coluna do switch de Padronizar); o padrão é à esquerda. */
+  readonly align?: 'center';
 }
 
 export type DataTableSortDirection = 'asc' | 'desc';
