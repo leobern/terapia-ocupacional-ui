@@ -12,6 +12,11 @@ export interface PacienteDetalheDto {
   readonly id: number;
   readonly fullName: string;
   readonly birthDate: string;
+  readonly responsibleDoctor?: {
+    readonly name: string;
+    readonly specialty?: string | null;
+    readonly phone?: string | null;
+  } | null;
   readonly internacao?: {
     readonly ward?: string | null;
     readonly unit?: string | null;
@@ -36,6 +41,13 @@ export function toHubProfile(dto: PacienteDetalheDto): PatientHubProfile {
     birthDate: dto.birthDate,
     id: String(dto.id),
     name: dto.fullName,
+    responsibleDoctor: dto.responsibleDoctor
+      ? {
+          name: dto.responsibleDoctor.name,
+          phone: dto.responsibleDoctor.phone ?? null,
+          specialty: dto.responsibleDoctor.specialty ?? null,
+        }
+      : null,
     therapy: null,
     therapyStartDate: stay?.nutritionalTherapyStartDate ?? null,
     ward: filled(stay?.ward) || filled(stay?.unit),

@@ -11,6 +11,8 @@ import {
 } from '../../shared/services/screen-actions.service';
 import { formatBirthDate } from '../../shared/utils/br-date';
 import { HospitalContextService } from '../home/hospital-context.service';
+import { HypothesisWriter } from '../patient-hub/patient-hub-source';
+import { DoctorContactPort } from './doctor-contact.port';
 import {
   type CreateInternacaoRequest,
   InternacaoCreationPort,
@@ -38,6 +40,16 @@ import {
   validateNutritionalTherapyStartDate,
   validateSex,
 } from './patient-registration.rules';
+import {
+  decodeDoctorChoice,
+  type DoctorContact,
+  DoctorFieldError,
+  type DoctorRuleResult,
+  matchDoctor,
+  validateDiagnosis,
+  validatePhone,
+  validateSpecialty,
+} from './responsible-doctor';
 
 const MESSAGE_BY_CODE: Readonly<Record<string, PatientMessageCode>> = {
   'MSG-01': 'MSG-01',
@@ -47,6 +59,7 @@ const MESSAGE_BY_CODE: Readonly<Record<string, PatientMessageCode>> = {
   'MSG-08': 'MSG-08',
   'MSG-09': 'MSG-09',
   'MSG-10': 'MSG-10',
+  'MSG-23': 'MSG-23',
 };
 
 /** 422 de `locations` volta à pergunta correspondente (tipo = MSG-09, valor = MSG-10). */
@@ -55,6 +68,9 @@ const LOCATION_STEP_BY_CODE: Readonly<Record<string, string>> = {
   'MSG-10': 'location1Value',
 };
 
+/** 422 ao criar o contato do médico volta à pergunta correspondente. */
+const DOCTOR_STEP_BY_FIELD = { name: 'doctor', phone: 'doctorPhone', specialty: 'doctorSpecialty' } as const;
+
 const ADMISSION_FIELDS = [
   'bedNumber',
   'healthInsurance',
@@ -62,6 +78,15 @@ const ADMISSION_FIELDS = [
   'hospitalAdmissionDate',
   'nutritionalTherapyStartDate',
 ] as const;
+
+/** Tentativa de cadastro em andamento: o que já foi gravado, para não repetir ao tentar de novo após uma falha. */
+interface PendingRegistration {
+  readonly key: string;
+  readonly patient: CreatedPatient;
+  readonly doctorId: number;
+  diagnosisSaved: boolean;
+  admissionSaved: boolean;
+}
 
 /**
  * Ação "Cadastrar paciente" (US-002-1-02): o assistente pergunta nome, nascimento, sexo e SAME, um por
@@ -74,14 +99,20 @@ export class PatientRegistrationAction {
   private readonly internacaoPort = inject(InternacaoCreationPort);
   private readonly hospitals = inject(HospitalContextService);
   private readonly router = inject(Router);
+  private readonly doctorPort = inject(DoctorContactPort);
+  private readonly hypothesisWriter = inject(HypothesisWriter);
+
+  /** Médicos e contatos da plataforma, lidos ao abrir o cadastro (as perguntas seguintes consultam esta lista). */
+  private doctors: readonly DoctorContact[] = [];
 
   /**
    * Paciente já criado cuja internação falhou: ao tentar de novo (ou corrigir a data), reaproveita-o em vez de
    * criar outro. Limpo quando o envio inteiro conclui.
    */
-  private pending: { readonly key: string; readonly patient: CreatedPatient } | null = null;
+  private pending: PendingRegistration | null = null;
 
   build(): ScreenAction {
+    void this.loadDoctors();
     const t = (key: string): string => this.i18n.t(`patientRegistration.${key}`);
     const message = (code: string): string => t(`messages.${code}`);
     const sexLabels = Object.fromEntries(PATIENT_SEXES.map(sex => [sex, t(`sex.${sex}`)])) as Record<
@@ -135,6 +166,14 @@ export class PatientRegistrationAction {
             parse: raw => parse(validateAdmitChoice(raw)),
             prompt: t('prompts.admit'),
           },
+          // Diagnóstico de internação e médico responsável (Thiago, 2026-11-29): obrigatórios, antes dos dados opcionais.
+          // O diagnóstico é o mesmo do card Diagnóstico da tela do Paciente.
+          {
+            id: 'diagnosis',
+            parse: raw => this.parseDoctorRule(validateDiagnosis(raw), message),
+            prompt: t('prompts.diagnosis'),
+          },
+          ...this.doctorSteps(t, message),
           // Perguntas opcionais não são feitas de cara (Thiago, 2026-11-27): uma pergunta geral lista os tópicos e só
           // quem quer contribuir os responde. "Não" segue direto para salvar.
           {
@@ -215,6 +254,8 @@ export class PatientRegistrationAction {
       [t('summary.birthDate'), date(values['birthDate'])],
       [t('summary.sex'), sexLabels[values['sex'] as PatientSex] ?? ''],
       [t('summary.admit'), values['admit'] === 'yes' ? t('admit.yes') : t('admit.no')],
+      [t('summary.diagnosis'), values['diagnosis'] ?? ''],
+      [t('summary.doctor'), this.doctorSummary(values)],
       [t('summary.medicalRecordNumber'), values['medicalRecordNumber'] ?? ''],
       [t('summary.bedNumber'), values['bedNumber'] ?? ''],
       [t('summary.healthInsurance'), values['healthInsurance'] ?? ''],
@@ -381,6 +422,97 @@ export class PatientRegistrationAction {
     return lines.filter(line => line.locationType !== values['locationRemove']);
   }
 
+  private async loadDoctors(): Promise<void> {
+    try {
+      this.doctors = await this.doctorPort.list();
+    } catch {
+      // sem a lista só dá para cadastrar um contato novo; o envio mostra o erro se o servidor estiver fora
+    }
+  }
+
+  private parseDoctorRule(
+    result: DoctorRuleResult<string>,
+    message: (code: string) => string,
+  ): ConversationParseResult {
+    return 'code' in result ? { error: message(result.code) } : { value: result.value };
+  }
+
+  /** Texto do médico responsável no resumo: nome e, se já souber, a especialidade. */
+  private doctorSummary(values: Readonly<Record<string, string>>): string {
+    const choice = decodeDoctorChoice(values['doctor']);
+
+    if (choice?.kind === 'existing') {
+      const doctor = this.doctors.find(d => d.id === choice.id);
+
+      return doctor ? [doctor.name, doctor.specialty].filter(Boolean).join(' · ') : '';
+    }
+
+    return choice ? [choice.name, values['doctorSpecialty']].filter(Boolean).join(' · ') : '';
+  }
+
+  /**
+   * Médico responsável (obrigatório): escolher um cadastrado (chips ou digitando) ou informar um nome novo. Nome que
+   * não existe pergunta se quer cadastrá-lo como contato; "Sim" pede a especialidade e o telefone (WhatsApp).
+   */
+  private doctorSteps(t: (key: string) => string, message: (code: string) => string): ConversationStep[] {
+    const isNew = (values: Readonly<Record<string, string>>): boolean =>
+      decodeDoctorChoice(values['doctor'])?.kind === 'new';
+    const creating = (values: Readonly<Record<string, string>>): boolean =>
+      isNew(values) && values['doctorCreate'] === 'yes';
+    const yesNo = [
+      { label: t('admit.yes'), value: 'yes' },
+      { label: t('admit.no'), value: 'no' },
+    ];
+    const doctors = (): readonly DoctorContact[] => this.doctors;
+
+    return [
+      {
+        id: 'doctor',
+        // As sugestões vêm da lista carregada ao abrir o cadastro (um getter, porque ela chega depois do `build`).
+        get options(): ConversationStep['options'] {
+          return doctors()
+            .slice(0, 6)
+            .map(d => ({ label: d.name, value: `id:${String(d.id)}` }));
+        },
+        parse: (raw): ConversationParseResult => {
+          const result = matchDoctor(raw, doctors());
+
+          return 'code' in result
+            ? { error: message(result.code) }
+            : {
+                value: result.value.kind === 'existing' ? `id:${String(result.value.id)}` : `new:${result.value.name}`,
+              };
+        },
+        prompt: t('prompts.doctor'),
+      },
+      {
+        id: 'doctorCreate',
+        options: yesNo,
+        parse: (raw): ConversationParseResult => {
+          const result = validateAdmitChoice(raw);
+
+          return 'code' in result ? { error: message(result.code) } : { value: result.value };
+        },
+        prompt: t('prompts.doctorCreate'),
+        // "Não": volta a perguntar o médico (digitou errado ou prefere escolher um cadastrado).
+        rewind: (answer): { stepId: string } | null => (answer === 'no' ? { stepId: 'doctor' } : null),
+        when: isNew,
+      },
+      {
+        id: 'doctorSpecialty',
+        parse: raw => this.parseDoctorRule(validateSpecialty(raw), message),
+        prompt: t('prompts.doctorSpecialty'),
+        when: creating,
+      },
+      {
+        id: 'doctorPhone',
+        parse: raw => this.parseDoctorRule(validatePhone(raw), message),
+        prompt: t('prompts.doctorPhone'),
+        when: creating,
+      },
+    ];
+  }
+
   private async submit(values: Readonly<Record<string, string>>, message: (code: string) => string): Promise<void> {
     const hospitalId = this.hospitals.selected()?.id;
 
@@ -397,33 +529,108 @@ export class PatientRegistrationAction {
     ]);
 
     try {
-      const patient = this.pending?.key === key ? this.pending.patient : await this.createPatient(hospitalId, values);
+      const pending = this.pending?.key === key ? this.pending : await this.startPending(key, hospitalId, values);
 
-      if (values['admit'] === 'yes') {
-        this.pending = { key, patient };
-        await this.internacaoPort.create(patient.id, this.admissionRequest(values));
-      }
+      this.pending = pending;
+      await this.finish(pending, values);
       this.pending = null;
       // Paciente cadastrado: leva à tela do paciente, onde o médico faz a avaliação clínica (peso, altura e demais itens).
-      void this.router.navigate(['/patients', patient.id], { queryParams: { avaliar: '1' } });
+      void this.router.navigate(['/patients', pending.patient.id], { queryParams: { avaliar: '1' } });
     } catch (error) {
-      if (error instanceof PatientFieldError || error instanceof InternacaoFieldError) {
-        const code = MESSAGE_BY_CODE[error.code];
-        const stepId =
-          error.field === 'locations' ? (LOCATION_STEP_BY_CODE[error.code] ?? 'location1Type') : error.field;
-
-        // A mensagem do servidor tem precedência; sem ela, usa o texto local do código.
-        throw new ConversationStepError(stepId, error.message || (code ? message(code) : message('error')));
-      }
-      throw error;
+      throw this.stepErrorOf(error, message) ?? error;
     }
   }
 
-  private createPatient(hospitalId: number, values: Readonly<Record<string, string>>): Promise<CreatedPatient> {
+  /** Grava o que ainda falta (diagnóstico e internação); cada parte só roda uma vez por tentativa. */
+  private async finish(pending: PendingRegistration, values: Readonly<Record<string, string>>): Promise<void> {
+    // O diagnóstico é o mesmo do card Diagnóstico da tela do Paciente: o paciente já abre com ele cadastrado.
+    if (!pending.diagnosisSaved) {
+      await this.saveDiagnosis(pending.patient.id, values['diagnosis']);
+      pending.diagnosisSaved = true;
+    }
+
+    if (values['admit'] === 'yes' && !pending.admissionSaved) {
+      await this.internacaoPort.create(pending.patient.id, this.admissionRequest(values));
+      pending.admissionSaved = true;
+    }
+  }
+
+  /** Erro do servidor ligado a uma pergunta: a conversa volta para ela. Outro erro devolve `null`. */
+  private stepErrorOf(error: unknown, message: (code: string) => string): ConversationStepError | null {
+    if (error instanceof DoctorFieldError) {
+      return new ConversationStepError(DOCTOR_STEP_BY_FIELD[error.field], error.message || message('error'));
+    }
+
+    if (error instanceof PatientFieldError || error instanceof InternacaoFieldError) {
+      const code = MESSAGE_BY_CODE[error.code];
+      let stepId: string = error.field;
+
+      if (error.field === 'locations') {
+        stepId = LOCATION_STEP_BY_CODE[error.code] ?? 'location1Type';
+      } else if (error.field === 'responsibleDoctorId') {
+        stepId = 'doctor';
+      }
+
+      // A mensagem do servidor tem precedência; sem ela, usa o texto local do código.
+      return new ConversationStepError(stepId, error.message || (code ? message(code) : message('error')));
+    }
+
+    return null;
+  }
+
+  /** Resolve o médico (cria o contato novo, se for o caso) e cria o paciente; cada etapa só roda uma vez por tentativa. */
+  private async startPending(
+    key: string,
+    hospitalId: number,
+    values: Readonly<Record<string, string>>,
+  ): Promise<PendingRegistration> {
+    const doctorId = await this.resolveDoctorId(values);
+    const patient = await this.createPatient(hospitalId, values, doctorId);
+
+    return { admissionSaved: false, diagnosisSaved: false, doctorId, key, patient };
+  }
+
+  private async resolveDoctorId(values: Readonly<Record<string, string>>): Promise<number> {
+    const choice = decodeDoctorChoice(values['doctor']);
+
+    if (choice?.kind === 'existing') {
+      return choice.id;
+    }
+
+    if (choice?.kind === 'new') {
+      const created = await this.doctorPort.create({
+        name: choice.name,
+        phone: values['doctorPhone'],
+        specialty: values['doctorSpecialty'],
+      });
+
+      this.doctors = [...this.doctors, created];
+
+      return created.id;
+    }
+    throw new PatientFieldError('responsibleDoctorId', 'MSG-23');
+  }
+
+  private saveDiagnosis(patientId: number, text: string): Promise<void> {
+    return this.hypothesisWriter.save({
+      at: new Date().toISOString(),
+      author: '',
+      origin: 'manual',
+      patientId: String(patientId),
+      text,
+    });
+  }
+
+  private createPatient(
+    hospitalId: number,
+    values: Readonly<Record<string, string>>,
+    responsibleDoctorId: number,
+  ): Promise<CreatedPatient> {
     return this.port.create({
       birthDate: values['birthDate'],
       fullName: values['fullName'],
       hospitalId,
+      responsibleDoctorId,
       sex: values['sex'] as PatientSex,
       ...(values['medicalRecordNumber'] ? { medicalRecordNumber: values['medicalRecordNumber'] } : {}),
     });

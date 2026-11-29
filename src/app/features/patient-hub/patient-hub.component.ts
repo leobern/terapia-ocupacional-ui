@@ -37,6 +37,7 @@ import { LinkRevocationChecker } from '../home/link-revocation-checker';
 import { NOW, ProfessionalProfileReader } from '../home/professional-profile';
 import { UnreadNotificationsReader } from '../home/unread-notifications-reader';
 import { PatientThreadsComponent } from '../patient-messages/patient-messages.component';
+import { formatPhone, whatsappUrl, withoutDoctorTitle } from '../patient-registration/responsible-doctor';
 import { AssessmentSource } from './assessment/assessment-source';
 import { ChangeLocationAction } from './change-location/change-location.action';
 import { MeasureChartComponent } from './charts/measure-chart.component';
@@ -139,8 +140,22 @@ export class PatientHubComponent implements OnInit {
   /** O sino do cabeçalho só aparece no desktop (Figma 4608:4378: o mobile tem só os atalhos). */
   protected readonly viewport = inject(ViewportBreakpointService);
 
-  /** Equipe responsável (provisório: sai do cadastro da equipe quando houver a fonte real). */
-  protected readonly responsible = { name: 'Dr. Wanderson Romualdo', role: 'Médico assistente' };
+  protected readonly formatPhone = formatPhone;
+  protected readonly whatsappLink = whatsappUrl;
+
+  /** Médico responsável: vem do cadastro do paciente (obrigatório), sem "Dr." no nome. */
+  protected readonly responsible = computed(() => {
+    const doctor = this.profile()?.responsibleDoctor;
+
+    return doctor
+      ? {
+          avatarName: withoutDoctorTitle(doctor.name),
+          name: doctor.name,
+          phone: doctor.phone ?? '',
+          role: doctor.specialty ?? 'Médico responsável',
+        }
+      : null;
+  });
   /** Dia escolhido na faixa de datas (hoje por padrão); as Evoluções mostram o registro desse dia. */
   /** "Hoje" (relógio injetável): é o último dia da faixa e o dia aberto por padrão. */
   protected readonly today = inject(NOW)();
@@ -576,8 +591,8 @@ export class PatientHubComponent implements OnInit {
         inputs: {
           initialText: this.hypothesis() ?? '',
           patientId: id,
-          responsibleName: this.responsible.name,
-          responsibleRole: this.responsible.role,
+          responsibleName: this.responsible()?.name ?? '',
+          responsibleRole: this.responsible()?.role ?? '',
           saved: (text: string): void => {
             this.hypothesis.set(text);
             void this.refreshFlow();

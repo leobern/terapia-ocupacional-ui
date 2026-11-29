@@ -5,9 +5,54 @@ import { AiAssistantService } from '../../shared/services/ai-assistant.service';
 import { AssistantConversationService } from '../../shared/services/assistant-conversation.service';
 import { HospitalContextService } from '../home/hospital-context.service';
 import { LinkedHospitalsReader } from '../home/linked-hospitals';
+import { HypothesisWriter } from '../patient-hub/patient-hub-source';
+import { DoctorContactPort } from './doctor-contact.port';
 import { type CreateInternacaoRequest, InternacaoCreationPort, InternacaoFieldError } from './internacao-creation.port';
 import { type CreatePatientRequest, PatientCreationPort, PatientFieldError } from './patient-creation.port';
 import { PatientRegistrationAction } from './patient-registration.action';
+import { DoctorFieldError } from './responsible-doctor';
+
+/** Médicos e diagnóstico de mentira: as perguntas novas não são o foco destes testes. */
+const doctorPortMock = {
+  create: (): Promise<unknown> =>
+    Promise.resolve({ id: 99, name: 'Ana Lima', onPlatform: false, phone: '', specialty: '' }),
+  list: (): Promise<unknown[]> => Promise.resolve([]),
+};
+const hypothesisWriterMock = { save: (): Promise<void> => Promise.resolve() };
+
+const REQUIRED: Readonly<Record<string, string>> = {
+  diagnosis: 'Pneumonia',
+  doctor: 'Ana Lima',
+  doctorCreate: 'sim',
+  doctorPhone: '11999998888',
+  doctorSpecialty: 'Cardiologia',
+};
+const originalAnswers = new WeakMap<AssistantConversationService, AssistantConversationService['answer']>();
+
+/** Responde as perguntas obrigatórias novas (diagnóstico e médico) enquanto a conversa estiver nelas. */
+function drainRequired(flow: AssistantConversationService): void {
+  const original = originalAnswers.get(flow);
+  let id = flow.currentStep()?.id;
+
+  while (original !== undefined && id !== undefined && id in REQUIRED) {
+    original(REQUIRED[id]);
+    id = flow.currentStep()?.id;
+  }
+}
+
+/**
+ * Responde sozinho às perguntas obrigatórias que entraram depois (diagnóstico e médico responsável) quando elas
+ * aparecem, para os testes seguirem respondendo só o que lhes interessa.
+ */
+function autoAnswerRequired(flow: AssistantConversationService): void {
+  const original = flow.answer.bind(flow);
+
+  originalAnswers.set(flow, original);
+  flow.answer = (raw: string, display: string = raw): void => {
+    drainRequired(flow);
+    original(raw, display);
+  };
+}
 
 /** O cadastro termina na pergunta "Posso salvar?": confirma e espera o envio. */
 async function settleRegistration(flow: AssistantConversationService, answer: (text: string) => void): Promise<void> {
@@ -36,11 +81,14 @@ describe('PatientRegistrationAction (US-002-1-02)', () => {
         { provide: PatientCreationPort, useValue: { create } },
         { provide: Router, useValue: { navigate } },
         { provide: InternacaoCreationPort, useValue: { create: (): Promise<unknown> => Promise.resolve({}) } },
+        { provide: DoctorContactPort, useValue: doctorPortMock },
+        { provide: HypothesisWriter, useValue: hypothesisWriterMock },
         { provide: LinkedHospitalsReader, useValue: { read: (): Promise<unknown> => Promise.resolve(hospitals) } },
       ],
     });
     await TestBed.inject(HospitalContextService).load();
     flow = TestBed.inject(AssistantConversationService);
+    autoAnswerRequired(flow);
     assistant = TestBed.inject(AiAssistantService);
     assistant.openAction(TestBed.inject(PatientRegistrationAction).build());
   }
@@ -77,6 +125,7 @@ describe('PatientRegistrationAction (US-002-1-02)', () => {
       birthDate: '1975-09-15',
       fullName: 'Carlos Eduardo Matos',
       hospitalId: 7,
+      responsibleDoctorId: 99,
       sex: 'MALE',
     });
 
@@ -186,6 +235,8 @@ describe('PatientRegistrationAction admit question (US-002-1-05)', () => {
         { provide: PatientCreationPort, useValue: { create } },
         { provide: Router, useValue: { navigate: (): Promise<boolean> => Promise.resolve(true) } },
         { provide: InternacaoCreationPort, useValue: { create: (): Promise<unknown> => Promise.resolve({}) } },
+        { provide: DoctorContactPort, useValue: doctorPortMock },
+        { provide: HypothesisWriter, useValue: hypothesisWriterMock },
         {
           provide: LinkedHospitalsReader,
           useValue: { read: (): Promise<unknown> => Promise.resolve([{ id: 7, name: 'H' }]) },
@@ -194,6 +245,7 @@ describe('PatientRegistrationAction admit question (US-002-1-05)', () => {
     });
     await TestBed.inject(HospitalContextService).load();
     flow = TestBed.inject(AssistantConversationService);
+    autoAnswerRequired(flow);
     assistant = TestBed.inject(AiAssistantService);
     assistant.openAction(TestBed.inject(PatientRegistrationAction).build());
     assistant.ask('Ana');
@@ -212,6 +264,7 @@ describe('PatientRegistrationAction admit question (US-002-1-05)', () => {
   it('scenarios 2 and 3: "não" saves only the fixed data and asks nothing else', async () => {
     await toAdmitQuestion();
     flow.choose(flow.options()[1]);
+    drainRequired(flow);
     // Pergunta geral de informações adicionais: "Não, seguir" leva direto a salvar.
     expect(flow.currentStep()?.id).toBe('extrasBasic');
     flow.choose(flow.options()[1]);
@@ -224,6 +277,7 @@ describe('PatientRegistrationAction admit question (US-002-1-05)', () => {
       birthDate: '2000-01-01',
       fullName: 'Ana',
       hospitalId: 7,
+      responsibleDoctorId: 99,
       sex: 'MALE',
     });
 
@@ -235,6 +289,7 @@ describe('PatientRegistrationAction admit question (US-002-1-05)', () => {
   it('a pergunta final mostra o resumo dos dados e "Informar mais dados" reabre as perguntas opcionais', async () => {
     await toAdmitQuestion();
     flow.choose(flow.options()[1]);
+    drainRequired(flow);
     flow.choose(flow.options()[1]);
     const summary = flow.messages().at(-1)?.summary ?? [];
 
@@ -243,6 +298,8 @@ describe('PatientRegistrationAction admit question (US-002-1-05)', () => {
       { label: 'Nascimento', value: '01/01/2000' },
       { label: 'Sexo', value: 'Masculino' },
       { label: 'Internar agora', value: 'Não' },
+      { label: 'Diagnóstico', value: 'Pneumonia' },
+      { label: 'Médico responsável', value: 'Ana Lima · Cardiologia' },
     ]);
     flow.choose(flow.options()[1]);
 
@@ -256,6 +313,7 @@ describe('PatientRegistrationAction admit question (US-002-1-05)', () => {
   it('nas perguntas extras, "Salvar paciente" (depois de "Pular") volta ao resumo e o "Salvar" cria o paciente sem perguntar o resto', async () => {
     await toAdmitQuestion();
     flow.choose(flow.options()[0]);
+    drainRequired(flow);
     flow.choose(flow.options()[0]);
     assistant.ask('ABC-1');
 
@@ -276,6 +334,7 @@ describe('PatientRegistrationAction admit question (US-002-1-05)', () => {
   it('"sim" asks the admission questions in order, all skippable', async () => {
     await toAdmitQuestion();
     assistant.ask('sim');
+    drainRequired(flow);
 
     expect(flow.currentStep()?.id).toBe('extrasAdmission');
     assistant.ask('sim');
@@ -316,6 +375,8 @@ describe('PatientRegistrationAction server errors', () => {
         { provide: PatientCreationPort, useValue: { create } },
         { provide: Router, useValue: { navigate: (): Promise<boolean> => Promise.resolve(true) } },
         { provide: InternacaoCreationPort, useValue: { create: (): Promise<unknown> => Promise.resolve({}) } },
+        { provide: DoctorContactPort, useValue: doctorPortMock },
+        { provide: HypothesisWriter, useValue: hypothesisWriterMock },
         {
           provide: LinkedHospitalsReader,
           useValue: { read: (): Promise<unknown> => Promise.resolve([{ id: 7, name: 'H' }]) },
@@ -324,6 +385,7 @@ describe('PatientRegistrationAction server errors', () => {
     });
     await TestBed.inject(HospitalContextService).load();
     flow = TestBed.inject(AssistantConversationService);
+    autoAnswerRequired(flow);
     assistant = TestBed.inject(AiAssistantService);
     assistant.openAction(TestBed.inject(PatientRegistrationAction).build());
     assistant.ask('Ana');
@@ -398,6 +460,8 @@ describe('PatientRegistrationAction admission data (US-002-1-06)', () => {
         { provide: PatientCreationPort, useValue: { create } },
         { provide: Router, useValue: { navigate: (): Promise<boolean> => Promise.resolve(true) } },
         { provide: InternacaoCreationPort, useValue: { create: createInternacao } },
+        { provide: DoctorContactPort, useValue: doctorPortMock },
+        { provide: HypothesisWriter, useValue: hypothesisWriterMock },
         {
           provide: LinkedHospitalsReader,
           useValue: { read: (): Promise<unknown> => Promise.resolve([{ id: 7, name: 'H' }]) },
@@ -406,6 +470,7 @@ describe('PatientRegistrationAction admission data (US-002-1-06)', () => {
     });
     await TestBed.inject(HospitalContextService).load();
     flow = TestBed.inject(AssistantConversationService);
+    autoAnswerRequired(flow);
     assistant = TestBed.inject(AiAssistantService);
     assistant.openAction(TestBed.inject(PatientRegistrationAction).build());
     assistant.ask('Ana');
@@ -589,6 +654,8 @@ describe('PatientRegistrationAction locations (US-002-1-07)', () => {
         { provide: PatientCreationPort, useValue: { create: (): Promise<unknown> => Promise.resolve({ id: 42 }) } },
         { provide: Router, useValue: { navigate: (): Promise<boolean> => Promise.resolve(true) } },
         { provide: InternacaoCreationPort, useValue: { create: createInternacao } },
+        { provide: DoctorContactPort, useValue: doctorPortMock },
+        { provide: HypothesisWriter, useValue: hypothesisWriterMock },
         {
           provide: LinkedHospitalsReader,
           useValue: { read: (): Promise<unknown> => Promise.resolve([{ id: 7, name: 'H' }]) },
@@ -597,6 +664,7 @@ describe('PatientRegistrationAction locations (US-002-1-07)', () => {
     });
     await TestBed.inject(HospitalContextService).load();
     flow = TestBed.inject(AssistantConversationService);
+    autoAnswerRequired(flow);
     const assistant = TestBed.inject(AiAssistantService);
 
     assistant.openAction(TestBed.inject(PatientRegistrationAction).build());
@@ -705,5 +773,194 @@ describe('PatientRegistrationAction locations (US-002-1-07)', () => {
       'Selecione o tipo: Unidade ou Ala.',
       'Qual o tipo da localização? (Unidade ou Ala)',
     ]);
+  });
+});
+
+describe('PatientRegistrationAction médico responsável e diagnóstico (Thiago, 2026-11-29)', () => {
+  let createPatient: jasmine.Spy<(request: CreatePatientRequest) => Promise<unknown>>;
+  let createDoctor: jasmine.Spy;
+  let saveHypothesis: jasmine.Spy;
+  let flow: AssistantConversationService;
+  const texts = (): string[] => flow.messages().map(m => m.text);
+  const settle = (): Promise<void> => settleRegistration(flow, text => flow.answer(text));
+  const known = { id: 5, name: 'Carlos Eduardo Lima', onPlatform: true, phone: null, specialty: 'Cardiologia' };
+
+  beforeEach(async () => {
+    spyOnProperty(navigator, 'language').and.returnValue('pt-BR');
+    createPatient = jasmine.createSpy('createPatient').and.resolveTo({ id: 42 });
+    createDoctor = jasmine.createSpy('createDoctor').and.resolveTo({
+      id: 77,
+      name: 'Paulo Mendes',
+      onPlatform: false,
+      phone: '11999998888',
+      specialty: 'Nefrologia',
+    });
+    saveHypothesis = jasmine.createSpy('saveHypothesis').and.resolveTo();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: PatientCreationPort, useValue: { create: createPatient } },
+        { provide: Router, useValue: { navigate: (): Promise<boolean> => Promise.resolve(true) } },
+        { provide: InternacaoCreationPort, useValue: { create: (): Promise<unknown> => Promise.resolve({}) } },
+        {
+          provide: DoctorContactPort,
+          useValue: { create: createDoctor, list: (): Promise<unknown> => Promise.resolve([known]) },
+        },
+        { provide: HypothesisWriter, useValue: { save: saveHypothesis } },
+        {
+          provide: LinkedHospitalsReader,
+          useValue: { read: (): Promise<unknown> => Promise.resolve([{ id: 7, name: 'H' }]) },
+        },
+      ],
+    });
+    await TestBed.inject(HospitalContextService).load();
+    flow = TestBed.inject(AssistantConversationService);
+    TestBed.inject(AiAssistantService).openAction(TestBed.inject(PatientRegistrationAction).build());
+    await new Promise<void>(resolve => setTimeout(resolve));
+    ['Ana', '01/01/2000', 'masculino', 'não'].forEach(a => flow.answer(a));
+  });
+
+  it('depois de "internar?" pergunta o diagnóstico e só aceita texto', () => {
+    expect(flow.currentStep()?.id).toBe('diagnosis');
+    flow.answer('   ');
+
+    expect(texts().at(-2)).toBe('Informe o diagnóstico de internação.');
+    expect(flow.currentStep()?.id).toBe('diagnosis');
+    flow.answer('Disfagia pós-AVC');
+
+    expect(flow.currentStep()?.id).toBe('doctor');
+  });
+
+  it('oferece os médicos cadastrados como opções e usa o escolhido sem cadastrar ninguém', async () => {
+    flow.answer('Disfagia pós-AVC');
+
+    expect(flow.options().map(o => o.label)).toEqual(['Carlos Eduardo Lima']);
+    flow.choose(flow.options()[0]);
+    flow.answer('não');
+    await settle();
+
+    expect(createDoctor).not.toHaveBeenCalled();
+    expect(createPatient).toHaveBeenCalledWith(jasmine.objectContaining({ responsibleDoctorId: 5 }));
+    expect(saveHypothesis).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({ origin: 'manual', patientId: '42', text: 'Disfagia pós-AVC' }),
+    );
+  });
+
+  it('aceita digitar parte do nome de um cadastrado', async () => {
+    flow.answer('Disfagia');
+    flow.answer('eduardo');
+
+    expect(flow.currentStep()?.id).toBe('extrasBasic');
+  });
+
+  it('nome novo pergunta se quer cadastrar; "Não" volta a perguntar o médico', () => {
+    flow.answer('Disfagia');
+    flow.answer('Paulo Mendes');
+
+    expect(flow.currentStep()?.id).toBe('doctorCreate');
+    flow.answer('não');
+
+    expect(flow.currentStep()?.id).toBe('doctor');
+  });
+
+  it('só um nome sem sobrenome repete a pergunta', () => {
+    flow.answer('Disfagia');
+    flow.answer('Paulo');
+
+    expect(texts().at(-2)).toBe('Informe o nome e o sobrenome do médico.');
+    expect(flow.currentStep()?.id).toBe('doctor');
+  });
+
+  it('"Sim" pede especialidade e telefone, valida, cria o contato e usa o id dele no paciente', async () => {
+    ['Disfagia', 'Paulo Mendes', 'sim'].forEach(a => flow.answer(a));
+
+    expect(flow.currentStep()?.id).toBe('doctorSpecialty');
+    flow.answer(' ');
+
+    expect(flow.currentStep()?.id).toBe('doctorSpecialty');
+    flow.answer('Nefrologia');
+    flow.answer('123');
+
+    expect(texts().at(-2)).toBe('Informe um telefone válido, com DDD.');
+    flow.answer('(11) 99999-8888');
+    flow.answer('não');
+    const summary = flow.messages().at(-1)?.summary ?? [];
+
+    expect(summary).toContain({ label: 'Médico responsável', value: 'Paulo Mendes · Nefrologia' });
+    await settle();
+
+    expect(createDoctor).toHaveBeenCalledOnceWith({
+      name: 'Paulo Mendes',
+      phone: '11999998888',
+      specialty: 'Nefrologia',
+    });
+
+    expect(createPatient).toHaveBeenCalledWith(jasmine.objectContaining({ responsibleDoctorId: 77 }));
+  });
+
+  it('422 do servidor ao criar o contato volta à pergunta do campo', async () => {
+    createDoctor.and.rejectWith(new DoctorFieldError('phone', 'MSG-22', 'Telefone inválido no servidor.'));
+    ['Disfagia', 'Paulo Mendes', 'sim', 'Nefrologia', '11999998888', 'não'].forEach(a => flow.answer(a));
+    await settle();
+
+    expect(flow.currentStep()?.id).toBe('doctorPhone');
+    expect(texts().at(-2)).toBe('Telefone inválido no servidor.');
+    expect(createPatient).not.toHaveBeenCalled();
+  });
+
+  it('o resumo mostra o médico escolhido da lista com a especialidade', () => {
+    flow.answer('Disfagia');
+    flow.choose(flow.options()[0]);
+    flow.answer('não');
+
+    expect(flow.messages().at(-1)?.summary).toContain({
+      label: 'Médico responsável',
+      value: 'Carlos Eduardo Lima · Cardiologia',
+    });
+  });
+
+  it('"Cadastrar o médico?" só aceita sim ou não', () => {
+    flow.answer('Disfagia');
+    flow.answer('Paulo Mendes');
+    flow.answer('talvez');
+
+    expect(texts().at(-2)).toBe('Responda sim ou não.');
+    expect(flow.currentStep()?.id).toBe('doctorCreate');
+  });
+
+  it('422 do servidor sem texto usa a mensagem genérica na pergunta do campo', async () => {
+    createDoctor.and.rejectWith(new DoctorFieldError('specialty', 'MSG-21'));
+    ['Disfagia', 'Paulo Mendes', 'sim', 'Nefrologia', '11999998888', 'não'].forEach(a => flow.answer(a));
+    await settle();
+
+    expect(flow.currentStep()?.id).toBe('doctorSpecialty');
+    expect(texts().at(-2)).toBe('Não foi possível cadastrar o paciente. Tente novamente.');
+  });
+
+  it('o servidor recusando o médico responsável (MSG-23) volta à pergunta do médico', async () => {
+    createPatient.and.rejectWith(new PatientFieldError('responsibleDoctorId', 'MSG-23'));
+    ['Disfagia'].forEach(a => flow.answer(a));
+    flow.choose(flow.options()[0]);
+    flow.answer('não');
+    await settle();
+
+    expect(flow.currentStep()?.id).toBe('doctor');
+    expect(texts().at(-2)).toBe('Informe o médico responsável.');
+  });
+
+  it('sem a lista de médicos (servidor fora) ainda dá para cadastrar um contato novo', async () => {
+    TestBed.inject(DoctorContactPort).list = (): Promise<never> => Promise.reject(new Error('fora'));
+    TestBed.inject(AiAssistantService).openAction(TestBed.inject(PatientRegistrationAction).build());
+    await new Promise<void>(resolve => setTimeout(resolve));
+
+    expect(flow.currentStep()?.id).toBe('fullName');
+  });
+
+  it('o texto do médico no resumo é vazio enquanto ainda não há resposta válida', () => {
+    const action = TestBed.inject(PatientRegistrationAction) as unknown as {
+      doctorSummary: (values: Record<string, string>) => string;
+    };
+
+    expect(action.doctorSummary({})).toBe('');
+    expect(action.doctorSummary({ doctor: 'id:999' })).toBe('');
   });
 });

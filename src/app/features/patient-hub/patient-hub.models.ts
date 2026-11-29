@@ -12,6 +12,15 @@ export interface PatientHubProfile {
   readonly therapy: TherapyType | null;
   /** AAAA-MM-DD: início da terapia nutricional; `null` = não informado na internação. */
   readonly therapyStartDate: string | null;
+  /** Médico responsável cadastrado com o paciente; `null` nos pacientes anteriores à obrigatoriedade. */
+  readonly responsibleDoctor?: ResponsibleDoctor | null;
+}
+
+/** Médico responsável (médico da plataforma ou contato externo). `phone` só dígitos, de preferência WhatsApp. */
+export interface ResponsibleDoctor {
+  readonly name: string;
+  readonly specialty: string | null;
+  readonly phone: string | null;
 }
 
 /** Origem do texto gravado: alimenta a trilha de auditoria feita no backend (Princípio V). */

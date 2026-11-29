@@ -23,6 +23,32 @@ describe('ApiPatientHubSource', () => {
     localStorage.clear();
   });
 
+  it('traz o médico responsável do cadastro (especialidade e telefone opcionais)', async () => {
+    const result = source.loadProfile('42');
+
+    http.expectOne('/api/v1/pacientes/42').flush({
+      birthDate: '1980-02-03',
+      fullName: 'Fulana de Tal',
+      id: 42,
+      responsibleDoctor: { id: 5, name: 'Carlos Lima', onPlatform: false, phone: '11999998888' },
+    });
+
+    expect((await result)?.responsibleDoctor).toEqual({ name: 'Carlos Lima', phone: '11999998888', specialty: null });
+  });
+
+  it('médico responsável com especialidade e sem telefone', async () => {
+    const result = source.loadProfile('42');
+
+    http.expectOne('/api/v1/pacientes/42').flush({
+      birthDate: '1980-02-03',
+      fullName: 'Fulana de Tal',
+      id: 42,
+      responsibleDoctor: { name: 'Helena Prado', specialty: 'Nutrologia' },
+    });
+
+    expect((await result)?.responsibleDoctor).toEqual({ name: 'Helena Prado', phone: null, specialty: 'Nutrologia' });
+  });
+
   it('id numérico carrega a identificação de GET /api/v1/pacientes/{id}', async () => {
     const result = source.loadProfile('42');
     const req = http.expectOne('/api/v1/pacientes/42');
@@ -40,6 +66,7 @@ describe('ApiPatientHubSource', () => {
       birthDate: '1980-02-03',
       id: '42',
       name: 'Fulana de Tal',
+      responsibleDoctor: null,
       therapy: null,
       therapyStartDate: '2026-11-10',
       ward: 'Ala 2',
@@ -80,6 +107,14 @@ describe('ApiPatientHubSource', () => {
     http.expectOne('/api/v1/pacientes/43/diagnostico').flush(null, { status: 204, statusText: 'No Content' });
 
     expect(await empty).toBeNull();
+  });
+
+  it('hipótese com corpo sem texto vale como ainda não preenchida', async () => {
+    const result = source.loadHypothesis('45');
+
+    http.expectOne('/api/v1/pacientes/45/diagnostico').flush({});
+
+    expect(await result).toBeNull();
   });
 
   it('falha ao ler a hipótese sobe (a tela mantém o que já tem)', async () => {

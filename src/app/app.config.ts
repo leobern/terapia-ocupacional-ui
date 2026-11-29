@@ -147,6 +147,8 @@ import {
 } from './features/patient-messages/patient-messages-source';
 import { PatientThreadsApiService } from './features/patient-messages/patient-threads-api.service';
 import { ProvisionalReplyTranscriber } from './features/patient-messages/provisional-reply-transcriber';
+import { DoctorContactPort } from './features/patient-registration/doctor-contact.port';
+import { DoctorContactApiService } from './features/patient-registration/doctor-contact-api.service';
 import { InternacaoCreationPort } from './features/patient-registration/internacao-creation.port';
 import { InternacoesApiService } from './features/patient-registration/internacoes-api.service';
 import { PacientesApiService } from './features/patient-registration/pacientes-api.service';
@@ -203,6 +205,7 @@ export const appConfig: ApplicationConfig = {
     { provide: DailyPatientsSource, useClass: CensusDailyPatientsSource },
     { provide: PatientCreationPort, useClass: PacientesApiService },
     { provide: InternacaoCreationPort, useClass: InternacoesApiService },
+    { provide: DoctorContactPort, useClass: DoctorContactApiService },
     { provide: BedMovementPort, useClass: BedMovementApiService },
     { provide: BedOccupancyPort, useClass: BedOccupancyApiService },
     { provide: LocationChangePort, useClass: LocationChangeApiService },

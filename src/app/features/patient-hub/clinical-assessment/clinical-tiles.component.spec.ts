@@ -152,5 +152,41 @@ describe('ClinicalTilesComponent', () => {
 
       expect(button('Panturrilha')).toBeDefined();
     });
+
+    it('tocar de novo no mesmo card o fecha (e o selo mostra a variação real)', async () => {
+      await settle();
+      button('Panturrilha')?.click();
+      await settle();
+
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('+3 desde 10/11');
+    });
+
+    it('série estável mostra "Estável" e série decimal mantém uma casa', async () => {
+      source.points = {
+        p: [
+          { at: '2026-11-10T10:00:00-03:00', value: '30,5' },
+          { at: '2026-11-20T10:00:00-03:00', value: '30,5' },
+        ],
+      };
+      await settle();
+      button('Panturrilha')?.click();
+      await settle();
+
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Estável desde 10/11');
+    });
+
+    it('série em queda mostra o selo com o sinal negativo', async () => {
+      source.points = {
+        p: [
+          { at: '2026-11-10T10:00:00-03:00', value: '33' },
+          { at: '2026-11-20T10:00:00-03:00', value: '30' },
+        ],
+      };
+      await settle();
+      button('Panturrilha')?.click();
+      await settle();
+
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('-3 desde 10/11');
+    });
   });
 });

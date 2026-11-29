@@ -8,6 +8,8 @@ export interface CreatePatientRequest {
   readonly birthDate: string;
   readonly sex: PatientSex;
   readonly medicalRecordNumber?: string;
+  /** Médico responsável (obrigatório): id de um item de `GET /api/v1/medicos`. */
+  readonly responsibleDoctorId: number;
 }
 
 export interface CreatedPatient {
@@ -21,7 +23,7 @@ export interface CreatedPatient {
 }
 
 /** Campos que o servidor pode rejeitar (422; `medicalRecordNumber` no 409 de SAME em uso, MSG-07). */
-export type PatientField = 'fullName' | 'birthDate' | 'sex' | 'medicalRecordNumber';
+export type PatientField = 'fullName' | 'birthDate' | 'sex' | 'medicalRecordNumber' | 'responsibleDoctorId';
 
 /** Validação rejeitada pelo servidor: `field` indica a pergunta a repetir e `message` (se houver) o texto a exibir. */
 export class PatientFieldError extends Error {

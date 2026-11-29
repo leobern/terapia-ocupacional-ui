@@ -19,6 +19,8 @@ import { UnreadNotificationsReader } from '../home/unread-notifications-reader';
 import { LocationChangePort, LocationExtractor } from '../patient-hub/change-location/location-change.port';
 import { BedMovementPort, BedOccupancyPort } from '../patient-hub/move-bed/bed-movement.port';
 import { BedNumberExtractor } from '../patient-hub/move-bed/bed-number-extractor';
+import { HypothesisWriter } from '../patient-hub/patient-hub-source';
+import { DoctorContactPort } from '../patient-registration/doctor-contact.port';
 import { InternacaoCreationPort } from '../patient-registration/internacao-creation.port';
 import { PatientCreationPort } from '../patient-registration/patient-creation.port';
 import { HospitalSiteSource } from '../shift/hospital-site-source';
@@ -136,6 +138,14 @@ describe('PatientListComponent', () => {
         { provide: PatientListAiCommandPort, useValue: ai },
         { provide: PatientCreationPort, useValue: { create: (): Promise<void> => Promise.resolve() } },
         { provide: InternacaoCreationPort, useValue: { create: (): Promise<void> => Promise.resolve() } },
+        {
+          provide: DoctorContactPort,
+          useValue: {
+            create: (): Promise<void> => Promise.resolve(),
+            list: (): Promise<unknown[]> => Promise.resolve([]),
+          },
+        },
+        { provide: HypothesisWriter, useValue: { save: (): Promise<void> => Promise.resolve() } },
         { provide: UnreadNotificationsReader, useValue: { countUnread: (): Promise<number> => Promise.resolve(2) } },
         {
           provide: LinkedHospitalsReader,
