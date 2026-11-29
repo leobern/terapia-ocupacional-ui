@@ -247,13 +247,16 @@ components:
 
     NotificationType:
       type: string
-      enum: [patient_message, reevaluation_pending, internal_notice, hospital_link_status_change]
+      enum: [patient_message, reevaluation_pending, internal_notice, hospital_link_status_change, patient_task]
       description: >
         patient_message e reevaluation_pending vêm da FT-005-1 (somente exibidos aqui);
         internal_notice é o comunicado interno, sem paciente;
         hospital_link_status_change (US-001-2-03) é gerada pelo servidor quando o gestor
         aprova, recusa ou revoga o vínculo do médico com um hospital; traz `hospital` e
         `linkStatus` e não tem paciente.
+        patient_task é a tarefa do paciente cadastrado (avaliação clínica, evolução ou prescrição): vai para todos os
+        médicos e terapeutas do hospital, traz `task` (clinical_assessment | evolution | prescription) e `patient`, não
+        se resolve à mão (sai para todos quando alguém faz a ação) e fica `overdue` depois do fim do dia em que nasceu.
     HospitalLinkStatus:
       type: string
       enum: [approved, rejected, revoked]
@@ -327,9 +330,13 @@ components:
           $ref: "#/components/schemas/HospitalRef"
         linkStatus:
           $ref: "#/components/schemas/HospitalLinkStatus"
+        task:
+          type: string
+          enum: [clinical_assessment, evolution, prescription]
+          description: Só em type = patient_task (a ação que resolve a tarefa).
         overdue:
           type: boolean
-          description: true para pendência de reavaliação vencida (indicador definido na FT-005-1)
+          description: true para pendência de reavaliação ou tarefa do paciente vencida (indicador definido na FT-005-1)
         description:
           type: string
         createdAt:

@@ -23,7 +23,10 @@ export interface NotificationReply {
 }
 
 export type NotificationType =
-  'patient_message' | 'reevaluation_pending' | 'internal_notice' | 'hospital_link_status_change';
+  'patient_message' | 'reevaluation_pending' | 'internal_notice' | 'hospital_link_status_change' | 'patient_task';
+
+/** Tarefa do paciente cadastrado (type `patient_task`): a ação que a resolve, para todo o hospital. */
+export type NotificationTask = 'clinical_assessment' | 'evolution' | 'prescription';
 
 /** Novo status do vínculo do médico com o hospital (US-001-2-03). */
 export type HospitalLinkStatus = 'approved' | 'rejected' | 'revoked';
@@ -36,7 +39,9 @@ export interface HospitalRef {
 export interface Notification {
   id: number;
   type: NotificationType;
-  /** Pendência de reavaliação vencida (indicador da FT-005-1). */
+  /** Só em `patient_task`: qual ação resolve a tarefa. */
+  task?: NotificationTask;
+  /** Pendência de reavaliação ou tarefa vencida (indicador da FT-005-1). */
   overdue?: boolean;
   /** Ausente nas notificações geradas pelo sistema (mudança de status de vínculo). */
   author?: ProfessionalRef;

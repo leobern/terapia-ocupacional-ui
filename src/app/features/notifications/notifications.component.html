@@ -134,6 +134,7 @@
     [authorPhotoUrl]="notification.author?.photoUrl ?? null"
     [kindLabel]="kindLabel(notification.type)"
     [overdue]="notification.overdue === true"
+    [readOnly]="isTask(notification)"
     [unread]="!notification.read"
     [patientName]="notification.patient?.name ?? ''"
     [description]="cardDescription(notification)"
