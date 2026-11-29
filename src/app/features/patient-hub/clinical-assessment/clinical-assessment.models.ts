@@ -221,6 +221,19 @@ export function deviceLabel(code: string): string {
   return DEVICE_LABELS[code.trim().toUpperCase()] ?? '';
 }
 
+/**
+ * IMC padrão (peso ÷ altura², uma casa decimal). Fica num só lugar de propósito: o cálculo pode mudar (Thiago,
+ * 2026-11-29: "isso vai ser definido no futuro próximo"); sem peso ou altura válidos, `null`.
+ */
+export function calculateBmi(weightKg: number, heightCm: number): number | null {
+  if (!Number.isFinite(weightKg) || !Number.isFinite(heightCm) || weightKg <= 0 || heightCm <= 0) {
+    return null;
+  }
+  const meters = heightCm / 100;
+
+  return Math.round((weightKg / (meters * meters)) * 10) / 10;
+}
+
 /** 51 → "51,0"; 153 → "153". */
 export function formatClinicalNumber(value: number, digits = 1): string {
   return value.toLocaleString('pt-BR', { maximumFractionDigits: digits, minimumFractionDigits: digits });
