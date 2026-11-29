@@ -46,6 +46,7 @@ import {
 import { AssessmentSource } from './assessment/assessment-source';
 import { ChangeLocationAction } from './change-location/change-location.action';
 import { MeasureChartComponent } from './charts/measure-chart.component';
+import { ClinicalAssessmentConversation } from './clinical-assessment/clinical-assessment.conversation';
 import { ClinicalAssessmentEditorComponent } from './clinical-assessment/clinical-assessment-editor.component';
 import { ClinicalAssessmentSource } from './clinical-assessment/clinical-assessment-source';
 import { ClinicalTilesComponent } from './clinical-assessment/clinical-tiles.component';
@@ -293,6 +294,7 @@ export class PatientHubComponent implements OnInit {
   private readonly changeLocation = inject(ChangeLocationAction);
   private readonly source = inject(PatientHubSource);
   private readonly measuresSource = inject(MeasuresSource);
+  private readonly clinicalConversation = inject(ClinicalAssessmentConversation);
   private readonly prescriptions = inject(PrescriptionSource);
   private readonly messages = inject(PatientMessageSource);
   private readonly adequacyService = inject(DailyAdequacyService);
@@ -496,6 +498,18 @@ export class PatientHubComponent implements OnInit {
     if (id === undefined) {
       return;
     }
+    const onSaved = (): void => {
+      this.clinicalVersion.update(v => v + 1);
+      void this.reloadMeasures();
+      void this.refreshFlow();
+    };
+
+    // Primeira avaliação: conversa pergunta por pergunta (igual ao cadastro); depois, o editor com os cards.
+    if (!this.clinicalFilled()) {
+      this.aiAssistant.openAction(this.clinicalConversation.build(id, onSaved));
+
+      return;
+    }
     this.aiAssistant.openAction({
       editor: {
         component: ClinicalAssessmentEditorComponent,
@@ -504,11 +518,7 @@ export class PatientHubComponent implements OnInit {
         hint: 'Você também pode enviar via áudio.',
         inputs: {
           patientId: id,
-          saved: (): void => {
-            this.clinicalVersion.update(v => v + 1);
-            void this.reloadMeasures();
-            void this.refreshFlow();
-          },
+          saved: onSaved,
         },
         title: 'Avaliação clínica',
       },
