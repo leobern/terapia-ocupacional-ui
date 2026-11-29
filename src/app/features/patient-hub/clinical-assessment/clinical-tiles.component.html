@@ -1,79 +1,96 @@
 @if (tiles().length > 0) {
   <ul class="tiles" aria-label="Itens da avaliação clínica">
     @for (tile of tiles(); track tile.id) {
-      <li
-        class="tiles__tile"
-        data-testid="clinical-tile"
-        [class.tiles__tile--open]="isOpen(tile.id)"
-      >
-        @if (tile.trend.length > 0 && !isOpen(tile.id)) {
+      @if (tile.shortcut) {
+        <!-- NRS-2002, GLIM e SARC-F ainda sem valor: atalho tracejado que abre o cadastro do dado (camada compacta). -->
+        <li
+          class="tiles__tile tiles__tile--shortcut"
+          data-testid="clinical-shortcut"
+        >
           <button
             type="button"
-            class="tiles__face tiles__face--button"
-            [attr.aria-expanded]="isOpen(tile.id)"
-            [attr.aria-label]="'Ver a progressão de ' + tile.label"
-            (click)="toggle(tile)"
+            class="tiles__shortcut"
+            [attr.aria-label]="'Cadastrar ' + tile.label"
+            (click)="shortcut.emit(tile.label)"
           >
-            <span class="tiles__label">{{ tile.label }}</span>
-            <span class="tiles__value"
-              >{{ tile.value }} <small>{{ tile.unit }}</small></span
-            >
-            @if (tile.status; as status) {
-              <span class="tiles__status">
-                <span class="tiles__dot" [attr.data-tone]="status.tone"></span
-                >{{ status.label }}
-              </span>
-            }
+            + {{ tile.label }}
           </button>
-        } @else if (tile.trend.length === 0) {
-          <div class="tiles__face">
-            <span class="tiles__label">{{ tile.label }}</span>
-            <span class="tiles__value"
-              >{{ tile.value }} <small>{{ tile.unit }}</small></span
+        </li>
+      } @else {
+        <li
+          class="tiles__tile"
+          data-testid="clinical-tile"
+          [class.tiles__tile--open]="isOpen(tile.id)"
+        >
+          @if (tile.trend.length > 0 && !isOpen(tile.id)) {
+            <button
+              type="button"
+              class="tiles__face tiles__face--button"
+              [attr.aria-expanded]="isOpen(tile.id)"
+              [attr.aria-label]="'Ver a progressão de ' + tile.label"
+              (click)="toggle(tile)"
             >
-            @if (tile.status; as status) {
-              <span class="tiles__status">
-                <span class="tiles__dot" [attr.data-tone]="status.tone"></span
-                >{{ status.label }}
-              </span>
-            }
-          </div>
-        }
-        @if (isOpen(tile.id) && tile.trend.length > 0) {
-          <div
-            class="tiles__trend"
-            animate.enter="tiles__trend--enter"
-            animate.leave="tiles__trend--leave"
-          >
-            <div class="tiles__trend-inner">
-              <app-measure-chart
-                [title]="tile.label"
-                [unit]="tile.unit"
-                [caption]="
-                  tile.chart?.caption ?? tile.trend.length + ' medições'
-                "
-                [series]="tile.trend"
-                [badge]="tile.chart?.badge ?? badge(tile.trend)"
-                [idealRange]="tile.chart?.idealRange ?? null"
-                [reference]="tile.chart?.reference ?? null"
-                [decimals]="tile.chart ? 1 : decimals(tile.trend)"
-                [closeLabel]="'Minimizar ' + tile.label"
-                (closed)="close(tile.id)"
+              <span class="tiles__label">{{ tile.label }}</span>
+              <span class="tiles__value"
+                >{{ tile.value }} <small>{{ tile.unit }}</small></span
               >
-                @if (tile.status; as status) {
-                  <span footer class="tiles__status">
-                    <span
-                      class="tiles__dot"
-                      [attr.data-tone]="status.tone"
-                    ></span
-                    >{{ status.label }}
-                  </span>
-                }
-              </app-measure-chart>
+              @if (tile.status; as status) {
+                <span class="tiles__status">
+                  <span class="tiles__dot" [attr.data-tone]="status.tone"></span
+                  >{{ status.label }}
+                </span>
+              }
+            </button>
+          } @else if (tile.trend.length === 0) {
+            <div class="tiles__face">
+              <span class="tiles__label">{{ tile.label }}</span>
+              <span class="tiles__value"
+                >{{ tile.value }} <small>{{ tile.unit }}</small></span
+              >
+              @if (tile.status; as status) {
+                <span class="tiles__status">
+                  <span class="tiles__dot" [attr.data-tone]="status.tone"></span
+                  >{{ status.label }}
+                </span>
+              }
             </div>
-          </div>
-        }
-      </li>
+          }
+          @if (isOpen(tile.id) && tile.trend.length > 0) {
+            <div
+              class="tiles__trend"
+              animate.enter="tiles__trend--enter"
+              animate.leave="tiles__trend--leave"
+            >
+              <div class="tiles__trend-inner">
+                <app-measure-chart
+                  [title]="tile.label"
+                  [unit]="tile.unit"
+                  [caption]="
+                    tile.chart?.caption ?? tile.trend.length + ' medições'
+                  "
+                  [series]="tile.trend"
+                  [badge]="tile.chart?.badge ?? badge(tile.trend)"
+                  [idealRange]="tile.chart?.idealRange ?? null"
+                  [reference]="tile.chart?.reference ?? null"
+                  [decimals]="tile.chart ? 1 : decimals(tile.trend)"
+                  [closeLabel]="'Minimizar ' + tile.label"
+                  (closed)="close(tile.id)"
+                >
+                  @if (tile.status; as status) {
+                    <span footer class="tiles__status">
+                      <span
+                        class="tiles__dot"
+                        [attr.data-tone]="status.tone"
+                      ></span
+                      >{{ status.label }}
+                    </span>
+                  }
+                </app-measure-chart>
+              </div>
+            </div>
+          }
+        </li>
+      }
     }
   </ul>
 }

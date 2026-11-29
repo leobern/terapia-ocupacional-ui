@@ -191,5 +191,32 @@ describe('CalendarPopoverComponent', () => {
       expect(el.querySelector('[aria-label="Escolher o mês"]')).not.toBeNull();
       expect(el.querySelector('[aria-label="Escolher o ano"]')).not.toBeNull();
     });
+
+    it('o seletor de mês/ano respeita o primeiro dia: meses anteriores desabilitados e "ano anterior" no limite', () => {
+      const f = TestBed.createComponent(CalendarPopoverComponent);
+
+      f.componentRef.setInput('selected', new Date(2027, 1, 10));
+      f.componentRef.setInput('maxDate', new Date(2027, 1, 10));
+      f.componentRef.setInput('minDate', new Date(2026, 10, 28));
+      f.detectChanges();
+      const el = f.nativeElement as HTMLElement;
+
+      (el.querySelector('[aria-label="Escolher o ano"]') as HTMLButtonElement).click();
+      f.detectChanges();
+
+      expect(
+        Array.from(el.querySelectorAll<HTMLButtonElement>('.calendar__month')).filter(m => !m.disabled).length,
+      ).toBe(2);
+
+      expect((el.querySelector('[aria-label="Ano anterior"]') as HTMLButtonElement).disabled).toBeFalse();
+      (el.querySelector('[aria-label="Ano anterior"]') as HTMLButtonElement).click();
+      f.detectChanges();
+
+      expect(
+        Array.from(el.querySelectorAll<HTMLButtonElement>('.calendar__month')).filter(m => !m.disabled).length,
+      ).toBe(2);
+
+      expect((el.querySelector('[aria-label="Ano anterior"]') as HTMLButtonElement).disabled).toBeTrue();
+    });
   });
 });

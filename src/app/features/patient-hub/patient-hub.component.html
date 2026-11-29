@@ -137,6 +137,7 @@
                 <div class="hub__group hub__o-5">
                   <app-section-header title="Metas nutricionais" />
                   <app-empty-card
+                    illustration="targets"
                     [text]="
                       readOnly()
                         ? noRecordText
@@ -174,6 +175,7 @@
                 <div class="hub__group hub__o-6">
                   <app-section-header title="Prescrição ativa" />
                   <app-empty-card
+                    illustration="prescription"
                     [text]="
                       readOnly()
                         ? noRecordText
@@ -213,6 +215,7 @@
                       [refreshKey]="clinicalVersion()"
                       [weight]="measures()?.weight ?? null"
                       [bmi]="measures()?.bmi ?? null"
+                      (shortcut)="addClinicalItem($event)"
                     />
                   </div>
                 } @else {

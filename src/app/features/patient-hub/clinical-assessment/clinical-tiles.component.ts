@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 
 import { MeasureBadge, MeasureChartComponent, MeasurePoint } from '../charts/measure-chart.component';
 import { type MeasureChartView } from '../measures-view';
@@ -23,6 +33,8 @@ interface Tile {
   readonly status: { readonly label: string; readonly tone: StatusTone } | null;
   /** Peso e IMC: dados já formatados do gráfico (selo, referência, faixa ideal); os demais montam o seu da série. */
   readonly chart: MeasureChartView | null;
+  /** NRS-2002, GLIM e SARC-F sem valor: viram atalho tracejado para cadastrar o dado. */
+  readonly shortcut: boolean;
 }
 
 const decimal = (value: number): string => value.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
@@ -45,6 +57,8 @@ export class ClinicalTilesComponent {
   /** Gráficos de Peso e IMC (da avaliação clínica); entram logo depois de Tipo de TN e Dispositivo. */
   readonly weight = input<MeasureChartView | null>(null);
   readonly bmi = input<MeasureChartView | null>(null);
+  /** Pediu para cadastrar um dado padrão (atalho tracejado do card): o nome do dado. */
+  readonly shortcut = output<string>();
 
   protected readonly assessment = signal<ClinicalAssessment | null>(null);
   protected readonly tiles = computed<readonly Tile[]>(() => {
@@ -62,6 +76,7 @@ export class ClinicalTilesComponent {
               chart,
               id,
               label,
+              shortcut: false,
               status: null,
               trend: chart.series,
               unit,
@@ -71,21 +86,33 @@ export class ClinicalTilesComponent {
 
     // Ordem do Figma (4608:4845): Tipo de TN e Dispositivo, Peso, IMC e, depois, os demais itens.
     return [
-      { chart: null, id: 'tn', label: 'Tipo de TN', status: null, trend: [], unit: tnLabel(a.tnType), value: a.tnType },
+      {
+        chart: null,
+        id: 'tn',
+        label: 'Tipo de TN',
+        shortcut: false,
+        status: null,
+        trend: [],
+        unit: tnLabel(a.tnType),
+        value: a.tnType,
+      },
       {
         chart: null,
         id: 'device',
         label: 'Dispositivo',
+        shortcut: false,
         status: null,
         trend: [],
-        unit: deviceLabel(a.device),
-        value: a.device,
+        // "Não tem" (NONE) aparece por extenso, sem a legenda pequena.
+        unit: a.device === 'NONE' ? '' : deviceLabel(a.device),
+        value: a.device === 'NONE' ? 'Não tem' : a.device,
       },
       ...measure('weight', 'Peso', 'kg', this.weight()),
       ...measure('bmi', 'IMC', 'kg/m²', this.bmi()),
       ...withFixedItems(a.items).map(i => ({
         chart: null,
         id: i.id,
+        shortcut: i.fixed === true && i.value === '',
         label: i.title,
         status: clinicalStatus(i),
         trend: this.trends()[i.id] ?? [],
@@ -95,8 +122,8 @@ export class ClinicalTilesComponent {
     ];
   });
 
-  /** Cards abertos (com o gráfico de progressão): Peso e IMC já abrem; os demais abrem ao tocar. */
-  protected readonly opened = signal<ReadonlySet<string>>(new Set(['weight', 'bmi']));
+  /** Cards abertos (com o gráfico de progressão): todos nascem fechados e abrem ao tocar (Thiago, 2026-11-29). */
+  protected readonly opened = signal<ReadonlySet<string>>(new Set());
 
   /** Progressão real de cada item (id → pontos), lida do histórico gravado; vazia até carregar. */
   private readonly trends = signal<Readonly<Record<string, readonly MeasurePoint[]>>>({});

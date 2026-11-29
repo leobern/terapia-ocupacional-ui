@@ -717,7 +717,7 @@ describe('PatientHubComponent', () => {
     it('sem meta, o resumo fica indisponível com orientação, sem percentual', async () => {
       const f = await setup(new FakeSource());
 
-      expect(text(f)).toContain('defina a meta calórica e proteica no Plano de intervenção');
+      expect(text(f)).toContain('Defina a meta calórica e proteica no Plano de intervenção para realizar a prescrição');
       expect(text(f)).not.toContain('% da meta');
     });
 
@@ -1200,7 +1200,9 @@ describe('PatientHubComponent', () => {
       const inputs = (await openClinical()) as { saved: () => void };
 
       expect(hub.measures()?.weight?.caption).toContain('6 medições');
-      expect(el().querySelectorAll('app-measure-chart').length).toBe(2);
+      // Peso e IMC nascem fechados (cards com o valor), com a opção de abrir o gráfico.
+      expect(el().querySelectorAll('app-measure-chart').length).toBe(0);
+      expect(el().textContent).toContain('Peso');
       inputs.saved();
 
       expect(load).toHaveBeenCalledTimes(1);
@@ -1210,6 +1212,61 @@ describe('PatientHubComponent', () => {
       await f.whenStable();
 
       expect(hub.measures()?.weight?.caption).toContain('6 medições');
+    });
+
+    it('o atalho tracejado do card (NRS-2002, GLIM, SARC-F) abre a conversa compacta só desse dado', async () => {
+      const hub = f.componentInstance as unknown as { addClinicalItem(title: string): void };
+      const assistant = TestBed.inject(AiAssistantService);
+
+      hub.addClinicalItem('GLIM');
+      await f.whenStable();
+
+      expect(assistant.activeAction()?.id).toBe('clinical-item');
+      expect(assistant.activeAction()?.compact).toBeTrue();
+    });
+
+    it('salvar o dado do atalho recarrega o card e fecha a sidebar', async () => {
+      const hub = f.componentInstance as unknown as { addClinicalItem(title: string): void };
+      const assistant = TestBed.inject(AiAssistantService);
+
+      spyOn(assistant, 'closePanel');
+
+      hub.addClinicalItem('SARC-F');
+      await assistant.activeAction()?.conversation?.submit({ value: '3' });
+
+      expect(assistant.closePanel).toHaveBeenCalledWith();
+    });
+
+    it('sem avaliação clínica o estado vazio abre a conversa pergunta por pergunta, não o editor', () => {
+      const hub = f.componentInstance as unknown as {
+        clinicalFilled: { set(v: boolean): void };
+        editClinicalAssessment(): void;
+      };
+
+      hub.clinicalFilled.set(false);
+      hub.editClinicalAssessment();
+      const action = TestBed.inject(AiAssistantService).activeAction();
+
+      expect(action?.id).toBe('clinical-assessment');
+      expect(action?.conversation?.steps[0].id).toBe('tnType');
+      expect(action?.editor).toBeUndefined();
+    });
+
+    it('o primeiro dia da faixa de datas é o do cadastro (ou o início da terapia); sem nenhum, não há limite', () => {
+      const hub = f.componentInstance as unknown as {
+        profile: { set(p: unknown): void };
+        firstDay(): Date | null;
+      };
+
+      hub.profile.set({ ...PROFILE, registeredAt: '2026-05-27' });
+
+      expect(hub.firstDay()?.getDate()).toBe(27);
+      hub.profile.set({ ...PROFILE, therapyStartDate: '2026-05-20' });
+
+      expect(hub.firstDay()?.getDate()).toBe(20);
+      hub.profile.set({ ...PROFILE, therapyStartDate: null });
+
+      expect(hub.firstDay()).toBeNull();
     });
 
     it('abrindo com ?data= de um dia anterior, o paciente fica em somente leitura: com os dados e sem botões de editar', async () => {

@@ -86,19 +86,6 @@ export class ClinicalAssessmentConversation {
 
         return found ? { value: found.value } : { error };
       };
-    const yesNo = [
-      { label: 'Sim', value: 'yes' },
-      { label: 'Não', value: 'no' },
-    ];
-    const parseYesNo = (raw: string): ConversationParseResult => {
-      const answer = plain(raw);
-
-      if (answer.startsWith('s')) {
-        return { value: 'yes' };
-      }
-
-      return answer.startsWith('n') ? { value: 'no' } : { error: 'Responda sim ou não.' };
-    };
     const steps: ConversationStep[] = [
       {
         id: 'tnType',
@@ -110,7 +97,7 @@ export class ClinicalAssessmentConversation {
         id: 'device',
         options: DEVICE_CHOICES,
         parse: choice(DEVICE_CHOICES, 'Escolha o dispositivo da lista ou "Não tem".'),
-        prompt: 'Qual é o dispositivo? Se o paciente não tiver, escolha "Não tem".',
+        prompt: 'Qual é o dispositivo?',
       },
       {
         id: 'weight',
@@ -128,23 +115,36 @@ export class ClinicalAssessmentConversation {
 
           return cm === null ? { error: 'Informe a altura, por exemplo 172 cm ou 1,72 m.' } : { value: String(cm) };
         },
-        prompt: 'Qual é a altura do paciente? Com o peso eu calculo o IMC.',
+        prompt: 'Qual é a altura do paciente?',
       },
-      {
-        id: 'extras',
-        options: yesNo,
-        parse: parseYesNo,
-        prompt: 'Deseja informar algum outro dado da avaliação clínica? Escolha um atalho depois ou digite o nome.',
-      },
-      ...this.extraSteps(yesNo, parseYesNo),
+      ...this.extraSteps(),
       {
         id: 'confirmSave',
-        options: [{ label: 'Salvar', primary: true, value: 'save' }],
-        parse: (raw): ConversationParseResult =>
-          ['salvar', 'sim', 'ok', 'pode salvar'].includes(plain(raw))
-            ? { value: 'save' }
-            : { error: 'Toque em Salvar para concluir a avaliação.' },
+        options: [
+          { label: 'Salvar', primary: true, value: 'save' },
+          { label: 'Informar mais dados', value: 'more' },
+        ],
+        parse: (raw): ConversationParseResult => {
+          const answer = plain(raw);
+
+          if (['salvar', 'sim', 'ok', 'pode salvar'].includes(answer)) {
+            return { value: 'save' };
+          }
+
+          return /^(informar|ajustar|mais)/u.test(answer)
+            ? { value: 'more' }
+            : { error: 'Toque em Salvar para concluir a avaliação.' };
+        },
         prompt: 'Confere os dados? Toque em Salvar para concluir.',
+        // "Informar mais dados": volta à primeira pergunta de dado extra ainda livre (ou à última, se as três foram usadas).
+        rewind: (answer, values): { stepId: string } | null => {
+          if (answer !== 'more') {
+            return null;
+          }
+          const free = [1, 2, 3].find(n => !values[`extraTitle${String(n)}`]);
+
+          return { stepId: `extraTitle${String(free ?? EXTRA_ROUNDS)}` };
+        },
         summary: values => this.summaryOf(values),
         summaryTitle: 'Avaliação clínica',
       },
@@ -159,7 +159,7 @@ export class ClinicalAssessmentConversation {
         steps,
         submit: async (values): Promise<void> => {
           await this.source.save(patientId, {
-            device: values['device'] === 'NONE' ? '' : values['device'],
+            device: values['device'],
             heightCm: Number(values['height']),
             items: this.itemsOf(values),
             tnType: values['tnType'],
@@ -175,35 +175,86 @@ export class ClinicalAssessmentConversation {
     };
   }
 
-  /** Até três dados extras: o nome (com os padrões como atalhos), o valor e "mais algum?". */
-  private extraSteps(
-    yesNo: readonly { readonly label: string; readonly value: string }[],
-    parseYesNo: (raw: string) => ConversationParseResult,
-  ): ConversationStep[] {
+  /**
+   * Um dado só da avaliação clínica (atalho NRS-2002, GLIM, SARC-F no card): pergunta o valor e grava junto da avaliação
+   * que já existe. É uma camada dentro da avaliação, por isso abre compacta (Thiago, 2026-11-29).
+   */
+  buildItem(patientId: string, title: string, onSaved: () => void): ScreenAction {
+    const template = STANDARD_CLINICAL_ITEMS.find(t => plain(t.title) === plain(title));
+    const unit = template?.unit ?? '';
+
+    return {
+      compact: true,
+      conversation: {
+        errorMessage: 'Não foi possível salvar o dado. Tente novamente.',
+        skipLabel: 'Pular',
+        steps: [
+          {
+            id: 'value',
+            parse: (raw): ConversationParseResult =>
+              raw.trim() === '' || raw.trim().length > VALUE_MAX
+                ? { error: 'Informe o valor (até 100 caracteres).' }
+                : { value: raw.trim() },
+            prompt: unit === '' ? `Qual é o valor de ${title}?` : `Qual é o valor de ${title} (em ${unit})?`,
+          },
+        ],
+        submit: async (values): Promise<void> => {
+          const current = await this.source.load(patientId);
+          const item: ClinicalItem = {
+            id: slug(title),
+            ranges: template?.ranges ?? [],
+            title,
+            unit,
+            value: values['value'],
+          };
+          const others = current.items.filter(i => plain(i.title) !== plain(title));
+
+          await this.source.save(patientId, { ...current, items: [...others, item] });
+          onSaved();
+        },
+        successMessage: `${title} salvo.`,
+        title,
+      },
+      id: 'clinical-item',
+      label: title,
+    };
+  }
+
+  /**
+   * Até três dados extras: o nome (com os padrões como atalhos; "Salvar" pula o resto) e o valor. Não há pergunta
+   * de sim/não: o próprio atalho é a resposta (Thiago, 2026-11-29).
+   */
+  private extraSteps(): ConversationStep[] {
     const shortcuts = STANDARD_CLINICAL_ITEMS.map(t => ({ label: t.title, value: t.title }));
     const steps: ConversationStep[] = [];
 
     for (let round = 1; round <= EXTRA_ROUNDS; round++) {
+      const title = (values: Readonly<Record<string, string>>, n: number): string => values[`extraTitle${String(n)}`];
       const asking = (values: Readonly<Record<string, string>>): boolean =>
-        round === 1 ? values['extras'] === 'yes' : values[`more${String(round - 1)}`] === 'yes';
+        round === 1 || Boolean(title(values, round - 1));
 
       steps.push(
         {
           id: `extraTitle${String(round)}`,
+          jumpTo: { label: 'Salvar', stepId: 'confirmSave' },
+          optional: true,
           options: shortcuts,
           parse: (raw, values): ConversationParseResult => {
-            const title = raw.trim();
-            const used = [1, 2, 3].map(n => values[`extraTitle${String(n)}`]).filter(Boolean);
+            const typed = raw.trim();
+            const used = [1, 2, 3].map(n => title(values, n)).filter(Boolean);
 
-            if (title === '' || title.length > TITLE_MAX) {
+            if (typed === '' || typed.length > TITLE_MAX) {
               return { error: 'Informe o nome do dado (até 100 caracteres).' };
             }
 
-            return used.some(u => plain(u) === plain(title))
+            return used.some(u => plain(u) === plain(typed))
               ? { error: 'Esse dado já foi informado. Escolha outro.' }
-              : { value: STANDARD_CLINICAL_ITEMS.find(t => plain(t.title) === plain(title))?.title ?? title };
+              : { value: STANDARD_CLINICAL_ITEMS.find(t => plain(t.title) === plain(typed))?.title ?? typed };
           },
-          prompt: round === 1 ? 'Qual dado deseja informar?' : 'Qual outro dado deseja informar?',
+          prompt:
+            round === 1
+              ? 'Deseja informar algum outro dado da avaliação clínica, como panturrilha, handgrip, SARC-F, NRS-2002, GLIM, circunferência braquial ou calorimetria indireta? Escolha um atalho ou digite o nome.'
+              : 'Deseja informar mais algum dado? Escolha um atalho ou digite o nome.',
           when: asking,
         },
         {
@@ -213,19 +264,9 @@ export class ClinicalAssessmentConversation {
               ? { error: 'Informe o valor (até 100 caracteres).' }
               : { value: raw.trim() },
           prompt: 'Qual é o valor desse dado?',
-          when: asking,
+          when: values => Boolean(title(values, round)),
         },
       );
-
-      if (round < EXTRA_ROUNDS) {
-        steps.push({
-          id: `more${String(round)}`,
-          options: yesNo,
-          parse: parseYesNo,
-          prompt: 'Deseja informar mais algum dado?',
-          when: asking,
-        });
-      }
     }
 
     return steps;

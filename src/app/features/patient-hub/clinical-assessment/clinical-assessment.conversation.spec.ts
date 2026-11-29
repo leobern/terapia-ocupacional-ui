@@ -13,13 +13,19 @@ describe('ClinicalAssessmentConversation', () => {
   const texts = (): string[] => flow.messages().map(m => m.text);
   const answers = (...list: string[]): void => list.forEach(a => flow.answer(a));
   const settle = (): Promise<void> => new Promise<void>(resolve => setTimeout(resolve));
+  const current: ClinicalAssessment = { device: 'SNE', heightCm: 170, items: [], tnType: 'NE', weightKg: 60 };
 
   beforeEach(() => {
     spyOnProperty(navigator, 'language').and.returnValue('pt-BR');
     save = jasmine.createSpy('save').and.resolveTo();
     onSaved = jasmine.createSpy('onSaved');
     TestBed.configureTestingModule({
-      providers: [{ provide: ClinicalAssessmentSource, useValue: { save } }],
+      providers: [
+        {
+          provide: ClinicalAssessmentSource,
+          useValue: { load: (): Promise<ClinicalAssessment> => Promise.resolve(current), save },
+        },
+      ],
     });
     flow = TestBed.inject(AssistantConversationService);
     TestBed.inject(AiAssistantService).openAction(TestBed.inject(ClinicalAssessmentConversation).build('42', onSaved));
@@ -31,6 +37,7 @@ describe('ClinicalAssessmentConversation', () => {
     answers('NE');
 
     expect(flow.currentStep()?.id).toBe('device');
+    expect(texts().at(-1)).toBe('Qual é o dispositivo?');
     expect(flow.options().map(o => o.label)).toContain('Não tem');
     answers('SNE');
 
@@ -38,9 +45,22 @@ describe('ClinicalAssessmentConversation', () => {
     answers('51,4');
 
     expect(flow.currentStep()?.id).toBe('height');
+    expect(texts().at(-1)).toBe('Qual é a altura do paciente?');
     answers('163');
 
-    expect(flow.currentStep()?.id).toBe('extras');
+    expect(flow.currentStep()?.id).toBe('extraTitle1');
+  });
+
+  it('a pergunta de outro dado lista exemplos e os atalhos são os dados padrão, sem sim ou não', () => {
+    answers('NE', 'SNE', '51', '163');
+
+    expect(texts().at(-1)).toContain('panturrilha, handgrip, SARC-F');
+    expect(flow.options().map(o => o.label)).toEqual(
+      jasmine.arrayContaining(['NRS-2002', 'GLIM', 'SARC-F', 'Handgrip']),
+    );
+
+    expect(flow.options().map(o => o.label)).not.toContain('Sim');
+    expect(flow.jump()?.label).toBe('Salvar');
   });
 
   it('cada resposta inválida repete a pergunta com a mensagem', () => {
@@ -62,8 +82,9 @@ describe('ClinicalAssessmentConversation', () => {
     expect(flow.currentStep()?.id).toBe('height');
   });
 
-  it('sem outros dados vai ao resumo com o IMC calculado e salva só os 4 obrigatórios', async () => {
-    answers('NE', 'SNE', '51,4', '1,63', 'não');
+  it('pulando os outros dados vai ao resumo com o IMC calculado e salva só os 4 obrigatórios', async () => {
+    answers('NE', 'SNE', '51,4', '1,63');
+    flow.jumpToTarget();
     const summary = flow.messages().at(-1)?.summary ?? [];
 
     expect(flow.currentStep()?.id).toBe('confirmSave');
@@ -92,28 +113,53 @@ describe('ClinicalAssessmentConversation', () => {
     expect(texts().at(-1)).toBe('Avaliação clínica salva.');
   });
 
-  it('"Não tem" de dispositivo grava dispositivo vazio', async () => {
-    answers('VO', 'NONE', '60', '170', 'não', 'salvar');
-    await settle();
+  it('o resumo tem "Informar mais dados" ao lado de Salvar e volta à primeira pergunta de dado extra', () => {
+    answers('NE', 'SNE', '51', '163');
+    flow.jumpToTarget();
 
-    expect(save.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({ device: '', tnType: 'VO' }));
-  });
-
-  it('o atalho de um dado padrão traz a unidade e as faixas; o valor e "mais algum?" seguem', async () => {
-    answers('NE', 'SNE', '51', '163', 'sim');
+    expect(flow.options().map(o => o.label)).toEqual(['Salvar', 'Informar mais dados']);
+    answers('informar mais');
 
     expect(flow.currentStep()?.id).toBe('extraTitle1');
-    expect(flow.options().map(o => o.label)).toContain('Handgrip');
+    answers('Handgrip', '14');
+    flow.jumpToTarget();
+    flow.choose(flow.options()[1]);
+
+    expect(flow.currentStep()?.id).toBe('extraTitle2');
+  });
+
+  it('com os 3 dados informados, "Informar mais dados" reabre o último', () => {
+    answers('NE', 'SNE', '51', '163', 'SARC-F', '3', 'Panturrilha', '31', 'Intestino', '2');
+    flow.choose(flow.options()[1]);
+
+    expect(flow.currentStep()?.id).toBe('extraTitle3');
+  });
+
+  it('"Não tem" de dispositivo é gravado como NONE (o card mostra "Não tem")', async () => {
+    answers('VO', 'NONE', '60', '170');
+    flow.jumpToTarget();
+    answers('salvar');
+    await settle();
+
+    expect(save.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({ device: 'NONE', tnType: 'VO' }));
+  });
+
+  it('o atalho de um dado padrão traz a unidade e as faixas; o valor e o próximo dado seguem', async () => {
+    answers('NE', 'SNE', '51', '163');
+
+    expect(flow.currentStep()?.id).toBe('extraTitle1');
     answers('handgrip');
 
     expect(flow.currentStep()?.id).toBe('extraValue1');
     answers('14');
 
-    expect(flow.currentStep()?.id).toBe('more1');
-    answers('sim', 'Glicemia', '183');
+    expect(flow.currentStep()?.id).toBe('extraTitle2');
+    expect(texts().at(-1)).toContain('mais algum dado');
+    answers('Glicemia', '183');
 
-    expect(flow.currentStep()?.id).toBe('more2');
-    answers('não', 'salvar');
+    expect(flow.currentStep()?.id).toBe('extraTitle3');
+    flow.jumpToTarget();
+    answers('salvar');
     await settle();
     const items = save.calls.mostRecent().args[1].items;
 
@@ -127,38 +173,126 @@ describe('ClinicalAssessmentConversation', () => {
   });
 
   it('não repete um dado já informado, valida o valor e para no terceiro dado', () => {
-    answers('NE', 'SNE', '51', '163', 'sim', 'SARC-F');
+    answers('NE', 'SNE', '51', '163', 'SARC-F');
     answers('   ');
 
     expect(texts().at(-2)).toContain('Informe o valor');
-    answers('3', 'sim', 'sarc-f');
+    answers('3', 'sarc-f');
 
     expect(texts().at(-2)).toContain('já foi informado');
-    answers('Panturrilha', '31', 'sim', 'Intestino', '2');
+    answers('Panturrilha', '31', 'Intestino', '2');
 
     expect(flow.currentStep()?.id).toBe('confirmSave');
   });
 
-  it('"mais algum?" só aceita sim ou não', () => {
-    answers('NE', 'SNE', '51', '163', 'talvez');
-
-    expect(texts().at(-2)).toBe('Responda sim ou não.');
-    expect(flow.currentStep()?.id).toBe('extras');
-  });
-
   it('título longo demais é recusado', () => {
-    answers('NE', 'SNE', '51', '163', 'sim', 'a'.repeat(101));
+    answers('NE', 'SNE', '51', '163', 'a'.repeat(101));
 
     expect(texts().at(-2)).toContain('Informe o nome do dado');
   });
 
   it('falha ao salvar mostra o erro e não chama onSaved', async () => {
     save.and.rejectWith(new Error('x'));
-    answers('NE', 'SNE', '51', '163', 'não', 'salvar');
+    answers('NE', 'SNE', '51', '163');
+    flow.jumpToTarget();
+    answers('salvar');
     await settle();
 
     expect(onSaved).not.toHaveBeenCalled();
     expect(texts().at(-1)).toBe('Não foi possível salvar a avaliação clínica. Tente novamente.');
+  });
+
+  it('o resumo ignora valores que não reconhece (sem inventar rótulo nem IMC)', () => {
+    const conversation = TestBed.inject(ClinicalAssessmentConversation) as unknown as {
+      summaryOf(values: Record<string, string>): { label: string; value: string }[];
+    };
+
+    expect(conversation.summaryOf({ device: '?', height: '0', tnType: '?', weight: '0' })).toEqual([
+      { label: 'Peso', value: '0,0 kg' },
+      { label: 'Altura', value: '0 cm' },
+    ]);
+  });
+});
+
+describe('ClinicalAssessmentConversation.buildItem (atalho de um dado)', () => {
+  let save: jasmine.Spy<(patientId: string, assessment: ClinicalAssessment) => Promise<void>>;
+  let onSaved: jasmine.Spy;
+  let flow: AssistantConversationService;
+  const settle = (): Promise<void> => new Promise<void>(resolve => setTimeout(resolve));
+  const assessment: ClinicalAssessment = {
+    device: 'SNE',
+    heightCm: 170,
+    items: [{ id: 'sarcf', ranges: [], title: 'SARC-F', unit: 'pontos', value: '1' }],
+    tnType: 'NE',
+    weightKg: 60,
+  };
+
+  beforeEach(() => {
+    spyOnProperty(navigator, 'language').and.returnValue('pt-BR');
+    save = jasmine.createSpy('save').and.resolveTo();
+    onSaved = jasmine.createSpy('onSaved');
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: ClinicalAssessmentSource,
+          useValue: { load: (): Promise<ClinicalAssessment> => Promise.resolve(assessment), save },
+        },
+      ],
+    });
+    flow = TestBed.inject(AssistantConversationService);
+  });
+
+  it('abre compacta, pergunta só o valor e grava junto da avaliação que já existe', async () => {
+    const action = TestBed.inject(ClinicalAssessmentConversation).buildItem('42', 'NRS-2002', onSaved);
+
+    expect(action.compact).toBeTrue();
+    TestBed.inject(AiAssistantService).openAction(action);
+
+    expect(flow.messages().at(-1)?.text).toBe('Qual é o valor de NRS-2002 (em pontos)?');
+    flow.answer('   ');
+
+    expect(flow.currentStep()?.id).toBe('value');
+    flow.answer('4');
+    await settle();
+    const saved = save.calls.mostRecent().args[1];
+
+    expect(saved.items.map(i => [i.title, i.value])).toEqual([
+      ['SARC-F', '1'],
+      ['NRS-2002', '4'],
+    ]);
+
+    expect(saved.items[1].ranges.length).toBeGreaterThan(0);
+    expect(saved.tnType).toBe('NE');
+    expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it('um dado fora dos padrões grava sem unidade e sem faixas', async () => {
+    TestBed.inject(AiAssistantService).openAction(
+      TestBed.inject(ClinicalAssessmentConversation).buildItem('42', 'Dado livre', onSaved),
+    );
+    flow.answer('7');
+    await settle();
+    const item = save.calls.mostRecent().args[1].items.at(-1);
+
+    expect([item?.title, item?.unit, item?.ranges]).toEqual(['Dado livre', '', []]);
+  });
+
+  it('dado sem unidade não mostra "em"; regravar um dado existente o substitui', async () => {
+    TestBed.inject(AiAssistantService).openAction(
+      TestBed.inject(ClinicalAssessmentConversation).buildItem('42', 'GLIM', onSaved),
+    );
+
+    expect(flow.messages().at(-1)?.text).toBe('Qual é o valor de GLIM?');
+    flow.answer('1');
+    await settle();
+
+    TestBed.inject(AiAssistantService).openAction(
+      TestBed.inject(ClinicalAssessmentConversation).buildItem('42', 'sarc-f', onSaved),
+    );
+    flow.answer('5');
+    await settle();
+
+    expect(save.calls.mostRecent().args[1].items.map(i => i.value)).toEqual(['5']);
   });
 });
 

@@ -220,6 +220,18 @@
   pointer-events: none;
 }
 
+// Perto das bordas o tooltip alinha à borda do gráfico (não centraliza no ponto), para nunca ser cortado.
+.trend__tooltip--start {
+  left: 0;
+  transform: none;
+}
+
+.trend__tooltip--end {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
 .trend__tooltip-value {
   @include typography.label-md;
 }

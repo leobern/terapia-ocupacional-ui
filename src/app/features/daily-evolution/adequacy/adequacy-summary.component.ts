@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
+import { BannerComponent } from '../../../shared/components/banner/banner.component';
 import { formatNumber } from '../../patient-hub/plan/plan-targets';
 import { DailyAdequacy, NutrientAdequacy } from './adequacy.models';
 
@@ -12,7 +13,7 @@ interface Row {
 }
 
 const UNAVAILABLE_HINTS = {
-  'no-target': 'Indisponível: defina a meta calórica e proteica no Plano de intervenção.',
+  'no-target': 'Defina a meta calórica e proteica no Plano de intervenção para realizar a prescrição.',
   offline: 'Indisponível sem conexão.',
 } as const;
 
@@ -22,6 +23,7 @@ const UNAVAILABLE_HINTS = {
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [BannerComponent],
   selector: 'app-adequacy-summary',
   styleUrl: './adequacy-summary.component.scss',
   templateUrl: './adequacy-summary.component.html',

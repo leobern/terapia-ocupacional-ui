@@ -33,7 +33,7 @@
 .empty-card--art {
   flex-direction: column;
   gap: tokens.$space-16;
-  min-height: 240px;
+  min-height: 200px;
 }
 
 :host(.empty-card--fill) {
@@ -84,6 +84,27 @@
 
   .art-plus {
     stroke: tokens.c(content-6);
+  }
+
+  .art-ring {
+    fill: tokens.c(surface-2);
+    stroke: tokens.c(secondary);
+    stroke-width: 3;
+  }
+
+  .art-dot {
+    fill: tokens.c(secondary);
+  }
+
+  .art-line-fill {
+    fill: tokens.c(surface-2);
+  }
+
+  .art-pen {
+    fill: tokens.c(secondary);
+    stroke: tokens.c(surface);
+    stroke-linejoin: round;
+    stroke-width: 2;
   }
 }
 

@@ -43,7 +43,10 @@ describe('AdequacySummaryComponent', () => {
   it('sem meta orienta a definir no Plano, sem percentual', () => {
     const el = render({ reason: 'no-target', status: 'unavailable' });
 
-    expect(el.textContent).toContain('defina a meta calórica e proteica no Plano de intervenção');
+    expect(el.textContent).toContain(
+      'Defina a meta calórica e proteica no Plano de intervenção para realizar a prescrição',
+    );
+
     expect(el.querySelector('[role="progressbar"]')).toBeNull();
   });
 

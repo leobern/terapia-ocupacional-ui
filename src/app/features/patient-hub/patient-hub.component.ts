@@ -495,6 +495,22 @@ export class PatientHubComponent implements OnInit {
   }
 
   /** Lápis da Avaliação clínica: abre o editor no painel lateral (Figma 4775:26535). Com o editor aberto, é o ✓: salva. */
+  /** Atalho tracejado do card (NRS-2002, GLIM, SARC-F): pergunta só esse dado, numa camada compacta. */
+  protected addClinicalItem(title: string): void {
+    const id = this.profile()?.id;
+
+    if (id === undefined) {
+      return;
+    }
+    this.aiAssistant.openAction(
+      this.clinicalConversation.buildItem(id, title, () => {
+        this.clinicalVersion.update(v => v + 1);
+        void this.refreshFlow();
+        this.aiAssistant.closePanel();
+      }),
+    );
+  }
+
   protected editClinicalAssessment(): void {
     if (this.clinicalEditing()) {
       this.editorController.run('save');
@@ -510,6 +526,8 @@ export class PatientHubComponent implements OnInit {
       this.clinicalVersion.update(v => v + 1);
       void this.reloadMeasures();
       void this.refreshFlow();
+      // Salvou a avaliação: fecha a sidebar (Thiago, 2026-11-29).
+      this.aiAssistant.closePanel();
     };
 
     // Primeira avaliação: conversa pergunta por pergunta (igual ao cadastro); depois, o editor com os cards.

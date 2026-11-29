@@ -28,6 +28,32 @@
   background: tokens.c(surface-2);
 }
 
+// Atalho tracejado (NRS-2002, GLIM, SARC-F sem valor): sem fundo, borda azul tracejada e texto azul, como os chips de
+// atalho do painel; abre o cadastro do dado.
+.tiles__tile--shortcut {
+  padding: 0;
+  border: 1.5px dashed tokens.c(secondary);
+  background: transparent;
+}
+
+.tiles__shortcut {
+  flex: 1;
+  min-height: 56px;
+  padding: tokens.$space-12;
+  border: 0;
+  border-radius: tokens.$radius-sm;
+  background: transparent;
+  color: tokens.c(secondary);
+  cursor: pointer;
+  text-align: center;
+
+  @include typography.label-lg;
+
+  &:hover {
+    background: color-mix(in srgb, tokens.c(secondary) 8%, transparent);
+  }
+}
+
 .tiles__label {
   color: tokens.c(content-4);
 
