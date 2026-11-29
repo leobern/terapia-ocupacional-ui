@@ -14,9 +14,9 @@
 // alturas de encaixe do `bottom-sheet` (Desvio 7 de lá). Aqui é o Desvio 2:
 // a largura `expanded` não tem origem no Figma.
 $width-default: 480px;
-$width-expanded: calc(
-  100vw - 72px
-); // largura do trilho do nav-menu (Figma 4480:7718: 1848px em 1920px)
+// Largura do trilho do nav-menu (Figma 4480:7718: 1848px em 1920px). Em % (não em vw): telas com barra de rolagem vertical
+// têm o vw maior que a área útil, e o painel invadia o menu (Thiago, 2026-11-29: igual à Home em todas as telas).
+$width-expanded: calc(100% - 72px);
 
 // Alvo de toque mínimo do WCAG 2.5.5. NÃO é token de design — mesma
 // justificativa do `bottom-sheet` (`$min-touch-target`/`$close-hit-inset`).
@@ -103,9 +103,10 @@ $icon-hit-inset: ($min-touch-target - tokens.$control-height-md) * 0.5;
     align-self: stretch;
     box-sizing: border-box;
     margin-inline: calc(-1 * var(--space-24));
+    // A coluna de texto é a mesma do cabeçalho e do rodapé (640px, centralizada): +24 compensa a margem negativa de cima.
     padding-inline: max(
       var(--space-24),
-      calc((100% - #{tokens.$content-max-width}) / 2)
+      calc((100% - #{tokens.$content-max-width}) / 2 + var(--space-24))
     );
     scrollbar-color: var(--color-border-2) transparent;
     scrollbar-width: thin;
@@ -124,20 +125,37 @@ $icon-hit-inset: ($min-touch-target - tokens.$control-height-md) * 0.5;
   flex-shrink: 0;
   height: var(--header-band-height);
   justify-content: space-between;
-  padding: 0 0 var(--space-24);
+  // 56 de faixa + 8 = 64: o texto da IA começa a 16px abaixo de uma linha de 48 (Figma 4904:22709).
+  padding: 0 0 var(--space-8);
 }
 
-.drawer__logo,
-.drawer__logo-placeholder {
+// Logo de 48px (Figma 4904:22710) a 4px da lateral, alinhado ao texto da IA (que também recua 4). A caixa do logo (84px)
+// traz o brilho, por isso fica centralizada dentro de um espaço de 48px.
+.drawer__logo-slot {
+  position: relative;
   flex-shrink: 0;
+  height: 48px;
+  margin-left: var(--space-4);
+  width: 48px;
+}
+
+.drawer__logo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
   height: 84px;
+  transform: translate(-50%, -50%);
   width: 84px;
 }
 
-// A caixa do logo (84px) traz 18px de folga com o brilho: recua para o círculo começar na mesma coluna do título e do texto,
-// à esquerda (Thiago, 2026-11-28).
-.drawer__logo {
-  margin-left: -26px;
+// Título do painel conversacional (Figma 4904:24873): Lora Bold 20/32 ao lado do logo, 12px de distância.
+.drawer__title {
+  flex: 1 1 0;
+  margin: 0 0 0 var(--space-12);
+  min-width: 0;
+  color: var(--color-content-1);
+
+  @include typography.chat-heading;
 }
 
 // Cadastro (Figma 4722:10998): logo de 40px (caixa de 70px com o brilho) ao lado do título.
@@ -158,6 +176,7 @@ $icon-hit-inset: ($min-touch-target - tokens.$control-height-md) * 0.5;
 // Alvo de toque de 44x44 sem mexer na caixa visual de 32x32 (FR-015) — mesma
 // técnica do `bottom-sheet__close` (ver o comentário lá para o porquê do
 // `<span>` e das duas alternativas com `::after` que falharam).
+.drawer__back,
 .drawer__expand,
 .drawer__close,
 .drawer__close-placeholder {
@@ -171,6 +190,10 @@ $icon-hit-inset: ($min-touch-target - tokens.$control-height-md) * 0.5;
 }
 
 .drawer__content {
+  // Figma 4904:22714: o conteúdo ocupa a largura toda; só o TEXTO da IA recua 4px (alinhado ao logo).
+  --assistant-content-inset: 0;
+  --assistant-text-inset: var(--space-4);
+
   flex: 1 0 0;
   min-height: 0;
   overflow-y: auto;
@@ -227,6 +250,13 @@ $icon-hit-inset: ($min-touch-target - tokens.$control-height-md) * 0.5;
   &--visible {
     opacity: 1;
     transform: translateY(0);
+  }
+
+  // Fora do assunto áudio a legenda ocupa a linha toda, centralizada (Thiago, 2026-11-29).
+  &--center {
+    flex: 1 0 100%;
+    margin-inline-start: 0;
+    text-align: center;
   }
 
   @media (prefers-reduced-motion: reduce) {

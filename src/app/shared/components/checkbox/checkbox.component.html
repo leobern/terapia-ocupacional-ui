@@ -1,0 +1,14 @@
+<button
+  type="button"
+  role="checkbox"
+  class="checkbox"
+  [class.checkbox--on]="checked()"
+  [attr.aria-checked]="checked()"
+  [attr.aria-label]="ariaLabel()"
+  [disabled]="disabled()"
+  (click)="onClick($event)"
+>
+  @if (checked()) {
+    <ph-icon name="check" weight="bold" [size]="20" />
+  }
+</button>

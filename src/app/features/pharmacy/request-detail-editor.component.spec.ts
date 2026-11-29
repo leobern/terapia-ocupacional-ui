@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { AiAssistantService } from '../../shared/services/ai-assistant.service';
+import { AssistantEditorController } from '../../shared/services/assistant-editor-controller.service';
 import { FormulaRequest } from './formulas.models';
 import { RequestDetailEditorComponent } from './request-detail-editor.component';
 
@@ -20,10 +21,11 @@ describe('RequestDetailEditorComponent', () => {
   let el: HTMLElement;
   let closePanel: jasmine.Spy;
   let decide: jasmine.Spy<(request: FormulaRequest, include: boolean) => Promise<void>>;
-  const button = (label: string): HTMLButtonElement =>
-    Array.from(el.querySelectorAll<HTMLButtonElement>('app-button button')).find(b =>
-      b.textContent.includes(label),
-    ) as HTMLButtonElement;
+  const controller = (): AssistantEditorController => TestBed.inject(AssistantEditorController);
+  const chips = (): string[] => (controller().active()?.actions() ?? []).map(action => action.label);
+  const chip = (label: string): void => {
+    controller().run((controller().active()?.actions() ?? []).find(action => action.label === label)?.id ?? 'x');
+  };
 
   async function open(canDecide = true, request = REQUEST): Promise<void> {
     closePanel = jasmine.createSpy('closePanel');
@@ -58,23 +60,22 @@ describe('RequestDetailEditorComponent', () => {
     expect(el.textContent).toContain('Não informada · ');
   });
 
-  it('tem Incluir fórmula (principal, à esquerda) e Não incluir (outline) no fim do conteúdo', async () => {
+  it('as decisões são chips: Incluir fórmula (principal) e Não incluir', async () => {
     await open();
-    const buttons = Array.from(el.querySelectorAll('.request__actions app-button button'));
 
-    expect(buttons.map(b => b.textContent.trim())).toEqual(['Incluir fórmula', 'Não incluir']);
-    expect(buttons[1].className).toContain('button--outlined');
+    expect(chips()).toEqual(['Incluir fórmula', 'Não incluir']);
+    expect(controller().active()?.actions()[0].primary).toBeTrue();
   });
 
   it('incluir grava a decisão e fecha o painel; não incluir grava false', async () => {
     await open();
-    button('Incluir fórmula').click();
+    chip('Incluir fórmula');
     await fixture.whenStable();
 
     expect(decide).toHaveBeenCalledWith(REQUEST, true);
     expect(closePanel).toHaveBeenCalledTimes(1);
 
-    button('Não incluir').click();
+    chip('Não incluir');
     await fixture.whenStable();
 
     expect(decide).toHaveBeenCalledWith(REQUEST, false);
@@ -83,7 +84,7 @@ describe('RequestDetailEditorComponent', () => {
   it('se a gravação falha, mostra o erro e mantém o painel aberto', async () => {
     await open();
     decide.and.rejectWith(new Error('x'));
-    button('Incluir fórmula').click();
+    chip('Incluir fórmula');
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -91,19 +92,20 @@ describe('RequestDetailEditorComponent', () => {
     expect(closePanel).not.toHaveBeenCalled();
   });
 
-  it('sem poder decidir (offline), os botões ficam desabilitados', async () => {
+  it('sem poder decidir (offline), não há chips de decisão', async () => {
     await open(false);
 
-    expect(button('Incluir fórmula').disabled).toBeTrue();
-    expect(button('Não incluir').disabled).toBeTrue();
+    expect(chips()).toEqual([]);
   });
 
-  it('enquanto grava, um segundo clique é ignorado', async () => {
+  it('enquanto grava, não há chips e um segundo toque é ignorado', async () => {
     await open();
     decide.and.returnValue(new Promise(() => undefined));
-    button('Incluir fórmula').click();
+    chip('Incluir fórmula');
     fixture.detectChanges();
-    (fixture.componentInstance as unknown as { choose(include: boolean): Promise<void> }).choose(false);
+
+    expect(chips()).toEqual([]);
+    chip('Não incluir');
 
     expect(decide).toHaveBeenCalledTimes(1);
   });

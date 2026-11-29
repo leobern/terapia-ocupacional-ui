@@ -15,7 +15,29 @@
     <div class="drawer__header">
       <!-- Cabeçalho: logo da IA (conversa e cadastros) ou, nos Atalhos, o título no lugar do logo. -->
       @if (showLogo()) {
-        <app-icon-logo class="drawer__logo" state="default" sparkle="none" />
+        @if (canGoBack()) {
+          <span class="drawer__back">
+            <app-icon-button
+              kind="primary"
+              appearance="icon"
+              size="small"
+              icon="arrow-left"
+              ariaLabel="Voltar"
+              (click)="back.emit()"
+            />
+          </span>
+        }
+        <span class="drawer__logo-slot">
+          <app-icon-logo
+            class="drawer__logo"
+            state="default"
+            sparkle="none"
+            [glow]="false"
+          />
+        </span>
+        @if (title()) {
+          <h2 class="drawer__title">{{ title() }}</h2>
+        }
       } @else {
         <ng-content select="[drawerHeaderStart]" />
       }
@@ -76,6 +98,7 @@
           <span
             class="drawer__hint"
             [class.drawer__hint--visible]="hintVisible()"
+            [class.drawer__hint--center]="hintCentered()"
             >{{ hint() }}</span
           >
         }

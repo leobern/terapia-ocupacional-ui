@@ -13,8 +13,9 @@
   align-items: center;
   gap: tokens.$space-8;
 
-  // Mobile (Figma 4608:4378): padding 8 em cima e à direita, 16 embaixo; o recuo lateral vem da margem da página.
-  padding: tokens.$space-8 tokens.$space-8 tokens.$space-16 0;
+  // Mobile (Figma 4904:22143, Thiago 2026-11-29): sem padding; o recuo lateral vem da margem da página e o respiro
+  // até o conteúdo vem do gap (16) da tela.
+  padding: 0;
 
   // Desktop: faixa de 56px, a mesma do cabeçalho da Home. Voltar/avatar, logo do menu e logo do sidebar ficam
   // centralizados na MESMA linha (Thiago, 2026-11-24).
@@ -118,25 +119,39 @@
 
 // Mobile: hospital e data em duas linhas (Figma 4601:1644); desktop: uma linha com " · ".
 .page-header__subtitle-part {
-  display: block;
+  display: inline;
 
-  @include breakpoints.md {
-    display: inline;
+  .page-header__subtitle--stacked & {
+    display: block;
+
+    @include breakpoints.md {
+      display: inline;
+    }
   }
 }
 
 .page-header__subtitle-sep {
-  display: none;
+  display: inline;
 
-  @include breakpoints.md {
-    display: inline;
+  .page-header__subtitle--stacked & {
+    display: none;
+
+    @include breakpoints.md {
+      display: inline;
+    }
   }
 }
 
 .page-header__subtitle {
   margin: 0;
-  padding-inline: tokens.$space-4;
+
+  // Legenda: 8px de recuo lateral no mobile (Figma 4904:22167); no desktop alinha com o ícone, sem recuo.
+  padding-inline: tokens.$space-8;
   color: tokens.c(content-4);
+
+  @include breakpoints.md {
+    padding-inline: 0;
+  }
 
   @include typography.caption;
 }

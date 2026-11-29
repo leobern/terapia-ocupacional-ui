@@ -95,6 +95,29 @@ describe('DrawerComponent', () => {
     expect(hint().classList).toContain('drawer__hint--visible');
   });
 
+  it('a dica de áudio fica à direita; a de outro assunto, centralizada', () => {
+    const hint = (): HTMLElement => fixture.nativeElement.querySelector('.drawer__hint') as HTMLElement;
+
+    fixture.componentRef.setInput('hint', 'Você também pode enviar via áudio.');
+    openDrawer();
+
+    expect(hint().classList).not.toContain('drawer__hint--center');
+
+    fixture.componentRef.setInput('hint', 'Você também pode escrever os nomes no campo de mensagem.');
+    fixture.detectChanges();
+
+    expect(hint().classList).toContain('drawer__hint--center');
+  });
+
+  it('mostra o título do painel ao lado do logo', () => {
+    fixture.componentRef.setInput('title', 'Padronizar fórmulas');
+    openDrawer();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.drawer__title')?.textContent).toContain(
+      'Padronizar fórmulas',
+    );
+  });
+
   it('não renderiza o dialog quando isDesktop é falso, mesmo com open=true', () => {
     isDesktop.set(false);
 

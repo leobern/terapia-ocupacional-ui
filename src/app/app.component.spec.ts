@@ -818,6 +818,54 @@ describe('AppComponent', () => {
       expect(fixture.componentInstance.aiAssistant.isOpen()).toBeFalse();
     });
 
+    it('trocar de menu sem nada digitado fecha a sidebar e navega, sem perguntar', () => {
+      fixture.componentInstance.aiAssistant.openAction(registration);
+      fixture.detectChanges();
+      app().onHomeClick();
+
+      expect(app().discardOpen()).toBeFalse();
+      expect(fixture.componentInstance.aiAssistant.isOpen()).toBeFalse();
+      expect(navigate).toHaveBeenCalledOnceWith(['/home']);
+    });
+
+    it('editor ou formulário com algo digitado também pede confirmação ao trocar de menu', () => {
+      const assistant = fixture.componentInstance.aiAssistant;
+
+      assistant.openAction({
+        editor: { component: Object, description: 'd', title: 'Lista' },
+        id: 'lista',
+        label: 'Lista',
+      });
+      assistant.setContentDirty(true);
+      fixture.detectChanges();
+
+      expect(app().registrationInProgress()).toBeTrue();
+      app().onPacientesClick();
+
+      expect(app().discardOpen()).toBeTrue();
+    });
+
+    it('qualquer interação no painel some com a legenda', () => {
+      const component = app() as unknown as { dismissHint(): void; assistantHintVisible(): boolean };
+
+      component.dismissHint();
+
+      expect(component.assistantHintVisible()).toBeFalse();
+    });
+
+    it('navegar para outra rota (por qualquer caminho) fecha a sidebar', async () => {
+      fixture.componentInstance.aiAssistant.openAction(registration);
+      fixture.detectChanges();
+      const router = TestBed.inject(Router);
+
+      router.resetConfig([{ children: [], path: 'destino' }]);
+      (router.navigate as jasmine.Spy).and.callThrough();
+      await router.navigateByUrl('/destino');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.aiAssistant.isOpen()).toBeFalse();
+    });
+
     it('fechar a sidebar com o cadastro em andamento pergunta e, confirmado, fecha sem navegar', () => {
       fixture.componentInstance.aiAssistant.openAction(registration);
       TestBed.inject(AssistantConversationService).answer('Ana');
@@ -879,6 +927,20 @@ describe('AppComponent', () => {
 
       expect(app().drawerSnap()).toBe('expanded');
       app().onDrawerSnapChange('default');
+
+      expect(app().drawerSnap()).toBe('default');
+      app().onDrawerSnapChange('expanded');
+
+      expect(app().drawerSnap()).toBe('expanded');
+    });
+
+    it('ação de um elemento da tela (compact) abre em 480px e o usuário pode estender para 100%', () => {
+      fixture.componentInstance.aiAssistant.openAction({
+        compact: true,
+        editor: { component: Object, description: 'd', title: 'Dianutri' },
+        id: 'formula-detail',
+        label: 'Dianutri',
+      });
 
       expect(app().drawerSnap()).toBe('default');
       app().onDrawerSnapChange('expanded');

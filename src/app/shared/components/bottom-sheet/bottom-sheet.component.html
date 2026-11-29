@@ -9,6 +9,7 @@
     aria-modal="true"
     [class.bottom-sheet--full]="effectiveSnap() === 'full'"
     [class.bottom-sheet--form]="!showLogo()"
+    [class.bottom-sheet--conversational]="conversational()"
     [class.bottom-sheet--dragging]="isDragging()"
     [attr.aria-label]="ariaLabel()"
     [style.translate]="dragTranslate()"
@@ -32,16 +33,36 @@
     >
       <!-- Cabeçalho: logo da IA (conversa e cadastros) ou, nos Atalhos, o título no lugar do logo. -->
       @if (showLogo()) {
-        <app-icon-logo
-          class="bottom-sheet__logo"
-          state="default"
-          sparkle="none"
-        />
+        @if (canGoBack()) {
+          <span class="bottom-sheet__back">
+            <app-icon-button
+              kind="primary"
+              appearance="icon"
+              size="small"
+              icon="arrow-left"
+              ariaLabel="Voltar"
+              (click)="back.emit()"
+            />
+          </span>
+        }
+        <span class="bottom-sheet__logo-slot">
+          <app-icon-logo
+            class="bottom-sheet__logo"
+            state="default"
+            sparkle="none"
+            [glow]="false"
+          />
+        </span>
+        @if (title()) {
+          <h2 class="bottom-sheet__title">{{ title() }}</h2>
+        }
       } @else {
         <ng-content select="[bottomSheetHeaderStart]" />
       }
 
-      <span class="bottom-sheet__handle" aria-hidden="true"></span>
+      @if (!conversational()) {
+        <span class="bottom-sheet__handle" aria-hidden="true"></span>
+      }
 
       <div class="bottom-sheet__buttons">
         @if (dismissible()) {
@@ -92,6 +113,7 @@
           <span
             class="bottom-sheet__hint"
             [class.bottom-sheet__hint--visible]="hintVisible()"
+            [class.bottom-sheet__hint--center]="hintCentered()"
             >{{ hint() }}</span
           >
         }

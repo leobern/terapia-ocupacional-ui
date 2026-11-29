@@ -67,13 +67,12 @@
           (toggled)="change()"
         />
       </div>
-      <p class="detail__hint">
-        {{
-          f.standardized
-            ? 'Disponível na prescrição deste hospital.'
-            : 'Não aparece na prescrição deste hospital.'
-        }}
-      </p>
+      <dl class="detail__rows">
+        <div>
+          <dt>Disponível na prescrição</dt>
+          <dd>{{ f.standardized ? 'Sim' : 'Não' }}</dd>
+        </div>
+      </dl>
     </section>
   </div>
 }

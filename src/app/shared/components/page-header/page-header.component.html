@@ -14,12 +14,15 @@
     <div class="page-header__text">
       <h1 class="page-header__title">
         @if (icon(); as name) {
-          <ph-icon weight="fill" [name]="name" [size]="24" />
+          <ph-icon weight="fill" [name]="name" [size]="iconSize()" />
         }
         <span class="page-header__title-text">{{ title() }}</span>
       </h1>
       @if (subtitle(); as text) {
-        <p class="page-header__subtitle">
+        <p
+          class="page-header__subtitle"
+          [class.page-header__subtitle--stacked]="stackSubtitle()"
+        >
           @for (part of subtitleParts(); track $index) {
             @if (!$first) {
               <span class="page-header__subtitle-sep"> · </span>

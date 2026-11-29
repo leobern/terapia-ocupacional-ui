@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -14,6 +15,7 @@ import {
 
 import { AutoResizeTextareaDirective } from '../../directives/auto-resize-textarea.directive';
 import { PhIconComponent } from '../../icons/ph-icon/ph-icon.component';
+import { AiAssistantService } from '../../services/ai-assistant.service';
 import { AssistantFormController } from '../../services/assistant-form-controller.service';
 import {
   type FormActionDefinition,
@@ -40,7 +42,14 @@ const MENTION_TOKEN = /@([^\s@]*)$/u;
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AccordionComponent, AutoResizeTextareaDirective, AvatarComponent, ButtonComponent, PhIconComponent],
+  imports: [
+    AccordionComponent,
+    AutoResizeTextareaDirective,
+    AvatarComponent,
+    ButtonComponent,
+    NgTemplateOutlet,
+    PhIconComponent,
+  ],
   selector: 'app-assistant-form',
   styleUrl: './assistant-form.component.scss',
   templateUrl: './assistant-form.component.html',
@@ -91,6 +100,7 @@ export class AssistantFormComponent {
       this.definition().fields.every(field => !field.required || this.hasValue(field)),
   );
 
+  private readonly assistant = inject(AiAssistantService);
   private readonly directory = inject(UserDirectory);
   private readonly controller = inject(AssistantFormController);
   private readonly texts = linkedSignal<Readonly<Record<string, string>>>(() => ({
@@ -115,6 +125,15 @@ export class AssistantFormComponent {
         }
       });
     });
+    // Algo digitado e não enviado: o painel pede confirmação antes de fechar ou de trocar de tela.
+    effect(() => {
+      const dirty =
+        Object.values(this.texts()).some(value => value.trim() !== '') ||
+        Object.values(this.mentions()).some(users => users.length > 0);
+
+      untracked(() => this.assistant.setContentDirty(dirty));
+    });
+    inject(DestroyRef).onDestroy(() => this.assistant.setContentDirty(false));
     // O botão de envio mora no rodapé do painel: o formulário se registra para ele acioná-lo.
     inject(DestroyRef).onDestroy(
       this.controller.attach({

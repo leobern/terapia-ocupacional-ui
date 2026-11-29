@@ -115,14 +115,15 @@ describe('PharmacyComponent', () => {
     expect(text()).toContain('1 padronizadas');
   });
 
-  it('a linha abre o detalhe da fórmula no painel lateral', async () => {
+  it('a linha abre o detalhe da fórmula no painel conversacional', async () => {
     const assistant = TestBed.inject(AiAssistantService);
 
-    spyOn(assistant, 'openDetails');
+    spyOn(assistant, 'openAction');
     (fixture.nativeElement.querySelector('app-data-table .data-table__tr td') as HTMLElement).click();
-    const call = (assistant.openDetails as jasmine.Spy<AiAssistantService['openDetails']>).calls.mostRecent().args[0];
+    const call = (assistant.openAction as jasmine.Spy<AiAssistantService['openAction']>).calls.mostRecent().args[0];
 
     expect(call.id).toBe('formula-detail');
+    expect(call.compact).toBeTrue();
     expect(call.editor?.component).toBe(FormulaDetailEditorComponent);
     const inputs = call.editor?.inputs as {
       canChange: () => boolean;
@@ -175,17 +176,33 @@ describe('PharmacyComponent', () => {
     expect(names()).toEqual([...ascending].reverse());
   });
 
+  it('"Pedir correção dos dados" abre uma camada derivada com Voltar para o detalhe da fórmula', () => {
+    const assistant = TestBed.inject(AiAssistantService);
+
+    spyOn(assistant, 'openAction');
+    (fixture.nativeElement.querySelector('app-data-table .data-table__tr td') as HTMLElement).click();
+    const detail = (assistant.openAction as jasmine.Spy<AiAssistantService['openAction']>).calls.mostRecent().args[0];
+    const inputs = detail.editor?.inputs as { correct: (formula: unknown) => void; formulaOf: () => unknown };
+
+    inputs.correct(inputs.formulaOf());
+    const correction = (assistant.openAction as jasmine.Spy<AiAssistantService['openAction']>).calls.mostRecent()
+      .args[0];
+
+    expect(correction.id).toBe('correct-formula');
+    expect(correction.parent?.id).toBe('formula-detail');
+  });
+
   it('no celular a lista compacta abre o detalhe e tem o seu switch', async () => {
     const assistant = TestBed.inject(AiAssistantService);
 
-    spyOn(assistant, 'openDetails');
+    spyOn(assistant, 'openAction');
     (fixture.nativeElement.querySelector('.pharmacy__item-main') as HTMLButtonElement).click();
     (fixture.nativeElement.querySelector('.pharmacy__list app-switch button') as HTMLButtonElement).click();
     fixture.detectChanges();
     confirmDialogButton('Padronizar')?.click();
     await settle();
 
-    expect((assistant.openDetails as jasmine.Spy).calls.mostRecent().args[0].id).toBe('formula-detail');
+    expect((assistant.openAction as jasmine.Spy).calls.mostRecent().args[0].id).toBe('formula-detail');
     expect(on()).toBe(1);
   });
 
@@ -238,12 +255,12 @@ describe('PharmacyComponent', () => {
     } => {
       const assistant = TestBed.inject(AiAssistantService);
 
-      if (!jasmine.isSpy(assistant.openDetails)) {
-        spyOn(assistant, 'openDetails');
+      if (!jasmine.isSpy(assistant.openAction)) {
+        spyOn(assistant, 'openAction');
       }
       cards()[0].querySelector<HTMLElement>('button.request-card')?.click();
 
-      return (assistant.openDetails as jasmine.Spy<AiAssistantService['openDetails']>).calls.mostRecent().args[0].editor
+      return (assistant.openAction as jasmine.Spy<AiAssistantService['openAction']>).calls.mostRecent().args[0].editor
         ?.inputs as never;
     };
 
@@ -268,7 +285,7 @@ describe('PharmacyComponent', () => {
       expect(fixture.nativeElement.querySelector('app-page-header').textContent).not.toContain('Pedidos de inclusão');
     });
 
-    it('o gestor decide: o painel abre como visualização, com as decisões habilitadas', () => {
+    it('o gestor decide: o painel conversacional abre com as decisões habilitadas', () => {
       expect(openRequestInputs().canDecide).toBeTrue();
     });
 

@@ -1,66 +1,84 @@
 <div class="flist">
-  <app-field-card
-    label="Quais fórmulas você usa?"
-    inputId="formula-list"
-    placeholder="Um nome por linha"
-    caption="Separe por linha ou vírgula."
-    [rows]="5"
-    [value]="text()"
-    (valueChange)="text.set($event)"
-  />
-  <app-button
-    label="Buscar no catálogo"
-    appearance="outlined"
-    [fullWidth]="true"
-    [disabled]="!canSearch() || busy()"
-    (click)="search()"
-  />
-
-  @for (match of matches(); track match.query) {
-    <fieldset class="flist__match">
-      <legend class="flist__query">{{ match.query }}</legend>
-      @for (formula of match.candidates; track formula.id) {
-        <label class="flist__option">
-          <input
-            type="checkbox"
-            [checked]="formula.standardized || selected().has(formula.id)"
-            [disabled]="formula.standardized || busy()"
-            (change)="toggle(formula.id)"
-          />
-          <span>
-            {{ formula.name }}
-            <small>
-              {{ formula.manufacturer ?? 'Fabricante não informado' }}
-              @if (formula.standardized) {
-                · já padronizada
-              }
-            </small>
-          </span>
-        </label>
-      } @empty {
-        <p class="flist__missing">Não encontrada no catálogo.</p>
-      }
-    </fieldset>
-  }
-
-  @if (selected().size > 0) {
-    <app-button
-      [label]="'Padronizar ' + selected().size + ' selecionada(s)'"
-      [fullWidth]="true"
-      [disabled]="busy()"
-      (click)="apply()"
+  @if (!searched()) {
+    <!-- Entrada do fluxo (Figma 4904:22474): um card de entrada; os chips de baixo viram o CTA ao digitar. -->
+    <app-field-card
+      label="Fórmulas"
+      inputId="formula-list"
+      placeholder="Escreva os nomes das fórmulas"
+      caption="Digite um por linha ou separe por vírgulas “,”."
+      [rows]="1"
+      [value]="text()"
+      (valueChange)="text.set($event)"
     />
-  }
-  @if (missing().length > 0 && !requested()) {
-    <app-button
-      label="Pedir inclusão das não encontradas"
-      appearance="outlined"
-      [fullWidth]="true"
-      [disabled]="busy()"
-      (click)="requestMissing()"
-    />
-  }
-  @if (feedback(); as message) {
-    <p class="flist__feedback" role="status">{{ message }}</p>
+  } @else {
+    <!-- Conversa (Figma 4904:24682): o que o usuário enviou, a resposta e os resultados com seleção. -->
+    <app-chat-message role="user">{{ queries().join('\n') }}</app-chat-message>
+    <app-chat-message>{{ answer() }}</app-chat-message>
+
+    @if (found().length > 0) {
+      <section class="flist__card" aria-labelledby="flist-found">
+        <h3 id="flist-found" class="flist__card-title">
+          {{ found().length }}
+          {{
+            found().length === 1 ? 'fórmula encontrada' : 'fórmulas encontradas'
+          }}
+          no catálogo
+        </h3>
+        @for (formula of found(); track formula.id) {
+          <div class="flist__option">
+            <app-checkbox
+              [checked]="isChecked(formula)"
+              [disabled]="busy()"
+              [ariaLabel]="formula.name"
+              (toggled)="toggle(formula)"
+            />
+            <span
+              class="flist__option-text"
+              [class.flist__option-text--on]="isChecked(formula)"
+            >
+              <span class="flist__option-name">{{ formula.name }}</span>
+              <span class="flist__option-detail">
+                {{ formula.manufacturer ?? 'Fabricante não informado' }}
+                @if (formula.standardized) {
+                  · já padronizada
+                }
+              </span>
+            </span>
+          </div>
+        }
+      </section>
+    }
+
+    @if (missing().length > 0) {
+      <section class="flist__card" aria-labelledby="flist-missing">
+        <h3 id="flist-missing" class="flist__card-title">
+          {{ missing().length }}
+          {{ missing().length === 1 ? 'não encontrada' : 'não encontradas' }} no
+          catálogo
+        </h3>
+        @for (name of missing(); track name) {
+          <div class="flist__option">
+            <app-checkbox
+              [checked]="requested()"
+              [disabled]="true"
+              [ariaLabel]="name"
+            />
+            <span class="flist__option-text">
+              <span class="flist__option-name">{{ name }}</span>
+              <span class="flist__option-detail">{{
+                requested() ? 'Inclusão pedida' : 'Não encontrada'
+              }}</span>
+            </span>
+          </div>
+        }
+      </section>
+    }
+
+    @if (feedback(); as message) {
+      <app-chat-message>
+        <span role="status">{{ message }}</span>
+      </app-chat-message>
+    }
+    <div class="flist__spacer" aria-hidden="true"></div>
   }
 </div>

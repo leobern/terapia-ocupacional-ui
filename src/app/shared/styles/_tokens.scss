@@ -246,6 +246,8 @@ $font-size-subsection: 14px;
 // Escala v2 (Figma: coleção Tipografia + Text Styles v2/*). Tamanho/altura de linha em px.
 $font-size-title-lg: 20px;
 $font-size-headline: 24px;
+// Título do painel conversacional (Lora Bold 20/32, ao lado do logo): Thiago, 2026-11-29.
+$font-size-chat-heading: 20px;
 $font-size-display-md: 28px;
 $font-size-display-lg: 36px;
 $line-height-16: 16px;
@@ -494,6 +496,7 @@ $shadow-elevation-bottomsheet: 0 -4px 24px rgba($color-primary, 0.08);
   --touch-target-min: #{$touch-target-min};
   --font-size-title-lg: #{$font-size-title-lg};
   --font-size-headline: #{$font-size-headline};
+  --font-size-chat-heading: #{$font-size-chat-heading};
   --font-size-display-md: #{$font-size-display-md};
   --font-size-display-lg: #{$font-size-display-lg};
 

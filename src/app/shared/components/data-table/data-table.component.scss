@@ -118,6 +118,12 @@
   }
 }
 
+// Ativa (linha aberta no painel lateral): o mesmo fundo do item ativo do menu (`surface/nav-active`, claro e escuro).
+.data-table__tr--active td,
+.data-table__tr--active:hover td {
+  background: var(--color-nav-active);
+}
+
 // Escolhida (ex.: pacientes do turno): fundo cinza em toda a linha.
 .data-table__tr--picked td {
   background: tokens.c(surface-2);

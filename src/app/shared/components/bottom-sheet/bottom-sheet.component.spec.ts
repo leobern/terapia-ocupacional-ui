@@ -126,6 +126,36 @@ describe('BottomSheetComponent', () => {
     expect(hint.classList).toContain('bottom-sheet__hint--visible');
   });
 
+  it('a dica de áudio fica à direita; a de outro assunto, centralizada', () => {
+    const hint = (): HTMLElement => fixture.nativeElement.querySelector('.bottom-sheet__hint') as HTMLElement;
+
+    fixture.componentRef.setInput('hint', 'Você também pode enviar via áudio.');
+    openSheet();
+
+    expect(hint().classList).not.toContain('bottom-sheet__hint--center');
+
+    fixture.componentRef.setInput('hint', 'Você também pode escrever os nomes no campo de mensagem.');
+    fixture.detectChanges();
+
+    expect(hint().classList).toContain('bottom-sheet__hint--center');
+  });
+
+  it('sheet conversacional: título ao lado do logo, sem alça e sem arraste', () => {
+    fixture.componentRef.setInput('conversational', true);
+    fixture.componentRef.setInput('title', 'Padronizar fórmulas');
+    openSheet();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('.bottom-sheet__title')?.textContent).toContain('Padronizar fórmulas');
+    expect(root.querySelector('.bottom-sheet__handle')).toBeNull();
+    expect(root.querySelector('.bottom-sheet--conversational')).not.toBeNull();
+    (root.querySelector('.bottom-sheet__header') as HTMLElement).dispatchEvent(
+      new PointerEvent('pointerdown', { clientY: 100 }),
+    );
+
+    expect(root.querySelector('.bottom-sheet--dragging')).toBeNull();
+  });
+
   it('abre o dialog em modo modal quando `open` vira true', () => {
     expect(dialog().open).toBeFalse();
 

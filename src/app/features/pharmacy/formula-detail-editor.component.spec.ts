@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { AssistantEditorController } from '../../shared/services/assistant-editor-controller.service';
 import { FormulaDetailEditorComponent } from './formula-detail-editor.component';
 import { Formula } from './formulas.models';
 
@@ -26,6 +27,12 @@ describe('FormulaDetailEditorComponent', () => {
   let fixture: ComponentFixture<FormulaDetailEditorComponent>;
   let el: HTMLElement;
   let toggle: jasmine.Spy<(formula: Formula) => Promise<void>>;
+  let correct: jasmine.Spy<(formula: Formula) => void>;
+  const controller = (): AssistantEditorController => TestBed.inject(AssistantEditorController);
+  const chips = (): string[] => (controller().active()?.actions() ?? []).map(action => action.label);
+  const chip = (label: string): void => {
+    controller().run((controller().active()?.actions() ?? []).find(action => action.label === label)?.id ?? 'x');
+  };
   const formula = signal<Formula | undefined>(FORMULA);
 
   const text = (): string => el.textContent.replace(/\s+/gu, ' ');
@@ -33,6 +40,7 @@ describe('FormulaDetailEditorComponent', () => {
   beforeEach(() => {
     formula.set(FORMULA);
     toggle = jasmine.createSpy('toggle').and.resolveTo();
+    correct = jasmine.createSpy('correct');
     TestBed.configureTestingModule({
       imports: [FormulaDetailEditorComponent],
     });
@@ -40,6 +48,7 @@ describe('FormulaDetailEditorComponent', () => {
     fixture.componentRef.setInput('formulaOf', () => formula());
     fixture.componentRef.setInput('hospitalName', 'Hospital São Lucas');
     fixture.componentRef.setInput('toggle', toggle);
+    fixture.componentRef.setInput('correct', correct);
     el = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
   });
@@ -55,7 +64,7 @@ describe('FormulaDetailEditorComponent', () => {
     expect(text()).toContain('GlútenNão');
     expect(text()).toContain('LactoseSem informação');
     expect(text()).toContain('Hospital São Lucas');
-    expect(text()).toContain('Não aparece na prescrição deste hospital.');
+    expect(text()).toContain('Disponível na prescriçãoNão');
   });
 
   it('fórmula em g mostra as densidades por g', () => {
@@ -76,7 +85,33 @@ describe('FormulaDetailEditorComponent', () => {
     fixture.detectChanges();
 
     expect(button.getAttribute('aria-checked')).toBe('true');
-    expect(text()).toContain('Disponível na prescrição deste hospital.');
+    expect(text()).toContain('Disponível na prescriçãoSim');
+  });
+
+  it('os chips são Pedir correção e Padronizar/Despadronizar e executam as ações', () => {
+    expect(chips()).toEqual(['Pedir correção dos dados', 'Padronizar']);
+    chip('Pedir correção dos dados');
+
+    expect(correct).toHaveBeenCalledWith(FORMULA);
+    chip('Padronizar');
+
+    expect(toggle).toHaveBeenCalledWith(FORMULA);
+
+    formula.set({ ...FORMULA, standardized: true });
+    fixture.detectChanges();
+
+    expect(chips()).toEqual(['Pedir correção dos dados', 'Despadronizar']);
+  });
+
+  it('offline o chip de padronizar não age; sem fórmula nenhum chip age', () => {
+    fixture.componentRef.setInput('canChange', () => false);
+    chip('Padronizar');
+
+    expect(toggle).not.toHaveBeenCalled();
+    formula.set(undefined);
+    chip('Pedir correção dos dados');
+
+    expect(correct).not.toHaveBeenCalled();
   });
 
   it('sem poder alterar (offline), o switch fica desabilitado', () => {

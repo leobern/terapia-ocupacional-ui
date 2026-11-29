@@ -17,6 +17,7 @@ import { AiAssistantService } from '../../services/ai-assistant.service';
 import { AssistantConversationService } from '../../services/assistant-conversation.service';
 import { type AssistantAnswerItem } from '../../services/assistant-query-resolver';
 import { ScreenActionsService, type ScreenContext } from '../../services/screen-actions.service';
+import { scrollToTop } from '../../utils/scroll-to-top';
 import { AssistantFormComponent } from '../assistant-form/assistant-form.component';
 import { ButtonComponent } from '../button/button.component';
 import { IconButtonComponent } from '../icon-button/icon-button.component';
@@ -30,14 +31,6 @@ const ACTION_DESCRIPTIONS = {
   editor: 'Insira manualmente os dados ou escreva uma mensagem com o que gostaria de alterar ou inserir.',
   form: 'Preencha os campos abaixo ou escreva uma mensagem com os dados.',
   unavailable: 'Esta ação ainda não está disponível nesta versão.',
-} as const;
-
-/** Linha pequena abaixo da descrição (como "Você também pode enviar via áudio." do Figma). */
-const ACTION_HINTS = {
-  conversation: '',
-  editor: '',
-  form: 'Você também pode enviar via áudio.',
-  unavailable: '',
 } as const;
 
 /** Saudação quando a tela não registrou um texto próprio (`ScreenActionsService.registerContext`). */
@@ -106,8 +99,6 @@ export class AssistantContentComponent {
         action?.form?.description ??
         action?.conversation?.description ??
         ACTION_DESCRIPTIONS[kind],
-      // Cadastro por editor: o aviso de áudio vai embaixo, acima do campo de mensagem (app.component), não sob a descrição.
-      hint: view === 'editor' ? '' : (action?.editor?.hint ?? ACTION_HINTS[kind]),
       title: action?.editor?.title ?? action?.form?.title ?? action?.conversation?.title ?? action?.label ?? '',
     };
   });
@@ -117,9 +108,6 @@ export class AssistantContentComponent {
   protected readonly actionKey = computed(() =>
     this.actionTyping() ? { action: this.assistant.activeAction(), opening: this.assistant.openCount() } : null,
   );
-  protected readonly actionTitleDone = computed(
-    () => this.actionTitleDoneKey() !== null && this.actionTitleDoneKey() === this.actionKey(),
-  );
   protected readonly actionIntroDone = computed(
     () => this.actionDescDoneKey() !== null && this.actionDescDoneKey() === this.actionKey(),
   );
@@ -127,7 +115,6 @@ export class AssistantContentComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly router = inject(Router);
   private readonly titleDoneKey = signal<object | null>(null);
-  private readonly actionTitleDoneKey = signal<object | null>(null);
   private readonly actionDescDoneKey = signal<object | null>(null);
 
   constructor() {
@@ -145,10 +132,6 @@ export class AssistantContentComponent {
 
   protected onTitleFinished(): void {
     this.titleDoneKey.set(this.typingKey());
-  }
-
-  protected onActionTitleFinished(): void {
-    this.actionTitleDoneKey.set(this.actionKey());
   }
 
   protected onActionDescriptionFinished(): void {
@@ -196,18 +179,6 @@ export class AssistantContentComponent {
     if (!target) {
       return;
     }
-    let container: HTMLElement | null = target.parentElement;
-
-    while (container && !/(auto|scroll)/u.test(getComputedStyle(container).overflowY)) {
-      container = container.parentElement;
-    }
-    if (!container) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-      return;
-    }
-    const top = target.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
-
-    container.scrollTo({ behavior: 'smooth', top });
+    scrollToTop(target);
   }
 }

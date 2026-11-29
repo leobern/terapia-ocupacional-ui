@@ -18,6 +18,18 @@ describe('AiAssistantService', () => {
     service = TestBed.inject(AiAssistantService);
   });
 
+  it('goBack reabre a camada de origem; sem camada anterior não faz nada', () => {
+    const child: ScreenAction = { ...withForm, id: 'child', parent: withoutForm };
+
+    service.openAction(child);
+    service.goBack();
+
+    expect(service.activeAction()?.id).toBe('edit');
+    service.goBack();
+
+    expect(service.activeAction()?.id).toBe('edit');
+  });
+
   it('starts closed, on the chat view', () => {
     expect(service.isOpen()).toBeFalse();
     expect(service.view()).toBe('chat');

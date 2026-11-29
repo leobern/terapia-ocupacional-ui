@@ -153,6 +153,7 @@
               <app-icon-logo
                 class="assistant-content__answer-logo"
                 state="anim"
+                [glow]="false"
               />
               <span>{{ flow.submitting() ? 'Salvando…' : 'Pensando…' }}</span>
             </div>
@@ -199,28 +200,16 @@
 }
 
 <!-- Título e descrição do cadastro, digitados um depois do outro (como a saudação da IA). -->
+<!-- O título da ação fica no cabeçalho do painel, ao lado do logo; aqui só a descrição é digitada. -->
 <ng-template #actionIntroTpl>
-  <h2 class="assistant-content__title">
-    <app-typewriter
-      [text]="actionIntro().title"
-      [restartKey]="actionKey()"
-      [enabled]="actionTyping()"
-      (finished)="onActionTitleFinished()"
-    />
-  </h2>
   <p class="assistant-content__body">
     <app-typewriter
       [text]="actionIntro().description"
       [restartKey]="actionKey()"
-      [enabled]="actionTyping() && actionTitleDone()"
+      [enabled]="actionTyping()"
       (finished)="onActionDescriptionFinished()"
     />
   </p>
-  @if (actionIntroDone() && actionIntro().hint) {
-    <p class="assistant-content__hint assistant-content__fade">
-      {{ actionIntro().hint }}
-    </p>
-  }
 </ng-template>
 
 <ng-template #conversationTpl>
@@ -241,6 +230,7 @@
           <app-icon-logo
             class="assistant-content__answer-logo"
             [state]="conversation.status === 'loading' ? 'anim' : 'default'"
+            [glow]="false"
           />
           <span>{{
             conversation.status === 'loading'

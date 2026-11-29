@@ -15,6 +15,7 @@ import {
 
 import { ViewportBreakpointService } from '../../services/viewport-breakpoint.service';
 import { ViewportKeyboardService } from '../../services/viewport-keyboard.service';
+import { isAudioHint } from '../../utils/hint-alignment';
 import { IconButtonComponent } from '../icon-button/icon-button.component';
 import { IconLogoComponent } from '../icon-logo/icon-logo.component';
 import { TipComponent } from '../tip/tip.component';
@@ -117,6 +118,15 @@ export class BottomSheetComponent {
   readonly snap = input<BottomSheetSnap>('default');
 
   readonly showLogo = input<boolean>(true);
+  /** Título do painel conversacional, ao lado do logo (Lora 20). Vazio = só o logo (saudação do chat). */
+  readonly title = input<string>('');
+  /** Camada derivada de outra: mostra o botão Voltar à esquerda do logo. */
+  readonly canGoBack = input<boolean>(false);
+  /**
+   * Sheet conversacional (Figma 4904:22293, Thiago 2026-11-29): abre sempre em 100%, sem alça nem arraste e sem borda
+   * azul no topo. Só o sheet de Atalhos mantém a alça e o redimensionar.
+   */
+  readonly conversational = input<boolean>(false);
 
   /** Contextuais por conversa; no máximo 3 são renderizados (FR-023). */
   readonly shortcuts = input<readonly ChatShortcut[]>([]);
@@ -131,6 +141,7 @@ export class BottomSheetComponent {
   readonly ariaLabel = input.required<string>();
 
   readonly closed = output();
+  readonly back = output();
   /** Com `true`, fechar não fecha: emite `closeBlocked` e o consumidor pergunta antes (ex.: cadastro em andamento). */
   readonly confirmBeforeClose = input<boolean>(false);
   readonly closeBlocked = output();
@@ -147,6 +158,8 @@ export class BottomSheetComponent {
 
   protected readonly hasShortcuts = computed(() => this.visibleShortcuts().length > 0);
   protected readonly showActionsBar = computed(() => this.hasShortcuts() || this.hint() !== '');
+  /** Legenda de áudio fica à direita; as demais, centralizadas. */
+  protected readonly hintCentered = computed(() => !isAudioHint(this.hint()));
 
   /**
    * O teclado virtual força `full` sem sobrescrever a prop do consumidor: o valor
@@ -288,7 +301,7 @@ export class BottomSheetComponent {
   protected onPointerDown(event: PointerEvent): void {
     const element = this.dialogRef()?.nativeElement;
 
-    if (!element) {
+    if (!element || this.conversational()) {
       return;
     }
 

@@ -1,21 +1,23 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
 
-import { ButtonComponent } from '../../shared/components/button/button.component';
 import { UserAvatarComponent } from '../../shared/components/user-avatar/user-avatar.component';
 import { AiAssistantService } from '../../shared/services/ai-assistant.service';
-import { ViewportBreakpointService } from '../../shared/services/viewport-breakpoint.service';
+import {
+  AssistantEditorController,
+  type EditorAction,
+} from '../../shared/services/assistant-editor-controller.service';
 import { FormulaRequest } from './formulas.models';
 import { requestTimeLabel } from './request-time';
 
 /**
  * Detalhe de um pedido de inclusão (Figma Farmácia · Desktop · 3, card de pedido): quem pediu, quando e o que foi pedido.
- * É uma VISUALIZAÇÃO no painel lateral do padrão de Atalhos (`openDetails`); as decisões "Incluir fórmula" e "Não incluir"
- * ficam no fim do conteúdo (gestor e administrador). A decisão não cadastra a fórmula: o cadastro no catálogo segue
+ * Abre no painel conversacional; as decisões "Incluir fórmula" e "Não incluir" são chips acima do campo de mensagem
+ * (gestor e administrador). A decisão não cadastra a fórmula: o cadastro no catálogo segue
  * manual (FR-009).
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonComponent, UserAvatarComponent],
+  imports: [UserAvatarComponent],
   selector: 'app-request-detail-editor',
   styleUrl: './request-detail-editor.component.scss',
   templateUrl: './request-detail-editor.component.html',
@@ -32,11 +34,27 @@ export class RequestDetailEditorComponent {
   protected readonly busy = signal(false);
   protected readonly sent = computed(() => requestTimeLabel(this.request().createdAt));
 
-  protected readonly viewport = inject(ViewportBreakpointService);
-
   private readonly assistant = inject(AiAssistantService);
+  private readonly actions = computed<readonly EditorAction[]>(() =>
+    this.canDecide() && !this.busy()
+      ? [
+          { id: 'include', label: 'Incluir fórmula', primary: true },
+          { id: 'skip', label: 'Não incluir' },
+        ]
+      : [],
+  );
 
-  protected async choose(include: boolean): Promise<void> {
+  constructor() {
+    const detach = inject(AssistantEditorController).attach({
+      actions: this.actions,
+      placeholder: 'Escreva a sua mensagem',
+      run: id => void this.choose(id === 'include'),
+    });
+
+    inject(DestroyRef).onDestroy(detach);
+  }
+
+  private async choose(include: boolean): Promise<void> {
     if (this.busy()) {
       return;
     }

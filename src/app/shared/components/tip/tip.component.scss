@@ -8,10 +8,14 @@
   max-width: 100%;
 }
 
+// Altura de 44px (alvo de toque WCAG 2.5.5, Thiago 2026-11-29), com o texto centralizado na vertical.
 .tip {
+  display: flex;
+  align-items: center;
   box-sizing: border-box;
   max-width: 100%;
-  padding: tokens.$space-8 tokens.$space-16;
+  min-height: 44px;
+  padding: 0 tokens.$space-16;
   border: 1.5px solid tokens.c(secondary);
   border-radius: tokens.$radius-12;
   background: transparent;

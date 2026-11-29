@@ -65,6 +65,33 @@ describe('AssistantEditorFooterComponent', () => {
     expect(field.value).toBe('');
   });
 
+  it('com texto no campo de mensagem, o chip de CTA toma o lugar dos atalhos e envia o texto', () => {
+    const send = jasmine.createSpy('send');
+
+    TestBed.inject(AssistantEditorController).attach({
+      actions: signal([{ id: 'sugestao', label: 'Diben' }]),
+      messageCta: 'Buscar fórmulas',
+      placeholder: 'Nomes',
+      run,
+      send,
+    });
+    fixture.detectChanges();
+    const chips = (): string[] => Array.from(root().querySelectorAll('app-tip button')).map(c => c.textContent.trim());
+
+    expect(chips()).toEqual(['Diben']);
+    const field = root().querySelector<HTMLTextAreaElement>('textarea, input') as HTMLTextAreaElement;
+
+    field.value = 'Peptamen';
+    field.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(chips()).toEqual(['Buscar fórmulas']);
+    (root().querySelector('app-tip button') as HTMLButtonElement).click();
+
+    expect(send).toHaveBeenCalledWith('Peptamen');
+    expect(run).not.toHaveBeenCalled();
+  });
+
   it('sem editor registrado não mostra chips e usa o placeholder padrão', () => {
     TestBed.resetTestingModule();
     fixture = TestBed.createComponent(AssistantEditorFooterComponent);

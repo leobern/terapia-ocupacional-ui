@@ -16,6 +16,18 @@ const FIGMA_MESH_PATH =
 describe('IconLogoVisualComponent', () => {
   let fixture: ComponentFixture<IconLogoVisualComponent>;
 
+  it('glow falso remove o halo luminoso; o padrão mantém', async () => {
+    await TestBed.configureTestingModule({ imports: [IconLogoVisualComponent] }).compileComponents();
+    fixture = TestBed.createComponent(IconLogoVisualComponent);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.icon-logo__halo')).not.toBeNull();
+    fixture.componentRef.setInput('glow', false);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.icon-logo__halo')).toBeNull();
+  });
+
   async function create(state: IconLogoVisualState = 'default', size?: string): Promise<void> {
     // Vários testes comparam dois estados/tamanhos no mesmo `it`, o que exige reconfigurar
     // o TestBed — só permitido após reset explícito.

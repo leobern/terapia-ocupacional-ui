@@ -5,17 +5,20 @@
   display: block;
 }
 
+// v2/FormField (Figma 4598:1900, Thiago 2026-11-29): padding 16 em cima, 8 nos lados e 12 embaixo; raio 16 em TODOS os
+// estados; título, legenda e erro com 8px de recuo lateral. O campo (48px) ocupa a largura toda do card.
 .field-card {
   display: flex;
   flex-direction: column;
   gap: tokens.$space-8;
-  padding: tokens.$space-16;
+  padding: tokens.$space-16 tokens.$space-8 tokens.$space-12;
   border: 1px solid tokens.c(border);
-  border-radius: tokens.$radius-md;
+  border-radius: tokens.$radius-sm;
   background: tokens.c(surface);
 }
 
 .field-card__title {
+  padding-inline: tokens.$space-8;
   color: tokens.c(content-1);
 
   @include typography.title-md;
@@ -63,6 +66,8 @@
 }
 
 .field-card__input--area {
+  // Cresce com o texto (um nome por linha); com 1 linha tem os 48px do campo.
+  field-sizing: content;
   resize: none;
   font: inherit;
 }
@@ -76,6 +81,7 @@
 
 .field-card__caption {
   margin: 0;
+  padding-inline: tokens.$space-8;
   color: tokens.c(content-4);
 
   @include typography.caption;
@@ -83,6 +89,7 @@
 
 .field-card__error {
   margin: 0;
+  padding-inline: tokens.$space-8;
   color: tokens.c(comm-alert);
 
   @include typography.caption;

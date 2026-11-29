@@ -1,4 +1,3 @@
-@use '../../shared/styles/breakpoints';
 @use '../../shared/styles/tokens';
 @use '../../shared/styles/typography';
 
@@ -9,13 +8,13 @@
 .request {
   display: flex;
   flex-direction: column;
-  gap: tokens.$space-8;
+  gap: tokens.$space-12;
 }
 
 .request__card {
   display: flex;
   flex-direction: column;
-  gap: tokens.$space-8;
+  gap: tokens.$space-12;
   padding: tokens.$space-16;
   border-radius: tokens.$radius-sm;
   background: tokens.c(surface-2);
@@ -65,18 +64,4 @@
   color: tokens.c(comm-alert);
 
   @include typography.body-md;
-}
-
-// Botões de ação (padrão de botões): no mobile um sob o outro, o principal em cima, 8px entre eles; no desktop lado a lado,
-// o principal à esquerda.
-.request__actions {
-  display: flex;
-  flex-direction: column;
-  gap: tokens.$space-8;
-  padding-top: tokens.$space-8;
-
-  @include breakpoints.md {
-    flex-direction: row;
-    gap: tokens.$space-16;
-  }
 }

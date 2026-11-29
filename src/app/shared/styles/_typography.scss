@@ -149,6 +149,17 @@
   );
 }
 
+// Título do painel conversacional, ao lado do logo (Figma 4904:24873): Lora Bold 20/32, -0.01em.
+@mixin chat-heading {
+  @include text-style(
+    tokens.$font-family-chat,
+    tokens.$font-weight-bold,
+    tokens.$font-size-chat-heading,
+    tokens.$line-height-32,
+    -0.01em
+  );
+}
+
 @mixin chat-body {
   @include text-style(
     tokens.$font-family-chat,

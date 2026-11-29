@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 
 import { PhIconComponent } from '../../icons/ph-icon/ph-icon.component';
 import { AiAssistantService } from '../../services/ai-assistant.service';
+import { ViewportBreakpointService } from '../../services/viewport-breakpoint.service';
 import { BadgeComponent } from '../badge/badge.component';
 import { IconButtonComponent } from '../icon-button/icon-button.component';
 
@@ -33,6 +34,8 @@ export class PageHeaderComponent {
   readonly showBell = input(false);
   readonly unreadCount = input(0);
   readonly bellLabel = input('Notificações');
+  /** Mobile: cada parte do subtítulo numa linha (ex.: hospital e data). `false` = uma linha só, separada por " · ". */
+  readonly stackSubtitle = input(true);
   readonly backClick = output();
   readonly bellClick = output();
 
@@ -40,4 +43,9 @@ export class PageHeaderComponent {
 
   /** Partes do subtítulo ("Hospital · data"): no mobile cada parte ocupa uma linha (Figma 4601:1644). */
   protected readonly subtitleParts = computed(() => (this.subtitle() ?? '').split(' · '));
+
+  protected readonly viewport = inject(ViewportBreakpointService);
+
+  /** Ícone do título: 40px no desktop e 32px no mobile (Figma 4893:22255 / 4904:22145, Thiago 2026-11-29). */
+  protected readonly iconSize = computed(() => (this.viewport.isDesktop() ? 40 : 32));
 }

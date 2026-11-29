@@ -5,64 +5,70 @@
   display: block;
 }
 
+// Conteúdo do painel conversacional: gap de 16 entre mensagens e entre cards (Figma 4904:24682).
 .flist {
   display: flex;
   flex-direction: column;
-  gap: tokens.$space-8;
+  gap: tokens.$space-16;
 }
 
-.flist__match {
+// Card de resultados: surface-2, raio 16, padding 16 e gap 12 (Figma "card · Composição").
+.flist__card {
   display: flex;
   flex-direction: column;
-  gap: tokens.$space-8;
+  gap: tokens.$space-12;
   min-width: 0;
-  margin: 0;
   padding: tokens.$space-16;
-  border: 1px solid tokens.c(border);
-  border-radius: tokens.$radius-md;
-  background: tokens.c(surface);
+  border-radius: tokens.$radius-sm;
+  background: tokens.c(surface-2);
 }
 
-.flist__query {
+.flist__card-title {
+  margin: 0;
   color: tokens.c(content-1);
 
   @include typography.title-md;
 }
 
+// Opção: caixa de 24 + texto, gap 12. Marcada = nome em negrito e detalhe em content-2.
 .flist__option {
   display: flex;
   align-items: center;
-  gap: tokens.$space-8;
-  min-height: 44px;
-  color: tokens.c(content-1);
+  gap: tokens.$space-12;
+  min-width: 0;
   cursor: pointer;
+}
 
+.flist__option-text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  color: tokens.c(content-1);
+}
+
+.flist__option-name {
   @include typography.body-md;
+}
 
-  input {
-    width: 20px;
-    height: 20px;
-    margin: 0;
-    accent-color: tokens.c(secondary);
+.flist__option-detail {
+  color: tokens.c(content-4);
+
+  @include typography.label-sm;
+}
+
+.flist__option-text--on {
+  .flist__option-name {
+    font-weight: tokens.$font-weight-bold;
   }
 
-  span {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-
-  small {
-    color: tokens.c(content-4);
-
-    @include typography.caption;
+  .flist__option-detail {
+    color: tokens.c(content-2);
   }
 }
 
-.flist__missing,
-.flist__feedback {
-  margin: 0;
-  color: tokens.c(content-2);
-
-  @include typography.body-md;
+// Folga no fim da conversa: sem ela o balão do usuário não consegue subir até o topo da tela.
+.flist__spacer {
+  flex: none;
+  min-height: 70dvh;
 }

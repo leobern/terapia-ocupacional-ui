@@ -1,8 +1,13 @@
 @use '../../styles/tokens';
 @use '../../styles/typography';
 
+// Mensagem de estado (Thiago, 2026-11-29): sem card, direto no fundo da tela e centralizada na largura toda, em qualquer
+// layout (página, card ou dentro de grade/coluna).
 :host {
   display: block;
+  grid-column: 1 / -1;
+  justify-self: stretch;
+  width: 100%;
 }
 
 // Figma v2/StateMessage (seção 16): coluna centralizada, gap 0; o bloco de texto tem 8px em cima e 24px embaixo.
@@ -13,17 +18,15 @@
   box-sizing: border-box;
   padding: tokens.$space-64 tokens.$space-24;
   text-align: center;
+  width: 100%;
 }
 
-// Card branco centralizado de até 600px (padrão já usado na Equipe).
+// `card` (vazio e busca sem resultado): a mesma mensagem, sem caixa, limitada a 600px e centralizada.
 .state--card {
   width: 100%;
   max-width: 600px;
   margin: 0 auto;
   padding: tokens.$space-40 tokens.$space-24;
-  border: 1px solid tokens.c(border);
-  border-radius: tokens.$radius-md;
-  background: tokens.c(surface);
 }
 
 .state__icon {

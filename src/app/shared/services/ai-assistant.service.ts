@@ -51,6 +51,8 @@ export const COMMAND_TIMEOUT_MS = 15000;
 @Injectable({ providedIn: 'root' })
 export class AiAssistantService {
   readonly isOpen: Signal<boolean>;
+  /** O cadastro/ação aberto tem algo digitado e não enviado: trocar de tela ou fechar pede confirmação. */
+  readonly contentDirty: Signal<boolean>;
   /** Quantas vezes o painel foi aberto (fechado → aberto): a saudação da tela se escreve de novo a cada abertura. */
   readonly openCount: Signal<number>;
   /**
@@ -77,11 +79,13 @@ export class AiAssistantService {
   private requestId = 0;
   private readonly lastQuestionSignal = signal<string | null>(null);
   private readonly isOpenSignal = signal(false);
+  private readonly contentDirtySignal = signal(false);
   private readonly openCountSignal = signal(0);
   private readonly viewSignal = signal<AssistantView>('chat');
   private readonly activeActionSignal = signal<ScreenAction | null>(null);
 
   constructor() {
+    this.contentDirty = this.contentDirtySignal.asReadonly();
     this.isOpen = this.isOpenSignal.asReadonly();
     this.openCount = this.openCountSignal.asReadonly();
     this.shortcutsOpen = computed(() => this.isOpenSignal() && this.viewSignal() === 'shortcuts');
@@ -167,6 +171,15 @@ export class AiAssistantService {
     this.show('shortcuts', null);
   }
 
+  /** Volta à camada de origem da ação aberta (botão Voltar do cabeçalho); sem camada anterior, não faz nada. */
+  goBack(): void {
+    const parent = this.activeActionSignal()?.parent;
+
+    if (parent) {
+      this.openAction(parent);
+    }
+  }
+
   /** Abre a ação escolhida: navega (fechando o painel) se for de outro fluxo, formulário se for um cadastro, aviso se ainda não existir. */
   openAction(action: ScreenAction): void {
     if (action.navigate) {
@@ -203,7 +216,13 @@ export class AiAssistantService {
     this.show('shortcuts', null);
   }
 
+  /** Quem tem entrada do usuário no painel (formulário, editor) informa se há algo não enviado. */
+  setContentDirty(dirty: boolean): void {
+    this.contentDirtySignal.set(dirty);
+  }
+
   closePanel(): void {
+    this.contentDirtySignal.set(false);
     this.requestId++;
     this.flow.reset();
     this.lastQuestionSignal.set(null);

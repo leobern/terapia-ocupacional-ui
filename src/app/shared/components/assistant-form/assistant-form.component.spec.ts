@@ -1,5 +1,6 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { AiAssistantService } from '../../services/ai-assistant.service';
 import { AssistantFormController } from '../../services/assistant-form-controller.service';
 import { FormAssistant } from '../../services/form-assistant';
 import { type FormActionDefinition, FormSubmitError, type FormValues } from '../../services/screen-actions.service';
@@ -111,6 +112,32 @@ describe('AssistantFormComponent', () => {
     fixture = TestBed.createComponent(AssistantFormComponent);
     fixture.componentRef.setInput('definition', definition());
     fixture.detectChanges();
+  });
+
+  it('com um campo só não usa acordeão: card de campo único no layout do FormField', () => {
+    fixture.componentRef.setInput('definition', {
+      fields: [{ id: 'text', kind: 'text', label: 'O que corrigir?', placeholder: 'Escreva', required: true }],
+      submit: (): void => undefined,
+      submitLabel: 'Enviar',
+      title: 'Correção',
+    } satisfies FormActionDefinition);
+    fixture.detectChanges();
+
+    expect(el().querySelectorAll('app-accordion').length).toBe(0);
+    expect(el().querySelector('.assistant-form__card-title')?.textContent).toContain('O que corrigir?');
+    expect(el().querySelectorAll('.assistant-form__card .assistant-form__input').length).toBe(1);
+  });
+
+  it('informa ao assistente quando há algo digitado e não enviado', async () => {
+    const assistant = TestBed.inject(AiAssistantService);
+
+    expect(assistant.contentDirty()).toBeFalse();
+    await type(1, 'texto');
+
+    expect(assistant.contentDirty()).toBeTrue();
+    fixture.destroy();
+
+    expect(assistant.contentDirty()).toBeFalse();
   });
 
   it('renders one card per question, all open, and shows no submit button until the required ones are answered', () => {
