@@ -29,6 +29,64 @@
   @include typography.label-lg;
 }
 
+// Com ilustração: coluna centralizada; com `fill` o card acompanha a altura da coluna.
+.empty-card--art {
+  flex-direction: column;
+  gap: tokens.$space-16;
+  min-height: 240px;
+}
+
+:host(.empty-card--fill) {
+  height: 100%;
+
+  .empty-card {
+    height: 100%;
+  }
+}
+
+.empty-card__art {
+  width: 160px;
+  max-width: 100%;
+  height: auto;
+
+  .art-bg {
+    fill: tokens.c(surface-2);
+  }
+
+  .art-board {
+    fill: tokens.c(surface);
+    stroke: tokens.c(secondary);
+    stroke-width: 3;
+  }
+
+  .art-clip {
+    fill: tokens.c(secondary);
+  }
+
+  .art-pulse,
+  .art-plus {
+    fill: none;
+    stroke: tokens.c(secondary);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 3;
+  }
+
+  .art-line {
+    stroke: tokens.c(border-2);
+    stroke-linecap: round;
+    stroke-width: 4;
+  }
+
+  .art-plus-bg {
+    fill: tokens.c(secondary);
+  }
+
+  .art-plus {
+    stroke: tokens.c(content-6);
+  }
+}
+
 .empty-card__text {
   color: tokens.c(content-3);
 }

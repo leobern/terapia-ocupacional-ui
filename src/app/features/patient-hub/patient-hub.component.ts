@@ -215,7 +215,11 @@ export class PatientHubComponent implements OnInit {
    */
   protected readonly showClinical = computed(() => this.hypothesis() !== null);
   protected readonly showNutritional = computed(() => this.showClinical() && this.clinicalFilled());
-  protected readonly showRest = computed(() => this.showNutritional() && this.nutritionalFilled());
+  /**
+   * Depois da avaliação clínica a tela já mostra Evoluções, Metas e Prescrição, cada uma com o seu estado vazio
+   * (Thiago, 2026-11-29): sem ordem fixa, e os três viram tarefas do dia do médico.
+   */
+  protected readonly showRest = computed(() => this.showClinical() && this.clinicalFilled());
 
   /** Muda a cada mensagem gravada, para a lista de Mensagens recarregar. */
   protected readonly messagesVersion = signal(0);

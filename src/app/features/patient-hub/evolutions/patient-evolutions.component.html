@@ -58,7 +58,18 @@
           }
         </article>
       } @empty {
-        <p class="evo__empty" data-testid="evolution-empty">{{ emptyText }}</p>
+        @if (readOnly()) {
+          <p class="evo__empty" data-testid="evolution-empty">
+            {{ emptyText }}
+          </p>
+        } @else {
+          <!-- Estado vazio convidando ao cadastro (igual a Metas e Prescrição): a evolução do dia vira tarefa do médico. -->
+          <app-empty-card
+            data-testid="evolution-empty"
+            [text]="inviteText"
+            (activate)="create.emit()"
+          />
+        }
       }
     }
   }

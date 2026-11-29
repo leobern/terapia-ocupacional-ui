@@ -12,9 +12,10 @@ import { ProvisionalClinicalAssessmentSource } from './provisional-clinical-asse
 interface AssessmentDto {
   readonly tnType: string;
   readonly device: string;
-  readonly weightKg: number | null;
-  readonly heightCm: number | null;
-  readonly previousWeight: { readonly kg: number; readonly at: string } | null;
+  // O servidor omite os campos nulos: ausente vale como nulo.
+  readonly weightKg?: number | null;
+  readonly heightCm?: number | null;
+  readonly previousWeight?: { readonly kg: number; readonly at: string } | null;
   readonly items: readonly (Omit<ClinicalItem, 'fixed' | 'ranges'> & {
     readonly fixed?: boolean | null;
     readonly ranges: readonly StatusRange[];
@@ -25,11 +26,11 @@ interface AssessmentDto {
 export function toClinicalAssessment(dto: AssessmentDto): ClinicalAssessment {
   return {
     device: dto.device,
-    heightCm: dto.heightCm,
+    heightCm: dto.heightCm ?? null,
     items: dto.items.map(({ fixed, ...item }) => (fixed === true ? { ...item, fixed } : item)),
-    ...(dto.previousWeight === null ? {} : { previousWeight: dto.previousWeight }),
+    ...(dto.previousWeight ? { previousWeight: dto.previousWeight } : {}),
     tnType: dto.tnType,
-    weightKg: dto.weightKg,
+    weightKg: dto.weightKg ?? null,
   };
 }
 

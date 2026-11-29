@@ -534,8 +534,8 @@ export class PatientRegistrationAction {
       this.pending = pending;
       await this.finish(pending, values);
       this.pending = null;
-      // Paciente cadastrado: leva à tela do paciente, onde o médico faz a avaliação clínica (peso, altura e demais itens).
-      void this.router.navigate(['/patients', pending.patient.id], { queryParams: { avaliar: '1' } });
+      // Paciente cadastrado: leva à tela do paciente com o diagnóstico; o card de Avaliação clínica convida a preencher.
+      void this.router.navigate(['/patients', pending.patient.id]);
     } catch (error) {
       throw this.stepErrorOf(error, message) ?? error;
     }

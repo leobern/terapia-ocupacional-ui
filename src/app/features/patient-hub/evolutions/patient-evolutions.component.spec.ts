@@ -5,6 +5,7 @@ import { DailyEvolutionSource } from '../daily-record/daily-evolution-source';
 import { DailyEvolution } from '../daily-record/daily-record.models';
 import {
   EVOLUTIONS_EMPTY_TEXT,
+  EVOLUTIONS_INVITE_TEXT,
   EVOLUTIONS_LOAD_FAILED_HINT,
   PatientEvolutionsComponent,
 } from './patient-evolutions.component';
@@ -63,11 +64,29 @@ describe('PatientEvolutionsComponent', () => {
     fixture.componentRef.setInput('day', new Date(2026, 4, 28));
   });
 
-  it('sem evolução no dia, avisa em texto; lê só o dia escolhido', async () => {
+  it('sem evolução no dia, convida a registrar; lê só o dia escolhido', async () => {
+    await settle();
+
+    expect(text()).toContain(EVOLUTIONS_INVITE_TEXT);
+    expect(source.loaded).toEqual(['p1|2026-05-28']);
+  });
+
+  it('tocar no convite avisa a tela para registrar a evolução', async () => {
+    let created = 0;
+
+    fixture.componentInstance.create.subscribe(() => created++);
+    await settle();
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('app-empty-card button')?.click();
+
+    expect(created).toBe(1);
+  });
+
+  it('em dia anterior (somente leitura) só informa que não há evolução, sem convite', async () => {
+    fixture.componentRef.setInput('readOnly', true);
     await settle();
 
     expect(text()).toContain(EVOLUTIONS_EMPTY_TEXT);
-    expect(source.loaded).toEqual(['p1|2026-05-28']);
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-empty-card')).toBeNull();
   });
 
   it('mostra um único card, o do dia escolhido, e troca ao mudar o dia', async () => {
