@@ -102,7 +102,13 @@
     </div>
 
     @if (selected(); as sel) {
-      <div class="trend__tooltip" role="status" [style.--x]="sel.frac">
+      <div
+        class="trend__tooltip"
+        role="status"
+        [class.trend__tooltip--start]="sel.frac < 0.3"
+        [class.trend__tooltip--end]="sel.frac > 0.7"
+        [style.--x]="sel.frac"
+      >
         <span class="trend__tooltip-value"
           >{{ format(sel.value) }} {{ unit() }}</span
         >

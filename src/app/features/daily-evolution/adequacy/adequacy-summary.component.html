@@ -3,9 +3,10 @@
     <h3 class="adequacy__title">Aporte do dia</h3>
   }
   @if (hint(); as message) {
-    <p class="adequacy__hint" role="status" data-testid="adequacy-unavailable">
-      {{ message }}
-    </p>
+    <!-- Aviso de informação centralizado no card (Thiago, 2026-11-29). -->
+    <div class="adequacy__notice" data-testid="adequacy-unavailable">
+      <app-banner type="info">{{ message }}</app-banner>
+    </div>
   } @else {
     @for (row of rows(); track row.label) {
       <div class="adequacy__item" [attr.data-testid]="'adequacy-' + $index">

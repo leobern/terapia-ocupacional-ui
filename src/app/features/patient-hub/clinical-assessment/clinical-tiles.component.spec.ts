@@ -71,9 +71,12 @@ describe('ClinicalTilesComponent', () => {
     await settle();
     const tiles = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="clinical-tile"]'));
 
-    // Tipo de TN, dispositivo, NRS-2002, GLIM e SARC-F (fixos, "Sem dados") e a panturrilha
-    expect(tiles.length).toBe(6);
-    expect(text()).toContain('Sem dados');
+    // Tipo de TN, dispositivo e a panturrilha; NRS-2002, GLIM e SARC-F sem valor viram atalhos tracejados
+    expect(tiles.length).toBe(3);
+    expect(
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="clinical-shortcut"]')).length,
+    ).toBe(3);
+
     expect(text()).toContain('Tipo de TNNE enteral');
     expect(text()).toContain('DispositivoSNE sonda');
     expect(text()).toContain('Panturrilha31 cm');
@@ -219,26 +222,36 @@ describe('ClinicalTilesComponent', () => {
     it('a ordem é Tipo de TN, Dispositivo, Peso, IMC e depois os demais itens', async () => {
       await settle();
 
-      expect(labels().slice(0, 5)).toEqual(['Tipo de TN', 'Dispositivo', 'Peso', 'IMC', 'NRS-2002']);
+      expect(labels().slice(0, 4)).toEqual(['Tipo de TN', 'Dispositivo', 'Peso', 'IMC']);
     });
 
-    it('Peso e IMC já abrem com o gráfico, o selo e o X; Tipo de TN e Dispositivo não têm gráfico', async () => {
+    const open = async (label: string): Promise<void> => {
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button.tiles__face'))
+        .find(b => b.textContent.includes(label))
+        ?.click();
+      await settle();
+    };
+
+    it('Peso e IMC nascem fechados (card com o valor) e abrem ao tocar, com o selo e o X', async () => {
       await settle();
       const root = fixture.nativeElement as HTMLElement;
 
-      expect(root.querySelectorAll('app-measure-chart').length).toBe(2);
+      expect(root.querySelectorAll('app-measure-chart').length).toBe(0);
+      await open('Peso');
+
+      expect(root.querySelectorAll('app-measure-chart').length).toBe(1);
       expect(closeButton('Peso')).toBeDefined();
       expect(root.textContent).toContain('+2 kg');
-      expect(root.textContent).toContain('Na faixa ideal');
     });
 
     it('o X fecha o gráfico (vira card com o valor) e tocar no card abre de novo', async () => {
       await settle();
+      await open('Peso');
       closeButton('Peso')?.click();
       await settle();
       const root = fixture.nativeElement as HTMLElement;
 
-      expect(root.querySelectorAll('app-measure-chart').length).toBe(1);
+      expect(root.querySelectorAll('app-measure-chart').length).toBe(0);
       const face = Array.from(root.querySelectorAll<HTMLButtonElement>('button.tiles__face')).find(b =>
         b.textContent.includes('Peso'),
       );
@@ -247,7 +260,7 @@ describe('ClinicalTilesComponent', () => {
       face?.click();
       await settle();
 
-      expect(root.querySelectorAll('app-measure-chart').length).toBe(2);
+      expect(root.querySelectorAll('app-measure-chart').length).toBe(1);
     });
 
     it('sem dados de Peso/IMC os cards não aparecem', async () => {
@@ -267,11 +280,37 @@ describe('ClinicalTilesComponent', () => {
 
       face?.click();
       await settle();
-      const section = (fixture.nativeElement as HTMLElement).querySelectorAll('app-measure-chart .trend')[2];
+      const section = (fixture.nativeElement as HTMLElement).querySelectorAll('app-measure-chart .trend')[0];
       const last = section.lastElementChild as HTMLElement;
 
       expect(last.className).toContain('tiles__status');
       expect(last.textContent).toContain('Limítrofe');
+    });
+
+    it('NRS-2002, GLIM e SARC-F sem valor são atalhos tracejados que pedem o cadastro do dado', async () => {
+      const asked: string[] = [];
+
+      fixture.componentInstance.shortcut.subscribe(t => asked.push(t));
+      await settle();
+      const buttons = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button.tiles__shortcut'),
+      );
+
+      expect(buttons.map(b => b.textContent.trim())).toEqual(['+ NRS-2002', '+ GLIM', '+ SARC-F']);
+      buttons[1].click();
+
+      expect(asked).toEqual(['GLIM']);
+    });
+
+    it('dispositivo "Não tem" aparece por extenso, sem legenda', async () => {
+      source.assessment = { ...source.assessment, device: 'NONE' };
+      await settle();
+      const device = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="clinical-tile"]'),
+      ).find(t => t.textContent.includes('Dispositivo'));
+
+      expect(device?.textContent).toContain('Não tem');
+      expect(device?.textContent).not.toContain('NONE');
     });
   });
 });

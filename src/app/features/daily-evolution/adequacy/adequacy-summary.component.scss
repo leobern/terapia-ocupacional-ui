@@ -67,12 +67,11 @@
   @include typography.body-md;
 }
 
-.adequacy__hint {
-  margin: 0;
+// Aviso de informação centralizado no card: mesmo espaço em cima, embaixo e nas laterais.
+.adequacy__notice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
   padding: tokens.$space-16;
-  border-radius: tokens.$radius-sm;
-  background: tokens.c(surface-2);
-  color: tokens.c(content-1);
-
-  @include typography.body-md;
 }
