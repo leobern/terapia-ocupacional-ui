@@ -70,6 +70,14 @@ describe('ApiClinicalAssessmentSource', () => {
     expect(await result).toEqual({ device: '', heightCm: null, items: [], tnType: '', weightKg: null });
   });
 
+  it('o servidor omite peso, altura e peso anterior quando nulos: vira nulo e a avaliação vazia não conta como preenchida', () => {
+    const empty = toClinicalAssessment({ device: '', items: [], tnType: '' });
+
+    expect(empty.weightKg).toBeNull();
+    expect(empty.heightCm).toBeNull();
+    expect('previousWeight' in empty).toBeFalse();
+  });
+
   it('toClinicalAssessment mantém fixed só quando verdadeiro', () => {
     const base = { device: '', heightCm: null, previousWeight: null, tnType: '', weightKg: null };
     const item = { id: 'a', ranges: [], title: 'A', unit: '', value: '1' };

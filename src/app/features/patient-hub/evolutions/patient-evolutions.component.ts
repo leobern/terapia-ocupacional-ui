@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input, output, signal, untracked } from '@angular/core';
 
 import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
+import { EmptyCardComponent } from '../../../shared/components/empty-card/empty-card.component';
 import { PhIconComponent } from '../../../shared/icons/ph-icon/ph-icon.component';
 import { NOW } from '../../home/professional-profile';
 import { DailyEvolutionDay, DailyEvolutionSource } from '../daily-record/daily-evolution-source';
@@ -15,6 +16,7 @@ import {
 type LoadState = 'loading' | 'ready' | 'error';
 
 export const EVOLUTIONS_EMPTY_TEXT = 'Nenhuma evolução registrada neste dia.';
+export const EVOLUTIONS_INVITE_TEXT = 'Toque aqui e insira a evolução.';
 export const EVOLUTIONS_LOAD_FAILED_HINT = 'Não foi possível carregar a evolução. Tente novamente em instantes.';
 
 interface EvolutionEntry {
@@ -37,7 +39,7 @@ interface EvolutionEntry {
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AvatarComponent, PhIconComponent],
+  imports: [AvatarComponent, EmptyCardComponent, PhIconComponent],
   selector: 'app-patient-evolutions',
   styleUrl: './patient-evolutions.component.scss',
   templateUrl: './patient-evolutions.component.html',
@@ -48,10 +50,15 @@ export class PatientEvolutionsComponent {
   readonly day = input.required<Date>();
   /** Muda quando o Registro diário grava: as evoluções são lidas de novo. */
   readonly refreshKey = input(0);
+  /** Dia anterior: o card só informa que não há registro, sem convidar a cadastrar. */
+  readonly readOnly = input(false);
+  /** Tocou no estado vazio para registrar a evolução do dia. */
+  readonly create = output();
 
   protected readonly state = signal<LoadState>('loading');
   protected readonly entries = signal<readonly EvolutionEntry[]>([]);
   protected readonly emptyText = EVOLUTIONS_EMPTY_TEXT;
+  protected readonly inviteText = EVOLUTIONS_INVITE_TEXT;
   protected readonly loadFailedHint = EVOLUTIONS_LOAD_FAILED_HINT;
 
   private readonly source = inject(DailyEvolutionSource);

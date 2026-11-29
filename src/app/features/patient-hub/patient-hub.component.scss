@@ -70,10 +70,6 @@ $hub-three-columns: 1100px;
 }
 
 @container hub (width >= #{$hub-two-columns}) {
-  .hub__bed {
-    min-height: 40px;
-  }
-
   .hub__grid {
     display: grid;
     /* stylelint-disable declaration-block-no-redundant-longhand-properties -- a forma curta é inválida no Chrome com repeat() */
@@ -232,6 +228,26 @@ $hub-three-columns: 1100px;
   color: tokens.c(content-3);
 
   @include typography.label-md;
+}
+
+// No desktop a legenda "Ala · Leito" tem a altura (40px) e o centro do título de seção ao lado, para os cards das
+// colunas começarem sempre na mesma linha (Thiago, 2026-11-29). Vem depois da base para valer sobre ela.
+@container hub (width >= #{$hub-two-columns}) {
+  .hub__bed {
+    min-height: 40px;
+  }
+}
+
+// Estado vazio da avaliação clínica: acompanha a altura da coluna do paciente (do card do nome ao fim do Diagnóstico).
+@container hub (width >= #{$hub-three-columns}) {
+  .hub__group--fill {
+    flex: 1 1 auto;
+  }
+
+  .hub__fill {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
 }
 
 .hub__identity {

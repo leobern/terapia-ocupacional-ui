@@ -188,7 +188,10 @@
           <div class="hub__col">
             @if (showClinical() && profile(); as p) {
               <!-- Figma 4608:4941: Avaliação clínica = gráficos de Peso e IMC + cards de avaliação em um só card. -->
-              <div class="hub__group hub__o-3">
+              <div
+                class="hub__group hub__o-3"
+                [class.hub__group--fill]="!clinicalFilled()"
+              >
                 @if (clinicalFilled()) {
                   <app-section-header
                     title="Avaliação clínica"
@@ -214,6 +217,9 @@
                 } @else {
                   <app-section-header title="Avaliação clínica" />
                   <app-empty-card
+                    class="hub__fill"
+                    illustration="clinical"
+                    [fill]="true"
                     [text]="
                       readOnly()
                         ? noRecordText
@@ -311,7 +317,9 @@
                 <app-patient-evolutions
                   [patientId]="p.id"
                   [day]="day()"
+                  [readOnly]="readOnly()"
                   [refreshKey]="evolutionsVersion()"
+                  (create)="editDailyRecord()"
                 />
               </div>
               <!-- Mensagens do paciente: abaixo das Evoluções, com rolagem própria; "+" abre o cadastro na sidebar conversacional. -->

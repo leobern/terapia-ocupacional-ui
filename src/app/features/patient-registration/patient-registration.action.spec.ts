@@ -109,7 +109,7 @@ describe('PatientRegistrationAction (US-002-1-02)', () => {
     assistant.ask('não');
     await settle();
 
-    expect(navigate).toHaveBeenCalledWith(['/patients', 42], { queryParams: { avaliar: '1' } });
+    expect(navigate).toHaveBeenCalledWith(['/patients', 42]);
   });
 
   it('scenario 1: collects name, birth date and sex and creates the patient (MSG-04)', async () => {
