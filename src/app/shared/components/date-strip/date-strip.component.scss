@@ -8,17 +8,32 @@
   width: 100%;
 }
 
-// No cabeçalho (Figma 4772:25062): faixa de 250px (3 dias) mais o botão de calendário de 48px e o espaço de 8px.
+// No cabeçalho (Figma 4772:25062): faixa de 250px (3 dias) mais o botão de calendário de 48px e o espaço de 4px.
 :host(.date-strip--header) {
   flex: none;
-  width: 306px;
+  width: 302px;
 }
 
-// Botão de calendário à esquerda da faixa (Figma 4870:19576), a 8px.
+// Faixa + botão de calendário à direita (Figma v2/DateStrip 4598:1613), gap 4.
 .date-bar {
   display: flex;
-  gap: tokens.$space-8;
+  gap: tokens.$space-4;
   align-items: center;
+}
+
+.date-bar__calendar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 1px solid tokens.c(border);
+  border-radius: tokens.$radius-pill;
+  background: tokens.c(surface);
+  color: tokens.c(primary);
+  cursor: pointer;
 }
 
 // Calendário aberto sob a faixa, alinhado à esquerda; no mobile ocupa a largura da coluna.
@@ -38,7 +53,7 @@
   align-items: center;
   justify-content: space-between;
   height: 56px;
-  padding: 0 1px;
+  padding: 0;
   border: 1px solid tokens.c(border);
   border-radius: tokens.$radius-md;
   background: tokens.c(surface);
@@ -57,6 +72,7 @@
 
 .date-strip__arrow {
   flex: none;
+  color: tokens.c(primary);
   width: 40px;
   height: 40px;
   padding: 0;
@@ -75,7 +91,8 @@
   width: 48px;
   height: 60px;
   padding: 0;
-  border-radius: tokens.$radius-sm;
+  border: 1px solid transparent;
+  border-radius: tokens.$radius-xs;
 
   .date-strip__weekday {
     font-size: 12px;
@@ -90,6 +107,7 @@
 
 // Dia selecionado em azul (secondary) quando é hoje.
 .date-strip__day--selected {
+  border-color: tokens.c(secondary);
   background: tokens.c(secondary);
 
   .date-strip__weekday,
@@ -100,6 +118,7 @@
 
 // Ao voltar no tempo o selecionado fica cinza (state/disabled) e o texto esmaece (content-4).
 .date-strip__day--selected.date-strip__day--past {
+  border-color: tokens.c(state-disabled);
   background: tokens.c(state-disabled);
 
   .date-strip__weekday,
@@ -111,6 +130,7 @@
 // Atalho "Hoje →": azul, com a seta que leva direto a hoje.
 .date-strip__day--today {
   gap: 2px;
+  border-color: tokens.c(secondary);
   background: tokens.c(secondary);
   color: tokens.c(content-6);
 

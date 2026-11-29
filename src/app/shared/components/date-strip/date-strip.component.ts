@@ -13,7 +13,6 @@ import {
 
 import { PhIconComponent } from '../../icons/ph-icon/ph-icon.component';
 import { CalendarPopoverComponent } from '../calendar-popover/calendar-popover.component';
-import { IconButtonComponent } from '../icon-button/icon-button.component';
 
 export interface DateStripDay {
   readonly date: Date;
@@ -72,7 +71,7 @@ function diffDays(a: Date, b: Date): number {
  * - **Outras:** ao voltar no tempo, o destaque anda para trás e fica **cinza**; a última casa vira "Hoje →" (azul) e
  *   leva direto a hoje. A janela só rola quando o destaque chega a uma extremidade.
  *
- * O botão de calendário à esquerda (Figma 4870:19576) abre o `app-calendar-popover` sob a faixa; escolher um dia fecha o
+ * O botão de calendário à direita (Figma 4915:22340) abre o `app-calendar-popover` sob a faixa; escolher um dia fecha o
  * calendário e emite a data, como os dias da faixa. O componente apenas emite a escolha; a regra de data retroativa é
  * do consumidor.
  */
@@ -83,7 +82,7 @@ function diffDays(a: Date, b: Date): number {
     '(document:keydown.escape)': 'closeCalendar()',
     '[class.date-strip--header]': "variant() === 'header'",
   },
-  imports: [CalendarPopoverComponent, IconButtonComponent, PhIconComponent],
+  imports: [CalendarPopoverComponent, PhIconComponent],
   selector: 'app-date-strip',
   styleUrl: './date-strip.component.scss',
   templateUrl: './date-strip.component.html',

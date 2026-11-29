@@ -1,12 +1,4 @@
 <div class="date-bar">
-  <app-icon-button
-    kind="primary"
-    appearance="tonal"
-    icon="calendar-blank"
-    ariaLabel="Abrir calendário"
-    [ariaExpanded]="calendarOpen()"
-    (click)="toggleCalendar()"
-  />
   <div class="date-strip" role="group" aria-label="Datas">
     <button
       type="button"
@@ -53,6 +45,16 @@
       <ph-icon name="caret-right" [size]="24" />
     </button>
   </div>
+  <!-- Figma v2/IconButton · calendário (4915:22340): 48px, surface, borda, pill; à direita da faixa, a 4px. -->
+  <button
+    type="button"
+    class="date-bar__calendar"
+    aria-label="Abrir calendário"
+    [attr.aria-expanded]="calendarOpen()"
+    (click)="toggleCalendar()"
+  >
+    <ph-icon name="calendar-blank" [size]="24" />
+  </button>
 </div>
 @if (calendarOpen()) {
   <div class="date-calendar">
