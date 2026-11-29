@@ -110,8 +110,7 @@ describe('DateStripComponent', () => {
   });
 
   describe('calendário (Figma 4870:19576)', () => {
-    const calendarButton = (): HTMLButtonElement =>
-      root().querySelector('.date-bar app-icon-button button') as HTMLButtonElement;
+    const calendarButton = (): HTMLButtonElement => root().querySelector('.date-bar__calendar') as HTMLButtonElement;
     const popover = (): HTMLElement | null => root().querySelector('app-calendar-popover');
 
     it('o botão à esquerda abre e fecha o calendário', () => {
