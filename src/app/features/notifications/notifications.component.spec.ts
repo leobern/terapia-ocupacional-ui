@@ -483,6 +483,71 @@ describe('NotificationsComponent', () => {
     });
   });
 
+  async function openCards(items: Notification[]): Promise<HTMLElement[]> {
+    await configureStore({ status: 'success', pendingItems: items });
+    createComponent();
+    // eslint-disable-next-line jasmine/no-unsafe-spy
+    spyOn(router, 'navigate').and.resolveTo(true);
+
+    return Array.from(fixture.nativeElement.querySelectorAll('app-card-notify')) as HTMLElement[];
+  }
+
+  // --- Tarefas do paciente cadastrado (Thiago, 2026-11-29) ---
+
+  describe('tarefas do paciente', () => {
+    const task = (
+      id: number,
+      kind: 'clinical_assessment' | 'evolution' | 'prescription',
+      overdue = false,
+    ): Notification =>
+      notification(id, {
+        author: undefined,
+        description: `Tarefa ${kind}`,
+        mentioned: undefined,
+        overdue,
+        patient: { id: 106, name: 'Maria Souza' },
+        task: kind,
+        type: 'patient_task',
+      });
+
+    it('o título é a ação, a legenda diz que é tarefa do hospital e o paciente aparece', async () => {
+      const cards = await openCards([task(1, 'clinical_assessment'), task(2, 'evolution'), task(3, 'prescription')]);
+
+      expect(cards.map(c => c.querySelector('.card-notify__name')?.textContent?.trim())).toEqual([
+        'Avaliação clínica',
+        'Evolução',
+        'Prescrição',
+      ]);
+
+      expect(cards[0].querySelector('.card-notify__specialty')?.textContent).toContain('Tarefa do hospital');
+      expect(cards[0].querySelector('.card-notify__kind-label')?.textContent?.trim()).toBe('Tarefa do paciente');
+      expect(cards[0].querySelector('.card-notify__patient-name')?.textContent?.trim()).toBe('Maria Souza');
+    });
+
+    it('não se responde nem se resolve à mão: sai sozinha quando a ação é registrada', async () => {
+      const [card] = await openCards([task(1, 'evolution')]);
+
+      expect(card.querySelector('[aria-label="Resolver"]')).toBeNull();
+      expect(card.querySelector('.card-notify__action')).toBeNull();
+    });
+
+    it('vencida ganha o destaque e o texto "Vencida"; a do dia não', async () => {
+      const cards = await openCards([task(1, 'evolution', true), task(2, 'prescription', false)]);
+
+      expect(cards[0].querySelector('.card-notify--overdue')).not.toBeNull();
+      expect(cards[0].querySelector('.card-notify__kind-label--overdue')?.textContent?.trim()).toBe('Vencida');
+      expect(cards[1].querySelector('.card-notify--overdue')).toBeNull();
+    });
+
+    it('tocar na tarefa leva ao paciente', async () => {
+      const [card] = await openCards([task(1, 'clinical_assessment')]);
+
+      (card.querySelector('.card-notify') as HTMLElement).click();
+
+      expect(router.navigate).toHaveBeenCalledWith(['/patients', 106]);
+    });
+  });
+
   // --- US-001-2-03: mudança de status do vínculo com o hospital ---
 
   describe('mudança de status de vínculo', () => {
@@ -501,17 +566,8 @@ describe('NotificationsComponent', () => {
         type: 'hospital_link_status_change',
       });
 
-    async function open(items: Notification[]): Promise<HTMLElement[]> {
-      await configureStore({ status: 'success', pendingItems: items });
-      createComponent();
-      // eslint-disable-next-line jasmine/no-unsafe-spy
-      spyOn(router, 'navigate').and.resolveTo(true);
-
-      return Array.from(fixture.nativeElement.querySelectorAll('app-card-notify')) as HTMLElement[];
-    }
-
     it('card identifica o hospital e mostra o status em texto, sem paciente nem resolver', async () => {
-      const cards = await open([link(1, 'approved'), link(2, 'rejected'), link(3, 'revoked')]);
+      const cards = await openCards([link(1, 'approved'), link(2, 'rejected'), link(3, 'revoked')]);
 
       expect(cards.map(c => c.querySelector('.card-notify__name')?.textContent?.trim())).toEqual([
         'Hospital Vila Nova Star',
@@ -533,7 +589,7 @@ describe('NotificationsComponent', () => {
     });
 
     it('aprovado: seleciona o hospital e abre o Painel (Home)', async () => {
-      const cards = await open([link(1, 'approved')]);
+      const cards = await openCards([link(1, 'approved')]);
       const context = TestBed.inject(HospitalContextService);
 
       spyOn(context, 'select');
@@ -545,7 +601,7 @@ describe('NotificationsComponent', () => {
     });
 
     it('aprovado em hospital ainda não carregado: recarrega os vínculos antes de selecionar', async () => {
-      await open([link(1, 'approved', 7)]);
+      await openCards([link(1, 'approved', 7)]);
       const context = TestBed.inject(HospitalContextService);
 
       spyOn(context, 'load').and.resolveTo();
@@ -561,7 +617,7 @@ describe('NotificationsComponent', () => {
 
     it('tolera aviso sem respostas, sem hospital e sem status', async () => {
       const bare = { ...link(1, 'approved'), hospital: undefined, linkStatus: undefined, replies: undefined };
-      const cards = await open([bare as unknown as Notification]);
+      const cards = await openCards([bare as unknown as Notification]);
 
       expect(cards[0].querySelector('.card-notify__name')?.textContent?.trim()).toBe('');
       expect(fixture.componentInstance.isParticipant(bare as unknown as Notification)).toBeFalse();
@@ -573,7 +629,7 @@ describe('NotificationsComponent', () => {
     });
 
     it('mensagem de paciente sem respostas informadas não quebra o card', async () => {
-      const cards = await open([{ ...notification(5), replies: undefined } as unknown as Notification]);
+      const cards = await openCards([{ ...notification(5), replies: undefined } as unknown as Notification]);
 
       expect(cards.length).toBe(1);
       expect(
@@ -582,7 +638,7 @@ describe('NotificationsComponent', () => {
     });
 
     it('mensagem sem autor mostra subtítulo vazio e toque vai ao paciente', async () => {
-      const cards = await open([notification(6, { author: undefined })]);
+      const cards = await openCards([notification(6, { author: undefined })]);
 
       expect(cards[0].querySelector('.card-notify__name')?.textContent?.trim()).toBe('');
       (cards[0].querySelector('article') as HTMLElement).click();
@@ -592,7 +648,7 @@ describe('NotificationsComponent', () => {
 
     for (const status of ['rejected', 'revoked'] as const) {
       it(`${status}: abre a tela de vínculos`, async () => {
-        const cards = await open([link(1, status)]);
+        const cards = await openCards([link(1, status)]);
 
         (cards[0].querySelector('article') as HTMLElement).click();
         await fixture.whenStable();

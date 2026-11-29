@@ -50,7 +50,7 @@ import { AnnouncementAssistant } from './assistant/announcement-assistant';
 import { NotificationSectionTitleComponent } from './components/notification-section-title/notification-section-title.component';
 import { type ComunicadoRecipientSpec, ComunicadosApiService } from './data-access/comunicados-api.service';
 import { NotificationsRepository } from './data-access/notifications-repository.service';
-import { Notification, NotificationType } from './notifications.models';
+import { Notification, NotificationTask, NotificationType } from './notifications.models';
 import { NotificationsActions } from './state/notifications.actions';
 import {
   selectActiveTab,
@@ -88,7 +88,15 @@ const KIND_LABELS: Record<NotificationType, string> = {
   hospital_link_status_change: 'Vínculo com hospital',
   internal_notice: 'Comunicado interno',
   patient_message: 'Mensagem de paciente',
+  patient_task: 'Tarefa do paciente',
   reevaluation_pending: 'Pendência de reavaliação',
+};
+
+/** Nome da tarefa em texto (a ação que ela pede). */
+const TASK_LABELS: Record<NotificationTask, string> = {
+  clinical_assessment: 'Avaliação clínica',
+  evolution: 'Evolução',
+  prescription: 'Prescrição',
 };
 
 /**
@@ -325,6 +333,11 @@ export class NotificationsComponent implements OnDestroy {
     return this.expandedIds().has(id) || this.answeringId() === id || !!this.drafts()[id];
   }
 
+  /** Tarefa do paciente: só leitura (sem responder nem resolver); o toque leva ao paciente. */
+  isTask(notification: Notification): boolean {
+    return notification.type === 'patient_task';
+  }
+
   /** `type` a passar para `app-card-notify` — usado no template para as 2 seções. */
   kindLabel(type: NotificationType): string {
     return KIND_LABELS[type];
@@ -377,7 +390,8 @@ export class NotificationsComponent implements OnDestroy {
    * Mudança de status de vínculo hospitalar é aviso do sistema: não aceita resposta.
    */
   isParticipant(notification: Notification): boolean {
-    return notification.type !== 'hospital_link_status_change';
+    // Vínculo é aviso do sistema e a tarefa sai sozinha quando a ação é registrada: nenhum dos dois se resolve à mão.
+    return notification.type !== 'hospital_link_status_change' && notification.type !== 'patient_task';
   }
 
   /** Botão ✓ do card (Figma v2/NotificationThread): marca como resolvida. */
@@ -460,11 +474,19 @@ export class NotificationsComponent implements OnDestroy {
 
   /** Nome exibido no cabeçalho do card: o hospital, nas mudanças de vínculo (RN02); senão o autor. */
   protected cardName(notification: Notification): string {
+    if (notification.type === 'patient_task' && notification.task) {
+      return TASK_LABELS[notification.task];
+    }
+
     return notification.hospital?.name ?? notification.author?.name ?? '';
   }
 
   /** Linha abaixo do nome: o status do vínculo em texto (nunca só cor); senão a especialidade do autor. */
   protected cardSubtitle(notification: Notification): string {
+    if (notification.type === 'patient_task') {
+      return 'Tarefa do hospital';
+    }
+
     return notification.linkStatus
       ? this.i18n.t(`notifications.linkStatus.${notification.linkStatus}`)
       : (notification.author?.specialty ?? '');

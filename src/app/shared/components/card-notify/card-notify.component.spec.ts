@@ -387,4 +387,18 @@ describe('CardNotifyComponent', () => {
       expect(el().querySelector('.card-notify__reply--writing .card-notify__draft-label')).toBeNull();
     });
   });
+
+  it('vencida e ainda pendente ganha contorno de alerta; resolvida não', async () => {
+    await createWith({});
+    fixture.componentRef.setInput('type', 'detail');
+    fixture.componentRef.setInput('overdue', true);
+    fixture.detectChanges();
+    const root = (): HTMLElement => fixture.nativeElement.querySelector('article');
+
+    expect(root().classList).toContain('card-notify--overdue');
+    fixture.componentRef.setInput('resolved', true);
+    fixture.detectChanges();
+
+    expect(root().classList).not.toContain('card-notify--overdue');
+  });
 });

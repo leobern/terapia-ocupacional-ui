@@ -44,6 +44,13 @@
   cursor: default;
 }
 
+// Vencida (ainda pendente): contorno e fundo de alerta para se destacar na lista (Thiago, 2026-11-29); o texto
+// "Vencida" continua, a cor nunca é o único sinal.
+.card-notify--overdue {
+  border: 2px solid tokens.c(comm-alert);
+  background: color-mix(in srgb, tokens.c(comm-alert) 8%, tokens.c(surface));
+}
+
 .card-notify--resolved {
   background: tokens.c(surface-2);
 }
