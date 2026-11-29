@@ -68,6 +68,8 @@ export class CalendarPopoverComponent {
   readonly selected = input.required<Date>();
   /** Última data selecionável (hoje, por padrão). */
   readonly maxDate = input<Date>(new Date());
+  /** Primeiro dia com dados: dias antes dele ficam desabilitados e o mês/ano só viram seleção quando há mais de um. */
+  readonly minDate = input<Date | null>(null);
   /** Dias com pendências (`aaaa-mm-dd`); só quando informado aparece o ponto vermelho e a legenda. */
   readonly pendingDates = input<readonly string[] | null>(null);
 
@@ -82,12 +84,45 @@ export class CalendarPopoverComponent {
   protected readonly year = computed(() => this.shown().getFullYear());
   protected readonly showLegend = computed(() => this.pendingDates() !== null);
 
+  /** Mais de um mês de dados: só então o mês vira seleção (senão é só o nome). */
+  protected readonly multiMonth = computed(() => {
+    const min = this.minDate();
+    const max = startOfDay(this.maxDate());
+
+    return min === null || min.getFullYear() !== max.getFullYear() || min.getMonth() !== max.getMonth();
+  });
+
+  /** Mais de um ano de dados: só então o ano aparece (e vira seleção). */
+  protected readonly multiYear = computed(() => {
+    const min = this.minDate();
+
+    return min === null || min.getFullYear() !== startOfDay(this.maxDate()).getFullYear();
+  });
+
+  protected readonly canPrevMonth = computed(() => {
+    const min = this.minDate();
+    const shown = this.shown();
+
+    return (
+      min === null ||
+      shown.getFullYear() > min.getFullYear() ||
+      (shown.getFullYear() === min.getFullYear() && shown.getMonth() > min.getMonth())
+    );
+  });
+
+  protected readonly canPrevYear = computed(() => {
+    const min = this.minDate();
+
+    return min === null || this.year() > min.getFullYear();
+  });
+
   protected readonly cells = computed<readonly (CalendarCell | null)[]>(() => {
     const shown = this.shown();
     const first = shown.getDay();
     const total = new Date(shown.getFullYear(), shown.getMonth() + 1, 0).getDate();
     const selected = calendarDayKey(this.selected());
     const max = startOfDay(this.maxDate());
+    const min = this.minDate() === null ? null : startOfDay(this.minDate() as Date);
     const pending = new Set(this.pendingDates() ?? []);
     const cells: (CalendarCell | null)[] = Array.from({ length: first }, () => null);
 
@@ -98,7 +133,7 @@ export class CalendarPopoverComponent {
       cells.push({
         date,
         day,
-        disabled: date.getTime() > max.getTime(),
+        disabled: date.getTime() > max.getTime() || (min !== null && date.getTime() < min.getTime()),
         key,
         label: `${day} de ${MONTHS[shown.getMonth()]} de ${shown.getFullYear()}`,
         pending: pending.has(key),
@@ -117,8 +152,13 @@ export class CalendarPopoverComponent {
     const max = startOfDay(this.maxDate());
     const year = this.year();
 
+    const min = this.minDate();
+
     return MONTHS_SHORT.map((name, index) => ({
-      disabled: year > max.getFullYear() || (year === max.getFullYear() && index > max.getMonth()),
+      disabled:
+        year > max.getFullYear() ||
+        (year === max.getFullYear() && index > max.getMonth()) ||
+        (min !== null && (year < min.getFullYear() || (year === min.getFullYear() && index < min.getMonth()))),
       index,
       name,
       selected: year === this.selected().getFullYear() && index === this.selected().getMonth(),
@@ -138,14 +178,14 @@ export class CalendarPopoverComponent {
   protected readonly canNextYear = computed(() => this.year() < startOfDay(this.maxDate()).getFullYear());
 
   protected shiftMonth(offset: number): void {
-    if (offset > 0 && !this.canNextMonth()) {
+    if ((offset > 0 && !this.canNextMonth()) || (offset < 0 && !this.canPrevMonth())) {
       return;
     }
     this.shown.update(current => new Date(current.getFullYear(), current.getMonth() + offset, 1));
   }
 
   protected shiftYear(offset: number): void {
-    if (offset > 0 && !this.canNextYear()) {
+    if ((offset > 0 && !this.canNextYear()) || (offset < 0 && !this.canPrevYear())) {
       return;
     }
     this.shown.update(current => new Date(current.getFullYear() + offset, current.getMonth(), 1));

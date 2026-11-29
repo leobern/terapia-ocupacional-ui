@@ -5,29 +5,38 @@
         type="button"
         class="calendar__arrow"
         aria-label="Mês anterior"
+        [disabled]="!canPrevMonth()"
         (click)="shiftMonth(-1)"
       >
         <ph-icon name="caret-left" [size]="24" />
       </button>
       <span class="calendar__spacer"></span>
-      <button
-        type="button"
-        class="calendar__select"
-        aria-label="Escolher o mês"
-        (click)="openMonths()"
-      >
-        {{ monthName() }}
-        <ph-icon name="caret-down" [size]="16" />
-      </button>
-      <button
-        type="button"
-        class="calendar__select"
-        aria-label="Escolher o ano"
-        (click)="openMonths()"
-      >
-        {{ year() }}
-        <ph-icon name="caret-down" [size]="16" />
-      </button>
+      @if (multiMonth()) {
+        <button
+          type="button"
+          class="calendar__select"
+          aria-label="Escolher o mês"
+          (click)="openMonths()"
+        >
+          {{ monthName() }}
+          <ph-icon name="caret-down" [size]="16" />
+        </button>
+      } @else {
+        <span class="calendar__select calendar__select--static">{{
+          monthName()
+        }}</span>
+      }
+      @if (multiYear()) {
+        <button
+          type="button"
+          class="calendar__select"
+          aria-label="Escolher o ano"
+          (click)="openMonths()"
+        >
+          {{ year() }}
+          <ph-icon name="caret-down" [size]="16" />
+        </button>
+      }
       <span class="calendar__spacer"></span>
       <button
         type="button"
@@ -87,6 +96,7 @@
         type="button"
         class="calendar__arrow"
         aria-label="Ano anterior"
+        [disabled]="!canPrevYear()"
         (click)="shiftYear(-1)"
       >
         <ph-icon name="caret-left" [size]="24" />

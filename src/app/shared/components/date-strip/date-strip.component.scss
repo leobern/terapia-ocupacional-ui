@@ -21,6 +21,16 @@
   align-items: center;
 }
 
+// Faixa curta: encolhe ao conteúdo (alinhada à esquerda) e cresce com os dias; o `.date-strip` perde o flex:1.
+.date-bar--growing {
+  width: fit-content;
+
+  .date-strip {
+    flex: 0 0 auto;
+    gap: tokens.$space-4;
+  }
+}
+
 .date-bar__calendar {
   display: inline-flex;
   flex: none;

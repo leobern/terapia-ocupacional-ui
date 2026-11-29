@@ -12,6 +12,7 @@ export interface PacienteDetalheDto {
   readonly id: number;
   readonly fullName: string;
   readonly birthDate: string;
+  readonly createdAt?: string;
   readonly responsibleDoctor?: {
     readonly name: string;
     readonly specialty?: string | null;
@@ -41,6 +42,7 @@ export function toHubProfile(dto: PacienteDetalheDto): PatientHubProfile {
     birthDate: dto.birthDate,
     id: String(dto.id),
     name: dto.fullName,
+    ...(dto.createdAt ? { registeredAt: dto.createdAt.slice(0, 10) } : {}),
     responsibleDoctor: dto.responsibleDoctor
       ? {
           name: dto.responsibleDoctor.name,

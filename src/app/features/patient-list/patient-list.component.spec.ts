@@ -214,8 +214,11 @@ describe('PatientListComponent', () => {
 
     source.loadCensus = (_?: number, day?: Date): Promise<readonly CensusPatient[]> => {
       days.push(day as Date);
+      const started = new Date(Date.now() - 5 * 86_400_000);
+      const startIso = `${String(started.getFullYear())}-${String(started.getMonth() + 1).padStart(2, '0')}-${String(started.getDate()).padStart(2, '0')}`;
 
-      return Promise.resolve(census(1));
+      // Com início de terapia há 5 dias a faixa já tem dias anteriores para voltar.
+      return Promise.resolve(census(1).map(p => ({ ...p, therapyStartDate: startIso })));
     };
     await create();
 

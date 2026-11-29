@@ -35,6 +35,7 @@ export class ProvisionalPatientHubSource extends PatientHubSource {
             birthDate: found.birthDate,
             id: found.id,
             name: found.name,
+            ...(found.therapyStartDate ? { registeredAt: found.therapyStartDate } : {}),
             // Exemplo do modo local (sem API): o médico real vem do cadastro do paciente.
             responsibleDoctor: { name: 'Wanderson Romualdo', phone: null, specialty: 'Nutrologia' },
             therapy: found.therapy,
