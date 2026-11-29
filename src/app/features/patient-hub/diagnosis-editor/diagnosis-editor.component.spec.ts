@@ -307,6 +307,15 @@ describe('DiagnosisEditorComponent', () => {
       await settle();
     };
     const open = (): Promise<void> => click('.dx__person--button');
+    const pickSpecialty = async (typed: string, option: string): Promise<void> => {
+      await fill('dx-doctor-specialty', typed);
+      const choice = Array.from(root().querySelectorAll<HTMLButtonElement>('.combo__option')).find(
+        b => b.textContent.trim() === option,
+      );
+
+      choice?.click();
+      await settle();
+    };
     const labelled = (label: string): HTMLButtonElement | undefined =>
       Array.from(root().querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent.includes(label));
 
@@ -334,7 +343,10 @@ describe('DiagnosisEditorComponent', () => {
       search.dispatchEvent(new Event('input'));
       await settle();
 
-      expect(text()).toContain('Nenhum médico encontrado.');
+      // Sem resultado não há legenda: só o botão "Cadastrar novo médico" ao lado da busca.
+      expect(text()).not.toContain('Nenhum médico encontrado.');
+      expect(root().querySelectorAll('.dx__option').length).toBe(0);
+      expect(root().querySelector('.dx__search-row app-button')).not.toBeNull();
     });
 
     it('escolher um médico troca no servidor, atualiza o card e avisa a tela', async () => {
@@ -372,7 +384,7 @@ describe('DiagnosisEditorComponent', () => {
       await labelled('Cadastrar novo médico')?.click();
       await settle();
       await fill('dx-doctor-name', 'Carla Dias');
-      await fill('dx-doctor-specialty', 'Nefrologia');
+      await pickSpecialty('nefro', 'Nefrologia');
       await fill('dx-doctor-phone', '(11) 98888-7777');
       await labelled('Cadastrar e escolher')?.click();
       await settle();
@@ -381,6 +393,35 @@ describe('DiagnosisEditorComponent', () => {
       expect(doctors.assigned).toEqual([['p1', 3]]);
       expect(root().querySelector('.dx__name')?.textContent).toBe('Carla Dias');
       expect(root().querySelector('.dx__role')?.textContent).toBe('Nefrologia');
+    });
+
+    it('"Cadastrar novo médico" já traz o nome digitado na busca', async () => {
+      await open();
+      const search = root().querySelector<HTMLInputElement>('app-search-field input') as HTMLInputElement;
+
+      search.value = 'Carla Dias';
+      search.dispatchEvent(new Event('input'));
+      await settle();
+      await labelled('Cadastrar novo médico')?.click();
+      await settle();
+
+      expect((root().querySelector('#dx-doctor-name') as HTMLInputElement).value).toBe('Carla Dias');
+      // O botão sai da linha da busca enquanto o cadastro está aberto.
+      expect(root().querySelector('.dx__search-row app-button')).toBeNull();
+    });
+
+    it('a especialidade só vale escolhida da lista (digitar de novo limpa); sem ela o cadastro avisa', async () => {
+      await open();
+      await labelled('Cadastrar novo médico')?.click();
+      await settle();
+      await fill('dx-doctor-name', 'Carla Dias');
+      await fill('dx-doctor-phone', '11988887777');
+      await fill('dx-doctor-specialty', 'nefro');
+      await labelled('Cadastrar e escolher')?.click();
+      await settle();
+
+      expect(text()).toContain(DOCTOR_FIELDS_HINT);
+      expect(doctors.created).toEqual([]);
     });
 
     it('cadastro com campo faltando avisa e não chama o servidor; Cancelar volta à lista', async () => {
@@ -405,7 +446,7 @@ describe('DiagnosisEditorComponent', () => {
       await labelled('Cadastrar novo médico')?.click();
       await settle();
       await fill('dx-doctor-name', 'Carla Dias');
-      await fill('dx-doctor-specialty', 'Nefrologia');
+      await pickSpecialty('nefro', 'Nefrologia');
       await fill('dx-doctor-phone', '11988887777');
       await labelled('Cadastrar e escolher')?.click();
       await settle();

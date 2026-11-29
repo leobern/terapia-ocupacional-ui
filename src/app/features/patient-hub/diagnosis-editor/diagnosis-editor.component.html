@@ -36,11 +36,23 @@
 
     @if (picking()) {
       <div class="dx__picker">
-        <app-search-field
-          placeholder="Buscar médico"
-          ariaLabel="Buscar médico"
-          [(value)]="query"
-        />
+        <div class="dx__search-row">
+          <app-search-field
+            class="dx__search"
+            placeholder="Buscar médico"
+            ariaLabel="Buscar médico"
+            [(value)]="query"
+          />
+          @if (!registering()) {
+            <app-button
+              label="Cadastrar novo médico"
+              size="md"
+              appearance="outlined"
+              iconLeft="plus"
+              (click)="startRegistering()"
+            />
+          }
+        </div>
         <ul class="dx__list" aria-label="Médicos">
           @for (doctor of visibleDoctors(); track doctor.id) {
             <li>
@@ -49,8 +61,6 @@
                 <span class="dx__role">{{ doctor.specialty ?? 'Médico' }}</span>
               </button>
             </li>
-          } @empty {
-            <li class="dx__empty">Nenhum médico encontrado.</li>
           }
         </ul>
 
@@ -61,11 +71,12 @@
             [value]="newName()"
             (valueChange)="newName.set($event)"
           />
-          <app-field-card
+          <app-combo-field
             label="Especialidade"
             inputId="dx-doctor-specialty"
-            [value]="newSpecialty()"
-            (valueChange)="newSpecialty.set($event)"
+            placeholder="Digite para buscar a especialidade"
+            [options]="specialties"
+            [(value)]="newSpecialty"
           />
           <app-field-card
             label="Contato (WhatsApp)"
@@ -87,14 +98,6 @@
               (click)="registering.set(false)"
             />
           </div>
-        } @else {
-          <app-button
-            label="Cadastrar novo médico"
-            size="md"
-            appearance="outlined"
-            iconLeft="plus"
-            (click)="registering.set(true)"
-          />
         }
         @if (doctorHint(); as message) {
           <p class="dx__status dx__status--warning" role="alert">

@@ -36,14 +36,14 @@
   cursor: pointer;
 }
 
-// Calendário aberto sob a faixa, alinhado à esquerda; no mobile ocupa a largura da coluna.
+// Calendário aberto sob o componente, alinhado à direita (junto do botão de calendário); no mobile ocupa a largura da coluna.
 .date-calendar {
   position: absolute;
   top: 100%;
-  left: 0;
+  right: 0;
   z-index: 20;
   max-width: 100%;
-  margin-top: tokens.$space-8;
+  margin-top: tokens.$space-4;
 }
 
 .date-strip {
