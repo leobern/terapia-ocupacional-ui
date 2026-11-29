@@ -1,3 +1,4 @@
+@use '../../shared/styles/breakpoints';
 @use '../../shared/styles/tokens';
 @use '../../shared/styles/typography';
 
@@ -5,19 +6,24 @@
   display: block;
 }
 
-// Figma card-farmacia (4894:22471): surface, borda sutil, raio 24, padding 20, gap 12; seta de 40px centralizada à direita.
+// Figma card-farmacia (4894:22471 desktop / 4904:22049 mobile): surface, borda sutil, raio 24, gap 12; padding 20 no
+// desktop e 16 no mobile (4 à direita, junto da seta); seta de 40px centralizada à direita.
 .request-card {
   display: flex;
   gap: tokens.$space-12;
   align-items: center;
   box-sizing: border-box;
   width: 100%;
-  padding: tokens.$space-20;
+  padding: tokens.$space-16 tokens.$space-4 tokens.$space-16 tokens.$space-16;
   border: 1px solid tokens.c(border);
   border-radius: tokens.$radius-md;
   background: tokens.c(surface);
   text-align: left;
   cursor: pointer;
+
+  @include breakpoints.md {
+    padding: tokens.$space-20;
+  }
 }
 
 .request-card__col {

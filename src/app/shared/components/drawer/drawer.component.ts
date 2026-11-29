@@ -14,6 +14,7 @@ import {
 
 import { ScrollRevealDirective } from '../../directives/scroll-reveal.directive';
 import { ViewportBreakpointService } from '../../services/viewport-breakpoint.service';
+import { isAudioHint } from '../../utils/hint-alignment';
 import { type ChatShortcut } from '../bottom-sheet/bottom-sheet.component';
 import { IconButtonComponent } from '../icon-button/icon-button.component';
 import { IconLogoComponent } from '../icon-logo/icon-logo.component';
@@ -132,6 +133,11 @@ export class DrawerComponent {
   readonly snap = input<DrawerSnap>('default');
 
   readonly showLogo = input<boolean>(true);
+  /** Título do painel conversacional, ao lado do logo (Lora 20). Vazio = só o logo (saudação do chat). */
+  readonly title = input<string>('');
+  /** Camada derivada de outra: mostra o botão Voltar à esquerda do logo. */
+  readonly canGoBack = input<boolean>(false);
+  readonly back = output();
   /** Mostra o botão de expandir/redimensionar (o painel de Atalhos não tem). */
   readonly expandable = input<boolean>(true);
 
@@ -164,6 +170,8 @@ export class DrawerComponent {
 
   protected readonly hasShortcuts = computed(() => this.visibleShortcuts().length > 0);
   protected readonly showActionsBar = computed(() => this.hasShortcuts() || this.hint() !== '');
+  /** Legenda de áudio fica à direita; as demais, centralizadas. */
+  protected readonly hintCentered = computed(() => !isAudioHint(this.hint()));
 
   /** `expanded` cobre a tela inteira exceto o rail — só aí faz sentido virar modal. */
   protected readonly isModal = computed(() => this.snap() === 'expanded');

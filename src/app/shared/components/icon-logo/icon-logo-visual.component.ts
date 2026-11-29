@@ -57,6 +57,8 @@ export class IconLogoVisualComponent {
   readonly lightsVisible = input<boolean>(false);
 
   readonly sparkle = input<IconLogoSparkle>('none');
+  /** Halo luminoso em volta do círculo. `false` = sem glow (logo dos painéis do assistente, Thiago 2026-11-29). */
+  readonly glow = input<boolean>(true);
 
   protected readonly sparklePaths = SPARKLE_PATHS;
   protected readonly sparkleId = 'icon-logo-sparkle-' + nextSparkleId++;

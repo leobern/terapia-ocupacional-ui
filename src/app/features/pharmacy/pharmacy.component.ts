@@ -143,6 +143,8 @@ export class PharmacyComponent implements OnInit {
       standardized: formula => (formula.standardized ? 0 : 1),
     });
   });
+  /** Fórmula aberta no painel: a linha dela fica ativa (mesmo fundo do item ativo do menu) enquanto o painel segue aberto. */
+  protected readonly openedFormulaId = signal<string | null>(null);
   protected readonly standardizedCount = computed(() => this.formulas().filter(formula => formula.standardized).length);
 
   /** Pedido já avisado como parecido com algo do catálogo: enviar o mesmo texto de novo confirma. */
@@ -263,28 +265,24 @@ export class PharmacyComponent implements OnInit {
     }
   }
 
+  /** Linha ativa da tabela: a da fórmula aberta no painel (mesmo fundo do item ativo do menu). */
+  protected readonly rowState = (formula: Formula): 'active' | null =>
+    this.assistant.isOpen() &&
+    this.assistant.activeAction()?.id === 'formula-detail' &&
+    formula.id === this.openedFormulaId()
+      ? 'active'
+      : null;
+
   /** Linha da tabela (ou da lista no celular): abre o detalhe da fórmula no painel lateral. */
   protected openFormula(formula: Formula): void {
-    this.assistant.openDetails({
-      editor: {
-        component: FormulaDetailEditorComponent,
-        description: this.detailDescription(formula),
-        inputs: {
-          canChange: (): boolean => this.online() && this.savingId() === null,
-          formulaOf: (): Formula | undefined => this.formulas().find(item => item.id === formula.id),
-          hospitalName: this.hospital()?.name ?? '',
-          toggle: (item: Formula): Promise<void> => this.askToggle(item),
-        },
-        title: formula.name,
-      },
-      id: 'formula-detail',
-      label: formula.name,
-    });
+    this.openedFormulaId.set(formula.id);
+    this.assistant.openAction(this.formulaAction(formula));
   }
 
   /** Card de pedido de inclusão: abre quem pediu e o quê; o administrador decide ali. */
   protected openRequest(request: FormulaRequest): void {
-    this.assistant.openDetails({
+    this.assistant.openAction({
+      compact: true,
       editor: {
         component: RequestDetailEditorComponent,
         description: '',
@@ -315,6 +313,18 @@ export class PharmacyComponent implements OnInit {
     ].filter((part): part is string => part !== null);
 
     return parts.length === 0 ? '—' : parts.join(' · ');
+  }
+
+  /** Linha de composição da lista mobile: "1,00 kcal/mL · 0,044 g prot./mL"; vazia quando nada foi informado. */
+  protected compositionLine(formula: Formula): string {
+    if (formula.kcalPerMl === null && formula.proteinPerMl === null) {
+      return '';
+    }
+    const per = formula.unit === 'g' ? 'g' : 'mL';
+    const format = (value: number | null): string =>
+      value === null ? '—' : value.toLocaleString('pt-BR', { maximumFractionDigits: 5 });
+
+    return `${format(formula.kcalPerMl)} kcal/${per} · ${format(formula.proteinPerMl)} g prot./${per}`;
   }
 
   /** Densidade por mL (ou "/g" nos pós e módulos); "—" quando não informada. */
@@ -473,6 +483,51 @@ export class PharmacyComponent implements OnInit {
       include ? 'Pedido aceito. A equipe Conductia faz o cadastro da fórmula.' : 'Pedido registrado como não incluído.',
     );
     await this.loadRequests(hospitalId);
+  }
+
+  /** Detalhe da fórmula no painel conversacional (abre em 480px e pode ser estendido). */
+  private formulaAction(formula: Formula): ScreenAction {
+    return {
+      compact: true,
+      editor: {
+        component: FormulaDetailEditorComponent,
+        description: this.detailDescription(formula),
+        inputs: {
+          correct: (item: Formula): void => this.assistant.openAction(this.correctionAction(item)),
+          canChange: (): boolean => this.online() && this.savingId() === null,
+          formulaOf: (): Formula | undefined => this.formulas().find(item => item.id === formula.id),
+          hospitalName: this.hospital()?.name ?? '',
+          toggle: (item: Formula): Promise<void> => this.askToggle(item),
+        },
+        title: formula.name,
+      },
+      id: 'formula-detail',
+      label: formula.name,
+    };
+  }
+
+  /** "Pedir correção dos dados": cadastro conversacional com o que precisa ser corrigido; vira um pedido para a equipe. */
+  private correctionAction(formula: Formula): ScreenAction {
+    return {
+      form: {
+        fields: [
+          {
+            id: 'description',
+            kind: 'text',
+            label: 'O que precisa ser corrigido?',
+            placeholder: 'Descreva o dado e o valor correto',
+            required: true,
+          },
+        ],
+        submit: (values): Promise<void> =>
+          this.sendRequest(`Correção de dados de ${formula.name}: ${String(values['description'] ?? '').trim()}`),
+        submitLabel: 'Enviar correção',
+        title: 'Pedir correção dos dados',
+      },
+      id: 'correct-formula',
+      label: 'Pedir correção dos dados',
+      parent: this.formulaAction(formula),
+    };
   }
 
   private listAction(initialText = ''): ScreenAction {

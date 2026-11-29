@@ -10,7 +10,7 @@
   display: flex;
   flex-direction: column;
   gap: tokens.$space-16;
-  padding-top: tokens.$space-8;
+  padding-top: 0;
   padding-bottom: tokens.$space-24;
 
   @include breakpoints.md {
@@ -18,10 +18,15 @@
   }
 }
 
+// Mobile: o cabeçalho só leva o sino; o CTA "Padronizar por lista" vem pelos atalhos da barra inferior (Figma 4903:21960).
 .pharmacy__header-actions {
-  display: flex;
+  display: none;
   align-items: center;
   gap: tokens.$space-8;
+
+  @include breakpoints.md {
+    display: flex;
+  }
 }
 
 // Busca: app-search-field. No desktop fica no cabeçalho, ao lado do CTA; no mobile, logo abaixo dele.
@@ -59,11 +64,23 @@
   scroll-margin-top: tokens.$space-16;
 }
 
+// Título de seção: 16px de recuo lateral; gap título↔contador 8 no mobile e 16 no desktop (Figma 4903:22142 / 4894:22458).
 .pharmacy__group-head {
   display: flex;
-  gap: tokens.$space-16;
+  gap: tokens.$space-8;
   align-items: center;
   padding: 0 tokens.$space-16;
+
+  @include breakpoints.md {
+    gap: tokens.$space-16;
+  }
+}
+
+// O cluster "Catálogo" só existe no mobile (no desktop a tabela vem sem título).
+.pharmacy__catalog-head {
+  @include breakpoints.md {
+    display: none;
+  }
 }
 
 .pharmacy__group-title {
@@ -81,13 +98,37 @@
 
 // Cards de pedido: no mínimo 400px (ou a largura toda quando a coluna é mais estreita) e crescem para preencher a linha.
 // Com poucos pedidos eles não esticam: as colunas vazias seguem reservadas, então um card nunca passa de uma coluna.
+// Mobile: linha de cards de 320px com rolagem horizontal e gap 8 (Figma 4903:22145); desktop: grade com gap 16.
 .pharmacy__requests {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
-  gap: tokens.$space-16;
-  margin: 0;
-  padding: 0;
+  display: flex;
+  gap: tokens.$space-8;
+  margin: 0 calc(-1 * var(--layout-page-margin, 16px));
+  padding: 0 var(--layout-page-margin, 16px);
+  overflow-x: auto;
   list-style: none;
+  scroll-padding-inline: var(--layout-page-margin, 16px);
+  scroll-snap-type: x proximity;
+
+  li {
+    flex: none;
+    width: 320px;
+    max-width: calc(100% - var(--layout-page-margin, 16px));
+    scroll-snap-align: start;
+  }
+
+  @include breakpoints.md {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
+    gap: tokens.$space-16;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+
+    li {
+      width: auto;
+      max-width: none;
+    }
+  }
 }
 
 .pharmacy__name {
@@ -113,11 +154,12 @@
   }
 }
 
+// Linha da lista: padding 16, gap 12, texto em 3 linhas com gap 2 (Figma 4903:22169).
 .pharmacy__item {
   display: flex;
   gap: tokens.$space-12;
   align-items: center;
-  padding: tokens.$space-12 tokens.$space-16;
+  padding: tokens.$space-16;
 
   & + & {
     border-top: 1px solid tokens.c(border);
@@ -128,6 +170,7 @@
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
+  gap: 2px; // Figma: 2px entre as linhas de texto (sem token de 2)
   min-width: 0;
   min-height: 44px;
   padding: 0;

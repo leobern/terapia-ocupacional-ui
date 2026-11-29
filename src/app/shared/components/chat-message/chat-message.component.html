@@ -1,0 +1,22 @@
+<div
+  class="chat-message"
+  [class.chat-message--user]="role() === 'user'"
+  [class.chat-message--assistant]="role() !== 'user'"
+>
+  @if (role() !== 'user') {
+    <div class="chat-message__head">
+      <app-icon-logo
+        class="chat-message__logo"
+        state="default"
+        [glow]="false"
+      />
+      <span>Assistente</span>
+    </div>
+  }
+  <div
+    [class.chat-message__bubble]="role() === 'user'"
+    [class.chat-message__text]="role() !== 'user'"
+  >
+    <ng-content />
+  </div>
+</div>

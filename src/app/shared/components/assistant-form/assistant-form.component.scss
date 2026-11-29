@@ -43,8 +43,11 @@
   }
 }
 
+// O padding/margem de 4px dá folga ao realce de foco, que o overflow do campo cortava (Thiago, 2026-11-29).
 .assistant-form__grow {
   max-height: 160px;
+  margin: calc(-1 * tokens.$space-4);
+  padding: tokens.$space-4;
   overflow: clip auto;
 }
 
@@ -204,4 +207,24 @@
   &:focus-visible {
     outline: tokens.$focus-ring-width solid tokens.c(focus-ring);
   }
+}
+
+// Campo único (Figma v2/FormField 4598:1900): card surface, borda sutil, raio 16, padding 16 em cima, 8 nos lados e 12
+// embaixo; título com 8px de recuo e o campo de 48px ocupando a largura toda.
+.assistant-form__card {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-8;
+  padding: tokens.$space-16 tokens.$space-8 tokens.$space-12;
+  border: 1px solid tokens.c(border);
+  border-radius: tokens.$radius-sm;
+  background: tokens.c(surface);
+}
+
+.assistant-form__card-title {
+  margin: 0;
+  padding-inline: tokens.$space-8;
+  color: tokens.c(content-1);
+
+  @include typography.title-md;
 }

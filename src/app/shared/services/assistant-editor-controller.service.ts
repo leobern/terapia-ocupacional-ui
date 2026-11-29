@@ -15,6 +15,11 @@ export interface ActiveAssistantEditor {
   readonly placeholder: string;
   /** Recebe o texto do campo de mensagem; ausente = o editor ainda não aceita pedidos por mensagem. */
   readonly send?: (message: string) => void;
+  /**
+   * Rótulo do CTA que substitui os chips enquanto há texto no campo de mensagem (ex.: "Buscar fórmulas"): digitar em
+   * qualquer entrada do painel troca os atalhos pelo CTA da ação (Thiago, 2026-11-29). Exige `send`.
+   */
+  readonly messageCta?: string;
 }
 
 export const EDITOR_ASSIST_UNAVAILABLE_HINT =

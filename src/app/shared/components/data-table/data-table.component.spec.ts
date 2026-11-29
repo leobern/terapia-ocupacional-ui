@@ -97,11 +97,20 @@ describe('DataTableComponent', () => {
     expect(q('table')?.getAttribute('aria-label')).toBe('Teste');
   });
 
+  it('a linha ativa (aberta no painel) ganha a classe de ativa', () => {
+    host.rows = [{ id: 1, name: 'Ana', state: 'active' }];
+    host.columns.set([...COLUMNS]); // o host é OnPush: o signal marca a vista para atualizar
+    fixture.detectChanges();
+
+    expect(el.querySelectorAll('.data-table__tr--active').length).toBe(1);
+  });
+
   it('clicar na linha avisa a tela; estados esmaecem ou pintam a linha', () => {
     (q('tbody tr:first-child') as HTMLElement).click();
 
     expect(host.clicked).toEqual([host.rows[0]]);
     expect(el.querySelectorAll('.data-table__tr--picked').length).toBe(1);
+    expect(el.querySelectorAll('.data-table__tr--active').length).toBe(0);
     expect(el.querySelectorAll('.data-table__tr--finished').length).toBe(1);
     expect(q('tbody tr')?.getAttribute('aria-selected')).toBeNull();
 

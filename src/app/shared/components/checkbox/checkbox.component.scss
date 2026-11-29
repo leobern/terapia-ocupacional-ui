@@ -1,0 +1,41 @@
+@use '../../styles/tokens';
+@use '../../styles/mixins';
+
+// Figma v2/Checkbox (4904:24266): 24×24, raio 8. A área de toque tem 44px sem aumentar o desenho.
+:host {
+  display: inline-flex;
+}
+
+.checkbox {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 2px solid tokens.c(primary);
+  border-radius: tokens.$radius-xs;
+  background: tokens.c(surface);
+  color: tokens.c(content-6);
+  cursor: pointer;
+
+  &::before {
+    position: absolute;
+    inset: -10px;
+    content: '';
+  }
+
+  &--on {
+    background: tokens.c(primary);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  @include mixins.focus-ring;
+}

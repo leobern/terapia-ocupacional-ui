@@ -1,5 +1,7 @@
+import { signal, type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { ViewportBreakpointService } from '../../services/viewport-breakpoint.service';
 import { PageHeaderComponent } from './page-header.component';
 
 describe('PageHeaderComponent', () => {
@@ -35,10 +37,23 @@ describe('PageHeaderComponent', () => {
     expect(el().querySelector('.page-header__subtitle')).toBeNull();
   });
 
-  it('o ícone do título é de 24px (Figma)', () => {
+  it('o ícone do título tem 32px no mobile e 40px no desktop (Figma 4904:22145 / 4893:22255)', () => {
+    const viewport = TestBed.inject(ViewportBreakpointService) as unknown as { isDesktop: WritableSignal<boolean> };
+    const size = (): string => (el().querySelector('.page-header__title ph-icon i') as HTMLElement).style.fontSize;
+
     fixture.componentRef.setInput('icon', 'bell');
+    viewport.isDesktop = signal(false);
     fixture.detectChanges();
 
     expect(el().querySelector('.page-header__title ph-icon')).not.toBeNull();
+    expect(size()).toBe('32px');
+  });
+
+  it('com stackSubtitle falso o subtítulo fica numa linha só', () => {
+    fixture.componentRef.setInput('subtitle', 'Hospital · 10 fórmulas');
+    fixture.componentRef.setInput('stackSubtitle', false);
+    fixture.detectChanges();
+
+    expect(el().querySelector('.page-header__subtitle--stacked')).toBeNull();
   });
 });

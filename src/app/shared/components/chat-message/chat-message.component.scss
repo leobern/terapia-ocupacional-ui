@@ -1,0 +1,51 @@
+@use '../../styles/tokens';
+@use '../../styles/typography';
+
+// Figma v2/ChatMessage: o usuário fala num balão `primary` à direita (padding 10×14; cantos 16, com 4 no inferior
+// direito); o assistente tem logo de 24 + "Assistente" (Label Sm, content-4) e o texto em Lora 16/24 a 16px abaixo.
+:host {
+  display: block;
+}
+
+.chat-message--user {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.chat-message__bubble {
+  max-width: 85%;
+  padding: 10px 14px;
+  border-radius: tokens.$radius-sm tokens.$radius-sm tokens.$space-4
+    tokens.$radius-sm;
+  background: tokens.c(primary);
+  color: tokens.c(content-6);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+
+  @include typography.body-md;
+}
+
+.chat-message--assistant {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-16;
+}
+
+.chat-message__head {
+  display: flex;
+  align-items: center;
+  gap: tokens.$space-8;
+  color: tokens.c(content-4);
+
+  @include typography.label-sm;
+}
+
+.chat-message__logo {
+  --icon-logo-size: 24px;
+}
+
+.chat-message__text {
+  color: tokens.c(content-1);
+
+  @include typography.chat-body;
+}

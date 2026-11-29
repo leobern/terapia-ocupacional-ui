@@ -171,12 +171,16 @@ export class AppComponent {
   protected readonly drawerCollapsedByUser = signal(false);
   /** Todo cadastro (conversa ou editor) abre direto em 100% (Thiago, 2026-11-27/28). */
   protected readonly isRegistrationView = computed(() => ['conversation', 'editor'].includes(this.aiAssistant.view()));
+  /** Abre em 100% quando é cadastro novo ou parte do CTA principal; ação de um elemento da tela (`compact`) abre em 480px. */
+  protected readonly startsExpanded = computed(
+    () => this.isRegistrationView() && !this.aiAssistant.activeAction()?.compact,
+  );
   /**
    * Cadastro abre direto em 100%. O encaixe sai já certo na primeira renderização (sem abrir na meia e depois
    * expandir), para a sidebar entrar flutuando (da direita para a esquerda), com animação e sem mexer no layout.
    */
   protected readonly drawerSnap = computed<DrawerSnap>(() =>
-    this.isRegistrationView() && !this.drawerCollapsedByUser() ? 'expanded' : this.aiDrawerSnap(),
+    this.startsExpanded() && !this.drawerCollapsedByUser() ? 'expanded' : this.aiDrawerSnap(),
   );
   protected readonly aiChatValue = signal('');
   protected readonly aiChatMode = signal<InputChatMode>('text');
@@ -185,9 +189,10 @@ export class AppComponent {
   protected readonly registrationInProgress = computed(
     () =>
       this.aiAssistant.isOpen() &&
-      this.aiAssistant.view() === 'conversation' &&
-      !this.flow.finished() &&
-      this.flow.messages().some(message => message.role === 'user'),
+      ((this.aiAssistant.view() === 'conversation' &&
+        !this.flow.finished() &&
+        this.flow.messages().some(message => message.role === 'user')) ||
+        (['form', 'editor'].includes(this.aiAssistant.view()) && this.aiAssistant.contentDirty())),
   );
   /** Diálogo "Parar o cadastro?" (fechar a sidebar ou trocar de tela no meio do cadastro). */
   protected readonly discardOpen = signal(false);
@@ -198,9 +203,12 @@ export class AppComponent {
     if (view === 'conversation') {
       return 'Você também pode responder via áudio.';
     }
-    // Cadastro por editor: o aviso de áudio fica embaixo, acima do campo de mensagem (não sob a descrição).
+    // Todo cadastro e ação: o aviso fica embaixo, acima do campo de mensagem (nunca sob a descrição).
     if (view === 'editor') {
       return this.aiAssistant.activeAction()?.editor?.hint ?? 'Você também pode enviar via áudio.';
+    }
+    if (view === 'form') {
+      return 'Você também pode enviar via áudio.';
     }
 
     return view === 'chat' ? 'Você pode conversar comigo via texto ou áudio.' : '';
@@ -208,6 +216,21 @@ export class AppComponent {
   protected readonly assistantHintVisible = signal(false);
 
   /** Faixa de botões do painel: perguntas rápidas só no chat; as ações da tela aparecem no próprio conteúdo. */
+  /** A ação aberta deriva de outra camada: o cabeçalho mostra o Voltar. */
+  protected readonly canGoBack = computed(() => this.aiAssistant.activeAction()?.parent !== undefined);
+
+  /** Título do painel conversacional (ao lado do logo): o da ação aberta; vazio na saudação do chat. */
+  protected readonly panelTitle = computed(() => {
+    const view = this.aiAssistant.view();
+    const action = this.aiAssistant.activeAction();
+
+    if (!['form', 'editor', 'conversation', 'unavailable'].includes(view) || !action) {
+      return '';
+    }
+
+    return action.editor?.title ?? action.form?.title ?? action.conversation?.title ?? action.label;
+  });
+
   /** Atalhos: o cabeçalho mostra o título "Atalhos" no lugar do logo (e não há redimensionar). */
   protected readonly showAssistantHeading = computed(() => ['shortcuts', 'details'].includes(this.aiAssistant.view()));
 
@@ -237,6 +260,7 @@ export class AppComponent {
 
   private readonly flow = inject(AssistantConversationService);
   private pendingAfterDiscard: (() => void) | null = null;
+  private hintDismissed = false;
   private readonly i18n = inject(I18nService);
   /**
    * Cadastro por conversa: as opções da pergunta atual (sexo, sim/não, "Hoje", "Salvar"), o "Pular" e o "Tentar de novo"
@@ -287,6 +311,18 @@ export class AppComponent {
 
   constructor() {
     this.flow.thinkingMs = CONVERSATION_THINKING_MS;
+    // Trocou de tela por qualquer caminho: a sidebar/bottom sheet fecha (a confirmação de dados não enviados é pedida
+    // antes, nos itens do menu). Só o caminho muda; parâmetros de consulta não contam.
+    let lastPath = this.router.url.split('?')[0];
+
+    effect(() => {
+      const path = this.currentUrl().split('?')[0];
+
+      if (path !== lastPath) {
+        lastPath = path;
+        untracked(() => this.aiAssistant.closePanel());
+      }
+    });
     // Cadastro de paciente salvo: a sidebar fecha e a tela já navegou para o detalhe do paciente (Thiago, 2026-11-27).
     effect(() => {
       const saved =
@@ -307,7 +343,12 @@ export class AppComponent {
       if (!this.aiAssistant.isOpen() || this.assistantHint() === '') {
         return;
       }
-      const timer = setTimeout(() => this.assistantHintVisible.set(true), ASSISTANT_HINT_DELAY_MS);
+      this.hintDismissed = false;
+      const timer = setTimeout(() => {
+        if (!this.hintDismissed) {
+          this.assistantHintVisible.set(true);
+        }
+      }, ASSISTANT_HINT_DELAY_MS);
 
       onCleanup(() => clearTimeout(timer));
     });
@@ -402,9 +443,15 @@ export class AppComponent {
     this.aiAssistant.ask(question);
   }
 
+  /** Qualquer interação no painel (clique, digitação, toque) some com a legenda; ela só volta numa nova mensagem. */
+  protected dismissHint(): void {
+    this.hintDismissed = true;
+    this.assistantHintVisible.set(false);
+  }
+
   protected onDrawerSnapChange(snap: DrawerSnap): void {
     this.aiDrawerSnap.set(snap);
-    if (this.isRegistrationView()) {
+    if (this.startsExpanded()) {
       this.drawerCollapsedByUser.set(snap === 'default');
     }
   }
@@ -507,6 +554,8 @@ export class AppComponent {
 
       return;
     }
+    // Mudou de menu: a sidebar fecha (Thiago, 2026-11-29).
+    this.aiAssistant.closePanel();
     run();
   }
 }

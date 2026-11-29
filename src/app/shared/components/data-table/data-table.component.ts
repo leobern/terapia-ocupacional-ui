@@ -31,7 +31,7 @@ export interface DataTableColumn {
 }
 
 export type DataTableSortDirection = 'asc' | 'desc';
-export type DataTableRowState = 'finished' | 'picked';
+export type DataTableRowState = 'active' | 'finished' | 'picked';
 
 const MAX_WIDTH = 560;
 

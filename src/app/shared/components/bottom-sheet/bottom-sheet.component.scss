@@ -282,6 +282,7 @@ $ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   gap: var(--space-8);
 }
 
+.bottom-sheet__back,
 .bottom-sheet__close,
 .bottom-sheet__close-placeholder {
   box-sizing: content-box;
@@ -393,7 +394,97 @@ $ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
     transform: translateY(0);
   }
 
+  // Fora do assunto áudio a legenda ocupa a linha toda, centralizada (Thiago, 2026-11-29).
+  &--center {
+    flex: 1 0 100%;
+    margin-inline-start: 0;
+    text-align: center;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     transition: none;
   }
+}
+
+// Sheet conversacional (Figma 4904:22293): 100% da altura, sem alça nem borda azul; padding 16 em cima e nos lados e
+// 24 embaixo. Linha do topo = logo de 48 + título (Lora 20) + fechar de 40, com 16px até o texto da IA; o texto recua 4px
+// (alinhado ao logo), os cards ocupam a largura toda e os chips ficam a 8px do campo de mensagem.
+.bottom-sheet--conversational {
+  --bottom-sheet-header-top: 0;
+  --assistant-content-inset: 0;
+  --assistant-text-inset: var(--space-4);
+
+  border-top: 0;
+  padding: var(--space-16) var(--space-16)
+    calc(var(--space-24) + env(safe-area-inset-bottom));
+
+  .bottom-sheet__header {
+    gap: var(--space-12);
+    justify-content: flex-start;
+    margin-top: 0;
+    padding: 0 0 var(--space-16) var(--space-4);
+    touch-action: auto;
+    cursor: default;
+  }
+
+  .bottom-sheet__content {
+    --assistant-text-inset: var(--space-4);
+
+    padding: 0;
+  }
+
+  .bottom-sheet__actions {
+    flex-flow: row wrap;
+    padding: var(--space-16) 0 var(--space-8);
+  }
+
+  .bottom-sheet__footer {
+    padding: 0;
+  }
+}
+
+// Logo de 48px (a caixa de 84px com o brilho fica centralizada num espaço de 48) e título ao lado.
+.bottom-sheet__logo-slot {
+  display: contents;
+}
+
+.bottom-sheet--conversational .bottom-sheet__logo-slot {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+  height: 48px;
+  width: 48px;
+}
+
+.bottom-sheet--conversational .bottom-sheet__logo {
+  --icon-logo-size: 48px;
+
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: 84px;
+  transform: translate(-50%, -50%);
+  width: 84px;
+}
+
+.bottom-sheet__title {
+  flex: 1 1 0;
+  margin: 0;
+  min-width: 0;
+  color: var(--color-content-1);
+
+  @include typography.chat-heading;
+}
+
+// Em 100% o sheet conversacional deixa 40px do topo livres (Figma 4904:22293: sheet de 834 numa tela de 874).
+.bottom-sheet--conversational.bottom-sheet--full {
+  --bottom-sheet-conversational-full: calc(
+    100dvh - env(safe-area-inset-top) - var(--space-40) - var(
+        --bottom-sheet-keyboard-inset,
+        0px
+      )
+  );
+
+  height: var(--bottom-sheet-conversational-full);
+  max-height: var(--bottom-sheet-conversational-full);
 }

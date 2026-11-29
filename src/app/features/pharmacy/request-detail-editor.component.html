@@ -28,19 +28,4 @@
   @if (error(); as message) {
     <p class="request__error" role="alert">{{ message }}</p>
   }
-  <div class="request__actions">
-    <app-button
-      label="Incluir fórmula"
-      [fullWidth]="!viewport.isDesktop()"
-      [disabled]="!canDecide() || busy()"
-      (click)="choose(true)"
-    />
-    <app-button
-      appearance="outlined"
-      label="Não incluir"
-      [fullWidth]="!viewport.isDesktop()"
-      [disabled]="!canDecide() || busy()"
-      (click)="choose(false)"
-    />
-  </div>
 </div>

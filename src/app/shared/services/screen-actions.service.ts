@@ -188,6 +188,16 @@ export interface ScreenAction {
   readonly editor?: AssistantEditorDefinition;
   /** Ação de navegação (fluxo de outra feature): o painel fecha e `navigate` leva ao destino; sem formulário. */
   readonly navigate?: () => void;
+  /**
+   * Ação que parte de um elemento da tela (ex.: a linha de uma tabela), não do CTA principal nem de um cadastro novo:
+   * no desktop abre em 480px, e o usuário pode estender para 100% (Thiago, 2026-11-29). Sem isto, a ação abre em 100%.
+   */
+  readonly compact?: boolean;
+  /**
+   * Camada de origem: ação que deriva de outra aberta no mesmo painel (ex.: "Pedir correção" a partir do detalhe de um item).
+   * O cabeçalho mostra o botão Voltar à esquerda do logo e ele reabre a camada anterior (Thiago, 2026-11-29).
+   */
+  readonly parent?: ScreenAction;
 }
 
 /** Opção de ordenação pré-definida oferecida como chip no painel de Atalhos. */

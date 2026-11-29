@@ -80,6 +80,7 @@
           [class.data-table__tr--clickable]="clickable()"
           [class.data-table__tr--finished]="stateOf(row) === 'finished'"
           [class.data-table__tr--picked]="stateOf(row) === 'picked'"
+          [class.data-table__tr--active]="stateOf(row) === 'active'"
           [attr.aria-selected]="
             selectable() ? (stateOf(row) === 'picked' ? 'true' : 'false') : null
           "

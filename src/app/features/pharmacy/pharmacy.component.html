@@ -5,6 +5,7 @@
       icon="pill"
       title="Farmácia"
       [subtitle]="subtitle()"
+      [stackSubtitle]="false"
       [showBell]="true"
       [unreadCount]="unreadCount()"
       [bellLabel]="bellLabel()"
@@ -135,6 +136,7 @@
             [columns]="columns"
             [rows]="visible()"
             [rowKey]="rowKey"
+            [rowState]="$any(rowState)"
             [sortKey]="sort.key()"
             [sortDir]="sort.dir()"
             (sortChange)="sort.toggle($event)"
@@ -184,6 +186,11 @@
               />
             </ng-template>
           </app-data-table>
+          <!-- Mobile (Figma 4903:21960): cluster "Catálogo N" e linhas com nome, fabricante · categoria · via e composição. -->
+          <div class="pharmacy__group-head pharmacy__catalog-head">
+            <h2 class="pharmacy__group-title">Catálogo</h2>
+            <span class="pharmacy__group-count">{{ formulas().length }}</span>
+          </div>
           <ul class="pharmacy__list">
             @for (formula of visible(); track formula.id) {
               <li class="pharmacy__item">
@@ -194,9 +201,15 @@
                 >
                   <span class="pharmacy__name">{{ formula.name }}</span>
                   <span class="pharmacy__item-meta"
-                    >{{ categoryLabel(formula) }} ·
-                    {{ formula.manufacturer || '—' }}</span
-                  >
+                    >{{ formula.manufacturer || '—' }} ·
+                    {{ categoryLabel(formula) }}
+                    @if (formula.route) {
+                      · {{ formula.route }}
+                    }
+                  </span>
+                  @if (compositionLine(formula); as line) {
+                    <span class="pharmacy__item-meta">{{ line }}</span>
+                  }
                 </button>
                 <app-switch
                   [ariaLabel]="'Padronizar ' + formula.name"
