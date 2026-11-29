@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 
-import { IconButtonComponent } from '../../../shared/components/icon-button/icon-button.component';
 import { MeasureBadge, MeasureChartComponent, MeasurePoint } from '../charts/measure-chart.component';
+import { type MeasureChartView } from '../measures-view';
 import {
   ClinicalAssessment,
   clinicalStatus,
@@ -21,7 +21,11 @@ interface Tile {
   readonly value: string;
   readonly unit: string;
   readonly status: { readonly label: string; readonly tone: StatusTone } | null;
+  /** Peso e IMC: dados já formatados do gráfico (selo, referência, faixa ideal); os demais montam o seu da série. */
+  readonly chart: MeasureChartView | null;
 }
+
+const decimal = (value: number): string => value.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 
 /**
  * Cards da avaliação clínica no Hub (Figma 4608:4995 — NRS, SARC-F, panturrilha...): tipo de TN, dispositivo e os itens
@@ -29,7 +33,7 @@ interface Tile {
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IconButtonComponent, MeasureChartComponent],
+  imports: [MeasureChartComponent],
   selector: 'app-clinical-tiles',
   styleUrl: './clinical-tiles.component.scss',
   templateUrl: './clinical-tiles.component.html',
@@ -38,6 +42,9 @@ export class ClinicalTilesComponent {
   readonly patientId = input.required<string>();
   /** Muda quando o editor salva: a avaliação é lida de novo. */
   readonly refreshKey = input(0);
+  /** Gráficos de Peso e IMC (da avaliação clínica); entram logo depois de Tipo de TN e Dispositivo. */
+  readonly weight = input<MeasureChartView | null>(null);
+  readonly bmi = input<MeasureChartView | null>(null);
 
   protected readonly assessment = signal<ClinicalAssessment | null>(null);
   protected readonly tiles = computed<readonly Tile[]>(() => {
@@ -47,10 +54,37 @@ export class ClinicalTilesComponent {
       return [];
     }
 
+    const measure = (id: string, label: string, unit: string, chart: MeasureChartView | null): Tile[] =>
+      chart === null
+        ? []
+        : [
+            {
+              chart,
+              id,
+              label,
+              status: null,
+              trend: chart.series,
+              unit,
+              value: decimal(chart.series[chart.series.length - 1].value),
+            },
+          ];
+
+    // Ordem do Figma (4608:4845): Tipo de TN e Dispositivo, Peso, IMC e, depois, os demais itens.
     return [
-      { id: 'tn', label: 'Tipo de TN', status: null, trend: [], unit: tnLabel(a.tnType), value: a.tnType },
-      { id: 'device', label: 'Dispositivo', status: null, trend: [], unit: deviceLabel(a.device), value: a.device },
+      { chart: null, id: 'tn', label: 'Tipo de TN', status: null, trend: [], unit: tnLabel(a.tnType), value: a.tnType },
+      {
+        chart: null,
+        id: 'device',
+        label: 'Dispositivo',
+        status: null,
+        trend: [],
+        unit: deviceLabel(a.device),
+        value: a.device,
+      },
+      ...measure('weight', 'Peso', 'kg', this.weight()),
+      ...measure('bmi', 'IMC', 'kg/m²', this.bmi()),
       ...withFixedItems(a.items).map(i => ({
+        chart: null,
         id: i.id,
         label: i.title,
         status: clinicalStatus(i),
@@ -61,8 +95,8 @@ export class ClinicalTilesComponent {
     ];
   });
 
-  /** Card aberto (com o gráfico de progressão); um por vez. */
-  protected readonly openId = signal<string | null>(null);
+  /** Cards abertos (com o gráfico de progressão): Peso e IMC já abrem; os demais abrem ao tocar. */
+  protected readonly opened = signal<ReadonlySet<string>>(new Set(['weight', 'bmi']));
 
   /** Progressão real de cada item (id → pontos), lida do histórico gravado; vazia até carregar. */
   private readonly trends = signal<Readonly<Record<string, readonly MeasurePoint[]>>>({});
@@ -79,13 +113,23 @@ export class ClinicalTilesComponent {
     });
   }
 
-  protected toggle(tile: Tile): void {
-    // O botão só existe em card com gráfico e fechado: tocar sempre abre (fechar é pelo botão de minimizar).
-    this.openId.set(tile.id);
+  protected isOpen(id: string): boolean {
+    return this.opened().has(id);
   }
 
-  protected close(): void {
-    this.openId.set(null);
+  protected toggle(tile: Tile): void {
+    // O botão só existe em card com gráfico e fechado: tocar sempre abre (fechar é pelo X do gráfico).
+    this.opened.update(set => new Set(set).add(tile.id));
+  }
+
+  protected close(id: string): void {
+    this.opened.update(set => {
+      const next = new Set(set);
+
+      next.delete(id);
+
+      return next;
+    });
   }
 
   /** Selo de variação da série: do primeiro ao último valor. */

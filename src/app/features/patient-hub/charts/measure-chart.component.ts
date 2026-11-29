@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
+import { IconButtonComponent } from '../../../shared/components/icon-button/icon-button.component';
 import { PhIconComponent } from '../../../shared/icons/ph-icon/ph-icon.component';
 
 export interface MeasurePoint {
@@ -39,7 +40,7 @@ export interface ChartPoint {
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PhIconComponent],
+  imports: [IconButtonComponent, PhIconComponent],
   selector: 'app-measure-chart',
   styleUrl: './measure-chart.component.scss',
   templateUrl: './measure-chart.component.html',
@@ -55,6 +56,10 @@ export class MeasureChartComponent {
   /** Linha tracejada de referência (ex.: peso da internação, início da faixa ideal) e o texto dela. */
   readonly reference = input<{ readonly label: string; readonly value: number } | null>(null);
   readonly decimals = input(1);
+  /** Rótulo do botão X no cabeçalho (ao lado do selo); vazio = o gráfico não fecha. */
+  readonly closeLabel = input('');
+  /** Pediu para fechar o gráfico (X). */
+  readonly closed = output();
 
   protected readonly picked = signal<number | null>(null);
   protected readonly areaBase = CHART_AREA_BASE;

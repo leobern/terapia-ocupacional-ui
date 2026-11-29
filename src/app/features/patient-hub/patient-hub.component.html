@@ -204,32 +204,11 @@
                     class="hub__diag"
                     [class.hub__diag--editing]="clinicalEditing()"
                   >
-                    @if (measures(); as m) {
-                      @if (m.weight; as chart) {
-                        <app-measure-chart
-                          title="Peso"
-                          unit="kg"
-                          [caption]="chart.caption"
-                          [series]="chart.series"
-                          [badge]="chart.badge"
-                          [reference]="chart.reference"
-                        />
-                      }
-                      @if (m.bmi; as chart) {
-                        <app-measure-chart
-                          title="IMC"
-                          unit="kg/m²"
-                          [caption]="chart.caption"
-                          [series]="chart.series"
-                          [badge]="chart.badge"
-                          [idealRange]="chart.idealRange"
-                          [reference]="chart.reference"
-                        />
-                      }
-                    }
                     <app-clinical-tiles
                       [patientId]="p.id"
                       [refreshKey]="clinicalVersion()"
+                      [weight]="measures()?.weight ?? null"
+                      [bmi]="measures()?.bmi ?? null"
                     />
                   </div>
                 } @else {

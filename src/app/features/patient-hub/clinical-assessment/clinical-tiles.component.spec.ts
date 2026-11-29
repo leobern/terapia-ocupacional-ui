@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { type MeasureChartView } from '../measures-view';
 import { ClinicalAssessment } from './clinical-assessment.models';
 import { ClinicalAssessmentSource, ClinicalItemPoint } from './clinical-assessment-source';
 import { ClinicalTilesComponent } from './clinical-tiles.component';
@@ -187,6 +188,90 @@ describe('ClinicalTilesComponent', () => {
       await settle();
 
       expect((fixture.nativeElement as HTMLElement).textContent).toContain('-3 desde 10/11');
+    });
+  });
+
+  describe('Peso e IMC (Figma 4608:4845)', () => {
+    const chart = (last: number, unitBadge: string): MeasureChartView => ({
+      badge: { icon: 'arrow-up', text: unitBadge },
+      caption: 'Medido hoje',
+      idealRange: null,
+      reference: null,
+      series: [
+        { label: '01/05', value: last - 2 },
+        { label: '28/05', value: last },
+      ],
+    });
+    const labels = (): string[] =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.tiles__tile')).map(
+        t => t.querySelector('.tiles__label, .trend__title')?.textContent.trim() ?? '',
+      );
+    const closeButton = (title: string): HTMLButtonElement | undefined =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('app-measure-chart'))
+        .find(c => c.textContent.includes(title))
+        ?.querySelector<HTMLButtonElement>('app-icon-button button') ?? undefined;
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('weight', chart(51, '+2 kg'));
+      fixture.componentRef.setInput('bmi', chart(19.2, 'Na faixa ideal'));
+    });
+
+    it('a ordem é Tipo de TN, Dispositivo, Peso, IMC e depois os demais itens', async () => {
+      await settle();
+
+      expect(labels().slice(0, 5)).toEqual(['Tipo de TN', 'Dispositivo', 'Peso', 'IMC', 'NRS-2002']);
+    });
+
+    it('Peso e IMC já abrem com o gráfico, o selo e o X; Tipo de TN e Dispositivo não têm gráfico', async () => {
+      await settle();
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(root.querySelectorAll('app-measure-chart').length).toBe(2);
+      expect(closeButton('Peso')).toBeDefined();
+      expect(root.textContent).toContain('+2 kg');
+      expect(root.textContent).toContain('Na faixa ideal');
+    });
+
+    it('o X fecha o gráfico (vira card com o valor) e tocar no card abre de novo', async () => {
+      await settle();
+      closeButton('Peso')?.click();
+      await settle();
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(root.querySelectorAll('app-measure-chart').length).toBe(1);
+      const face = Array.from(root.querySelectorAll<HTMLButtonElement>('button.tiles__face')).find(b =>
+        b.textContent.includes('Peso'),
+      );
+
+      expect(face?.textContent).toContain('51');
+      face?.click();
+      await settle();
+
+      expect(root.querySelectorAll('app-measure-chart').length).toBe(2);
+    });
+
+    it('sem dados de Peso/IMC os cards não aparecem', async () => {
+      fixture.componentRef.setInput('weight', null);
+      fixture.componentRef.setInput('bmi', null);
+      await settle();
+
+      expect(labels()).not.toContain('Peso');
+      expect(labels()).not.toContain('IMC');
+    });
+
+    it('a legenda de status de um item aberto fica no rodapé do gráfico, depois do desenho', async () => {
+      await settle();
+      const face = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button.tiles__face'),
+      ).find(b => b.textContent.includes('Panturrilha'));
+
+      face?.click();
+      await settle();
+      const section = (fixture.nativeElement as HTMLElement).querySelectorAll('app-measure-chart .trend')[2];
+      const last = section.lastElementChild as HTMLElement;
+
+      expect(last.className).toContain('tiles__status');
+      expect(last.textContent).toContain('Limítrofe');
     });
   });
 });

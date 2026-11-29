@@ -20,13 +20,19 @@ const SERIES: readonly MeasurePoint[] = Array.from({ length: 10 }, (_, i) => ({
     [badge]="badge"
     [idealRange]="range"
     [reference]="reference"
-  />`,
+    [closeLabel]="closeLabel"
+    (closed)="closes = closes + 1"
+  >
+    <span footer class="foot">Baixa</span>
+  </app-measure-chart>`,
 })
 class HostComponent {
   series: readonly MeasurePoint[] = SERIES;
   badge: MeasureBadge | null = { icon: 'arrow-up', text: '+2 kg' };
   range: readonly [number, number] | null = null;
   reference: { label: string; value: number } | null = null;
+  closeLabel = '';
+  closes = 0;
 }
 
 describe('MeasureChartComponent', () => {
@@ -108,5 +114,35 @@ describe('MeasureChartComponent', () => {
     expect(el().querySelector('.trend__tooltip')).toBeNull();
     expect(el().querySelector('.trend__value')?.textContent).toContain('—');
     expect(el().querySelector('.trend__area')?.getAttribute('points')).toBe('');
+  });
+
+  describe('botão X e rodapé', () => {
+    it('sem rótulo de fechar não há X; com rótulo o X fica ao lado do selo e avisa ao tocar', () => {
+      create();
+
+      expect(el().querySelector('.trend__actions app-icon-button')).toBeNull();
+      fixture.destroy();
+      create(h => (h.closeLabel = 'Minimizar Peso'));
+      const actions = el().querySelector('.trend__actions') as HTMLElement;
+
+      expect(actions.querySelector('.trend__badge')).not.toBeNull();
+      (actions.querySelector('app-icon-button button') as HTMLButtonElement).click();
+
+      expect(fixture.componentInstance.closes).toBe(1);
+    });
+
+    it('a legenda projetada vem por último, abaixo do gráfico', () => {
+      create();
+      const children = Array.from((el().querySelector('.trend') as HTMLElement).children);
+
+      expect(children.at(-1)?.className).toContain('foot');
+      expect(children.at(-2)?.className).toContain('trend__chart');
+    });
+
+    it('sem selo e sem rótulo o cabeçalho não tem área de ações', () => {
+      create(h => (h.badge = null));
+
+      expect(el().querySelector('.trend__actions')).toBeNull();
+    });
   });
 });

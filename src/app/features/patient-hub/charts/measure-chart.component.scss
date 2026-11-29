@@ -58,6 +58,14 @@
   @include typography.caption;
 }
 
+// Selo de variação e botão X na mesma linha, no canto direito do cabeçalho.
+.trend__actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: tokens.$space-8;
+  align-items: center;
+}
+
 // Selo de variação: pílula branca de 28px com ícone verde.
 .trend__badge {
   display: inline-flex;

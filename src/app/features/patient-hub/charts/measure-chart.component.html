@@ -9,16 +9,30 @@
         <p class="trend__caption">{{ caption() }}</p>
       }
     </div>
-    @if (badge(); as b) {
-      <span class="trend__badge">
-        <ph-icon
-          class="trend__badge-icon"
-          weight="bold"
-          [name]="b.icon"
-          [size]="16"
-        />
-        {{ b.text }}
-      </span>
+    @if (badge() || closeLabel()) {
+      <div class="trend__actions">
+        @if (badge(); as b) {
+          <span class="trend__badge">
+            <ph-icon
+              class="trend__badge-icon"
+              weight="bold"
+              [name]="b.icon"
+              [size]="16"
+            />
+            {{ b.text }}
+          </span>
+        }
+        @if (closeLabel(); as label) {
+          <app-icon-button
+            icon="x"
+            kind="secondary"
+            appearance="tonal"
+            size="small"
+            [ariaLabel]="label"
+            (click)="closed.emit()"
+          />
+        }
+      </div>
     }
   </header>
 
@@ -105,4 +119,7 @@
       >
     }
   </div>
+
+  <!-- Última linha do card: a legenda de status (ex.: "Baixa") vem projetada por quem usa o gráfico. -->
+  <ng-content select="[footer]" />
 </section>
