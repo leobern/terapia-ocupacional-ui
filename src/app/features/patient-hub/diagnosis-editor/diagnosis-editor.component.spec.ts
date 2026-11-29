@@ -4,6 +4,8 @@ import { AiAssistantService } from '../../../shared/services/ai-assistant.servic
 import { AssistantEditorController } from '../../../shared/services/assistant-editor-controller.service';
 import { ConnectivityService } from '../../../shared/services/connectivity.service';
 import { NOW, ProfessionalProfileReader } from '../../home/professional-profile';
+import { DoctorContactPort } from '../../patient-registration/doctor-contact.port';
+import { type DoctorContact, DoctorFieldError } from '../../patient-registration/responsible-doctor';
 import { HypothesisSaveRequest } from '../patient-hub.models';
 import { HypothesisSynthesizer, HypothesisWriter } from '../patient-hub-source';
 import {
@@ -13,6 +15,9 @@ import {
   DIAGNOSIS_SAVE_FAILED_HINT,
   DIAGNOSIS_SYNTH_FAILED_HINT,
   DiagnosisEditorComponent,
+  DOCTOR_FIELDS_HINT,
+  DOCTOR_LIST_FAILED_HINT,
+  DOCTOR_SAVE_FAILED_HINT,
 } from './diagnosis-editor.component';
 
 class FakeSynth extends HypothesisSynthesizer {
@@ -40,10 +45,51 @@ class FakeWriter extends HypothesisWriter {
   }
 }
 
+const ANA: DoctorContact = {
+  id: 1,
+  name: 'Dra. Ana Souza',
+  onPlatform: true,
+  phone: '11999998888',
+  specialty: 'Cardiologia',
+};
+const BETO: DoctorContact = { id: 2, name: 'Beto Lima', onPlatform: false, phone: null, specialty: null };
+
+class FakeDoctors extends DoctorContactPort {
+  doctors: readonly DoctorContact[] = [ANA, BETO];
+  failList = false;
+  failAssign = false;
+  createResult: Promise<DoctorContact> = Promise.resolve({
+    ...BETO,
+    id: 3,
+    name: 'Carla Dias',
+    specialty: 'Nefrologia',
+  });
+  readonly assigned: [string, number][] = [];
+  readonly created: unknown[] = [];
+
+  list(): Promise<readonly DoctorContact[]> {
+    return this.failList ? Promise.reject(new Error('x')) : Promise.resolve(this.doctors);
+  }
+
+  create(request: unknown): Promise<DoctorContact> {
+    this.created.push(request);
+
+    return this.createResult;
+  }
+
+  assign(patientId: string, doctor: DoctorContact): Promise<DoctorContact> {
+    this.assigned.push([patientId, doctor.id]);
+
+    return this.failAssign ? Promise.reject(new Error('x')) : Promise.resolve(doctor);
+  }
+}
+
 describe('DiagnosisEditorComponent', () => {
   let fixture: ComponentFixture<DiagnosisEditorComponent>;
   let synth: FakeSynth;
   let writer: FakeWriter;
+  let doctors: FakeDoctors;
+  let doctorChanged: jasmine.Spy;
   let saved: jasmine.Spy;
   const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => root().textContent.replace(/\s+/gu, ' ');
@@ -75,6 +121,7 @@ describe('DiagnosisEditorComponent', () => {
     fixture.componentRef.setInput('responsibleName', 'Dr. Wanderson Romualdo');
     fixture.componentRef.setInput('responsibleRole', 'Médico assistente');
     fixture.componentRef.setInput('saved', saved);
+    fixture.componentRef.setInput('doctorChanged', doctorChanged);
     await settle();
   };
 
@@ -82,10 +129,13 @@ describe('DiagnosisEditorComponent', () => {
     synth = new FakeSynth();
     writer = new FakeWriter();
     saved = jasmine.createSpy('saved');
+    doctorChanged = jasmine.createSpy('doctorChanged');
+    doctors = new FakeDoctors();
     TestBed.configureTestingModule({
       providers: [
         { provide: HypothesisSynthesizer, useValue: synth },
         { provide: HypothesisWriter, useValue: writer },
+        { provide: DoctorContactPort, useValue: doctors },
         { provide: NOW, useValue: (): Date => new Date(2026, 4, 28, 12, 0) },
         {
           provide: ProfessionalProfileReader,
@@ -111,8 +161,10 @@ describe('DiagnosisEditorComponent', () => {
 
     await type('Paciente com IRA.');
 
-    expect(actionIds()).toEqual(['synthesize', 'save']);
-    expect(controller().active()?.actions()[0].label).toBe('Sintetizar texto com IA');
+    expect(actionIds()).toEqual(['save', 'synthesize']);
+    // "Salvar" é o principal (sólido) e vem antes da ação secundária.
+    expect(controller().active()?.actions()[0]).toEqual({ id: 'save', label: 'Salvar', primary: true });
+    expect(controller().active()?.actions()[1].label).toBe('Sintetizar texto com IA');
     expect(text()).toContain('17/1000');
 
     await type('   ');
@@ -124,7 +176,7 @@ describe('DiagnosisEditorComponent', () => {
     await create('Diagnóstico atual.');
 
     expect(area().value).toBe('Diagnóstico atual.');
-    expect(actionIds()).toEqual(['synthesize', 'save']);
+    expect(actionIds()).toEqual(['save', 'synthesize']);
   });
 
   it('sintetizar envia o texto, troca pelo resultado e só grava no Salvar (origem ai)', async () => {
@@ -240,5 +292,140 @@ describe('DiagnosisEditorComponent', () => {
     fixture.destroy();
 
     expect(controller().active()).toBeNull();
+  });
+
+  describe('médico responsável', () => {
+    const click = async (selector: string): Promise<void> => {
+      root().querySelector<HTMLButtonElement>(selector)?.click();
+      await settle();
+    };
+    const fill = async (id: string, value: string): Promise<void> => {
+      const input = root().querySelector<HTMLInputElement>('#' + id) as HTMLInputElement;
+
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      await settle();
+    };
+    const open = (): Promise<void> => click('.dx__person--button');
+    const labelled = (label: string): HTMLButtonElement | undefined =>
+      Array.from(root().querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent.includes(label));
+
+    it('tocar no card abre a lista com os médicos e tocar de novo fecha', async () => {
+      await open();
+
+      expect(text()).toContain('Beto Lima');
+      expect(text()).toContain('Cardiologia');
+      expect(root().querySelector('.dx__picker')).not.toBeNull();
+      await open();
+
+      expect(root().querySelector('.dx__picker')).toBeNull();
+    });
+
+    it('a busca filtra a lista ignorando "Dr./Dra." e mostra o vazio', async () => {
+      await open();
+      const search = root().querySelector<HTMLInputElement>('app-search-field input') as HTMLInputElement;
+
+      search.value = 'dra ana';
+      search.dispatchEvent(new Event('input'));
+      await settle();
+
+      expect(root().querySelectorAll('.dx__option').length).toBe(1);
+      search.value = 'zzz';
+      search.dispatchEvent(new Event('input'));
+      await settle();
+
+      expect(text()).toContain('Nenhum médico encontrado.');
+    });
+
+    it('escolher um médico troca no servidor, atualiza o card e avisa a tela', async () => {
+      await open();
+      (root().querySelectorAll('.dx__option')[1] as HTMLButtonElement).click();
+      await settle();
+
+      expect(doctors.assigned).toEqual([['p1', 2]]);
+      expect(root().querySelector('.dx__name')?.textContent).toBe('Beto Lima');
+      expect(root().querySelector('.dx__role')?.textContent).toBe('Médico responsável');
+      expect(root().querySelector('.dx__picker')).toBeNull();
+      expect(doctorChanged).toHaveBeenCalledOnceWith(BETO);
+    });
+
+    it('falha ao trocar avisa e mantém o médico atual', async () => {
+      doctors.failAssign = true;
+      await open();
+      (root().querySelectorAll('.dx__option')[0] as HTMLButtonElement).click();
+      await settle();
+
+      expect(text()).toContain(DOCTOR_SAVE_FAILED_HINT);
+      expect(text()).toContain('Dr. Wanderson Romualdo');
+      expect(doctorChanged).not.toHaveBeenCalled();
+    });
+
+    it('falha ao carregar a lista avisa', async () => {
+      doctors.failList = true;
+      await open();
+
+      expect(text()).toContain(DOCTOR_LIST_FAILED_HINT);
+    });
+
+    it('cadastra um médico novo (nome e sobrenome, especialidade e WhatsApp) e já o escolhe', async () => {
+      await open();
+      await labelled('Cadastrar novo médico')?.click();
+      await settle();
+      await fill('dx-doctor-name', 'Carla Dias');
+      await fill('dx-doctor-specialty', 'Nefrologia');
+      await fill('dx-doctor-phone', '(11) 98888-7777');
+      await labelled('Cadastrar e escolher')?.click();
+      await settle();
+
+      expect(doctors.created).toEqual([{ name: 'Carla Dias', phone: '11988887777', specialty: 'Nefrologia' }]);
+      expect(doctors.assigned).toEqual([['p1', 3]]);
+      expect(root().querySelector('.dx__name')?.textContent).toBe('Carla Dias');
+      expect(root().querySelector('.dx__role')?.textContent).toBe('Nefrologia');
+    });
+
+    it('cadastro com campo faltando avisa e não chama o servidor; Cancelar volta à lista', async () => {
+      await open();
+      await labelled('Cadastrar novo médico')?.click();
+      await settle();
+      await fill('dx-doctor-name', 'Carla');
+      await labelled('Cadastrar e escolher')?.click();
+      await settle();
+
+      expect(text()).toContain(DOCTOR_FIELDS_HINT);
+      expect(doctors.created).toEqual([]);
+      await labelled('Cancelar')?.click();
+      await settle();
+
+      expect(text()).toContain('Cadastrar novo médico');
+    });
+
+    it('422 do servidor mostra o texto dele; outra falha, o aviso genérico', async () => {
+      doctors.createResult = Promise.reject(new DoctorFieldError('phone', 'MSG-22', 'Telefone recusado.'));
+      await open();
+      await labelled('Cadastrar novo médico')?.click();
+      await settle();
+      await fill('dx-doctor-name', 'Carla Dias');
+      await fill('dx-doctor-specialty', 'Nefrologia');
+      await fill('dx-doctor-phone', '11988887777');
+      await labelled('Cadastrar e escolher')?.click();
+      await settle();
+
+      expect(text()).toContain('Telefone recusado.');
+      doctors.createResult = Promise.reject(new Error('x'));
+      await labelled('Cadastrar e escolher')?.click();
+      await settle();
+
+      expect(text()).toContain(DOCTOR_SAVE_FAILED_HINT);
+    });
+
+    it('paciente sem médico mostra "Selecione o médico responsável", sem avatar "--"', async () => {
+      fixture.destroy();
+      fixture = TestBed.createComponent(DiagnosisEditorComponent);
+      fixture.componentRef.setInput('patientId', 'p1');
+      await settle();
+
+      expect(text()).toContain('Selecione o médico responsável');
+      expect(root().querySelector('app-avatar')).toBeNull();
+    });
   });
 });

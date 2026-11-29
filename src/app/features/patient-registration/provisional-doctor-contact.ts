@@ -25,4 +25,8 @@ export class ProvisionalDoctorContact extends DoctorContactPort {
 
     return Promise.resolve(contact);
   }
+
+  assign(_: string, doctor: DoctorContact): Promise<DoctorContact> {
+    return Promise.resolve(doctor);
+  }
 }

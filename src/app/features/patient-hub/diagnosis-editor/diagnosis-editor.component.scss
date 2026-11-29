@@ -11,7 +11,7 @@
   gap: tokens.$space-8;
 }
 
-// Médico responsável: card com título e a pessoa (avatar, nome e função), só leitura por enquanto.
+// Médico responsável: card com título e a pessoa (avatar, nome e função); tocar abre a escolha do médico.
 .dx__team {
   display: flex;
   flex-direction: column;
@@ -32,6 +32,71 @@
   display: flex;
   align-items: center;
   gap: tokens.$space-12;
+}
+
+.dx__person--button {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  .dx__text {
+    flex: 1 0 0;
+  }
+}
+
+.dx__name--empty {
+  color: tokens.c(content-4);
+}
+
+.dx__picker {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-8;
+  padding-block-start: tokens.$space-8;
+  border-block-start: 1px solid tokens.c(border);
+}
+
+.dx__list {
+  display: flex;
+  flex-direction: column;
+  max-height: 224px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.dx__option {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: tokens.$space-8 tokens.$space-4;
+  border: 0;
+  border-radius: tokens.$radius-xs;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover {
+    background: tokens.c(surface-2);
+  }
+}
+
+.dx__empty {
+  padding: tokens.$space-8 tokens.$space-4;
+  color: tokens.c(content-4);
+
+  @include typography.body-md;
+}
+
+.dx__row {
+  display: flex;
+  gap: tokens.$space-8;
 }
 
 .dx__text {

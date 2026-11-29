@@ -1,7 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 
 import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
+import { ButtonComponent } from '../../../shared/components/button/button.component';
 import { FieldCardComponent } from '../../../shared/components/field-card/field-card.component';
+import { SearchFieldComponent } from '../../../shared/components/search-field/search-field.component';
+import { PhIconComponent } from '../../../shared/icons/ph-icon/ph-icon.component';
 import { AiAssistantService } from '../../../shared/services/ai-assistant.service';
 import {
   AssistantEditorController,
@@ -9,6 +12,15 @@ import {
 } from '../../../shared/services/assistant-editor-controller.service';
 import { ConnectivityService } from '../../../shared/services/connectivity.service';
 import { NOW, ProfessionalProfileReader } from '../../home/professional-profile';
+import { DoctorContactPort } from '../../patient-registration/doctor-contact.port';
+import {
+  type DoctorContact,
+  DoctorFieldError,
+  matchDoctor,
+  validatePhone,
+  validateSpecialty,
+  withoutDoctorTitle,
+} from '../../patient-registration/responsible-doctor';
 import { HypothesisOrigin } from '../patient-hub.models';
 import { HypothesisSynthesizer, HypothesisWriter } from '../patient-hub-source';
 
@@ -18,6 +30,9 @@ export const DIAGNOSIS_OFFLINE_HINT = 'Conexão necessária para sintetizar ou s
 export const DIAGNOSIS_EMPTY_HINT = 'Escreva o texto do prontuário antes de continuar.';
 export const DIAGNOSIS_SYNTH_FAILED_HINT =
   'A síntese por IA falhou ou está indisponível. Escreva o diagnóstico manualmente e salve.';
+export const DOCTOR_LIST_FAILED_HINT = 'Não foi possível carregar os médicos. Tente de novo.';
+export const DOCTOR_SAVE_FAILED_HINT = 'Não foi possível trocar o médico responsável. Tente novamente.';
+export const DOCTOR_FIELDS_HINT = 'Informe nome e sobrenome, a especialidade e um contato com DDD.';
 export const DIAGNOSIS_SAVE_FAILED_HINT =
   'Não foi possível salvar o diagnóstico. O texto foi mantido; tente novamente.';
 
@@ -28,7 +43,7 @@ export const DIAGNOSIS_SAVE_FAILED_HINT =
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AvatarComponent, FieldCardComponent],
+  imports: [AvatarComponent, ButtonComponent, FieldCardComponent, PhIconComponent, SearchFieldComponent],
   selector: 'app-diagnosis-editor',
   styleUrl: './diagnosis-editor.component.scss',
   templateUrl: './diagnosis-editor.component.html',
@@ -41,11 +56,30 @@ export class DiagnosisEditorComponent {
   readonly responsibleRole = input('');
   /** Chamado depois de salvar, com o texto gravado. */
   readonly saved = input<(text: string) => void>(() => undefined);
+  /** Chamado quando o médico responsável é trocado (a tela atualiza o card Equipe responsável). */
+  readonly doctorChanged = input<(doctor: DoctorContact) => void>(() => undefined);
 
   protected readonly text = signal('');
   protected readonly busy = signal(false);
   protected readonly hint = signal<string | null>(null);
   protected readonly maxLength = DIAGNOSIS_MAX_LENGTH;
+  /** Médico responsável mostrado no card (vem do cadastro; troca pelo seletor). */
+  protected readonly doctorName = signal('');
+  protected readonly doctorRole = signal('');
+  protected readonly avatarName = computed(() => withoutDoctorTitle(this.doctorName()));
+  protected readonly picking = signal(false);
+  protected readonly registering = signal(false);
+  protected readonly query = signal('');
+  protected readonly doctors = signal<readonly DoctorContact[]>([]);
+  protected readonly doctorHint = signal<string | null>(null);
+  protected readonly newName = signal('');
+  protected readonly newSpecialty = signal('');
+  protected readonly newPhone = signal('');
+  protected readonly visibleDoctors = computed(() => {
+    const q = withoutDoctorTitle(this.query()).toLowerCase();
+
+    return this.doctors().filter(d => withoutDoctorTitle(d.name).toLowerCase().includes(q));
+  });
   protected readonly counter = computed(() => `${this.text().length}/${DIAGNOSIS_MAX_LENGTH}`);
 
   private readonly synthesizer = inject(HypothesisSynthesizer);
@@ -54,6 +88,7 @@ export class DiagnosisEditorComponent {
   private readonly editor = inject(AssistantEditorController);
   private readonly connectivity = inject(ConnectivityService);
   private readonly professional = inject(ProfessionalProfileReader);
+  private readonly doctorPort = inject(DoctorContactPort);
   private readonly now = inject(NOW);
   /** Retorno original da IA: distingue "salvo sem editar" de "editado". */
   private aiText = '';
@@ -66,6 +101,8 @@ export class DiagnosisEditorComponent {
       if (!this.seeded) {
         this.seeded = true;
         this.text.set(initial);
+        this.doctorName.set(this.responsibleName());
+        this.doctorRole.set(this.responsibleRole());
       }
     });
     effect(onCleanup => {
@@ -74,8 +111,9 @@ export class DiagnosisEditorComponent {
         this.text().trim() === ''
           ? []
           : [
+              // Padrão dos cadastros: "Salvar" (principal, sólido) vem antes da ação secundária.
+              { id: 'save', label: 'Salvar', primary: true },
               { id: 'synthesize', label: 'Sintetizar texto com IA' },
-              { id: 'save', label: 'Salvar' },
             ],
       );
 
@@ -93,6 +131,62 @@ export class DiagnosisEditorComponent {
         }),
       );
     });
+  }
+
+  /** Abre/fecha a escolha do médico; a lista de médicos e contatos é lida na primeira abertura. */
+  protected async togglePicker(): Promise<void> {
+    this.picking.update(open => !open);
+    this.doctorHint.set(null);
+
+    if (this.picking() && this.doctors().length === 0) {
+      try {
+        this.doctors.set(await this.doctorPort.list());
+      } catch {
+        this.doctorHint.set(DOCTOR_LIST_FAILED_HINT);
+      }
+    }
+  }
+
+  protected async choose(doctor: DoctorContact): Promise<void> {
+    try {
+      const chosen = await this.doctorPort.assign(this.patientId(), doctor);
+
+      this.doctorName.set(chosen.name);
+      this.doctorRole.set(chosen.specialty ?? 'Médico responsável');
+      this.picking.set(false);
+      this.registering.set(false);
+      this.doctorChanged()(chosen);
+    } catch {
+      this.doctorHint.set(DOCTOR_SAVE_FAILED_HINT);
+    }
+  }
+
+  /** Cadastra um médico novo (só contato: nome, especialidade e WhatsApp) e já o define como responsável. */
+  protected async registerDoctor(): Promise<void> {
+    const name = matchDoctor(this.newName(), []);
+    const specialty = validateSpecialty(this.newSpecialty());
+    const phone = validatePhone(this.newPhone());
+
+    if ('code' in name || 'code' in specialty || 'code' in phone) {
+      this.doctorHint.set(DOCTOR_FIELDS_HINT);
+
+      return;
+    }
+    try {
+      const created = await this.doctorPort.create({
+        name: this.newName().trim(),
+        phone: phone.value,
+        specialty: specialty.value,
+      });
+
+      this.doctors.update(list => [...list, created]);
+      await this.choose(created);
+      this.newName.set('');
+      this.newSpecialty.set('');
+      this.newPhone.set('');
+    } catch (error) {
+      this.doctorHint.set(error instanceof DoctorFieldError && error.message ? error.message : DOCTOR_SAVE_FAILED_HINT);
+    }
   }
 
   protected edit(value: string): void {

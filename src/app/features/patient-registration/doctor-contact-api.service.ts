@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { environment } from '@environments/environment';
 import { firstValueFrom } from 'rxjs';
 
+import { isApiPatientId } from '../patient-hub/api-patient-hub-source';
 import { DoctorContactPort } from './doctor-contact.port';
 import { type CreateDoctorRequest, type DoctorContact, type DoctorField, DoctorFieldError } from './responsible-doctor';
 
@@ -35,5 +36,18 @@ export class DoctorContactApiService extends DoctorContactPort {
       }
       throw error;
     }
+  }
+
+  /** `PUT /api/v1/pacientes/{id}/medico-responsavel` (`changeMedicoResponsavel`); ids de exemplo não chamam a API. */
+  async assign(patientId: string, doctor: DoctorContact): Promise<DoctorContact> {
+    if (!isApiPatientId(patientId)) {
+      return doctor;
+    }
+
+    return firstValueFrom(
+      this.http.put<DoctorContact>(`${environment.apiBaseUrl}/v1/pacientes/${patientId}/medico-responsavel`, {
+        responsibleDoctorId: doctor.id,
+      }),
+    );
   }
 }
