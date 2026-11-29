@@ -4,13 +4,13 @@
       <li
         class="tiles__tile"
         data-testid="clinical-tile"
-        [class.tiles__tile--open]="openId() === tile.id"
+        [class.tiles__tile--open]="isOpen(tile.id)"
       >
-        @if (tile.trend.length > 0 && openId() !== tile.id) {
+        @if (tile.trend.length > 0 && !isOpen(tile.id)) {
           <button
             type="button"
             class="tiles__face tiles__face--button"
-            [attr.aria-expanded]="openId() === tile.id"
+            [attr.aria-expanded]="isOpen(tile.id)"
             [attr.aria-label]="'Ver a progressão de ' + tile.label"
             (click)="toggle(tile)"
           >
@@ -39,16 +39,29 @@
             }
           </div>
         }
-        @if (openId() === tile.id) {
+        @if (isOpen(tile.id) && tile.trend.length > 0) {
           <div
             class="tiles__trend"
             animate.enter="tiles__trend--enter"
             animate.leave="tiles__trend--leave"
           >
             <div class="tiles__trend-inner">
-              <div class="tiles__bar">
+              <app-measure-chart
+                [title]="tile.label"
+                [unit]="tile.unit"
+                [caption]="
+                  tile.chart?.caption ?? tile.trend.length + ' medições'
+                "
+                [series]="tile.trend"
+                [badge]="tile.chart?.badge ?? badge(tile.trend)"
+                [idealRange]="tile.chart?.idealRange ?? null"
+                [reference]="tile.chart?.reference ?? null"
+                [decimals]="tile.chart ? 1 : decimals(tile.trend)"
+                [closeLabel]="'Minimizar ' + tile.label"
+                (closed)="close(tile.id)"
+              >
                 @if (tile.status; as status) {
-                  <span class="tiles__status">
+                  <span footer class="tiles__status">
                     <span
                       class="tiles__dot"
                       [attr.data-tone]="status.tone"
@@ -56,23 +69,7 @@
                     >{{ status.label }}
                   </span>
                 }
-                <app-icon-button
-                  icon="x"
-                  kind="secondary"
-                  appearance="tonal"
-                  size="small"
-                  [ariaLabel]="'Minimizar ' + tile.label"
-                  (click)="close()"
-                />
-              </div>
-              <app-measure-chart
-                [title]="tile.label"
-                [unit]="tile.unit"
-                [caption]="tile.trend.length + ' medições'"
-                [series]="tile.trend"
-                [badge]="badge(tile.trend)"
-                [decimals]="decimals(tile.trend)"
-              />
+              </app-measure-chart>
             </div>
           </div>
         }

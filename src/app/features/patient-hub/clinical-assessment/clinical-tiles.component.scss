@@ -97,14 +97,6 @@
   overflow: hidden;
 }
 
-.tiles__bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 32px;
-  margin-bottom: tokens.$space-8;
-}
-
 @keyframes tiles-trend-in {
   from {
     grid-template-rows: 0fr;
