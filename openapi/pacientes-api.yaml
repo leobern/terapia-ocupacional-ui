@@ -489,6 +489,54 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/pacientes/{pacienteId}/medico-responsavel:
+    put:
+      operationId: changeMedicoResponsavel
+      x-implemented: true
+      summary: Troca o médico responsável do paciente
+      description: >
+        Define outro médico/contato (de GET /api/v1/medicos) como responsável. Ausente ou inexistente
+        gera MSG-23. Mesma regra de acesso de getPaciente (404 para paciente inexistente ou de hospital
+        sem vínculo).
+      parameters:
+        - name: pacienteId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [responsibleDoctorId]
+              properties:
+                responsibleDoctorId:
+                  type: integer
+                  format: int64
+      responses:
+        "200":
+          description: Médico responsável atualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MedicoContato"
+        "401":
+          $ref: "#/components/responses/Error"
+        "404":
+          description: Paciente inexistente ou de hospital sem vínculo aprovado do profissional
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: MSG-23 (médico ausente ou inexistente)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   securitySchemes:
     bearerAuth:

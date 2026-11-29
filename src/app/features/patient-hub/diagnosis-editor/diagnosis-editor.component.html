@@ -13,13 +13,96 @@
 
   <div class="dx__team" data-testid="diagnosis-team">
     <span class="dx__label">Médico responsável</span>
-    <div class="dx__person">
-      <app-avatar size="medium" type="user" [name]="responsibleName()" />
-      <div class="dx__text">
-        <p class="dx__name">{{ responsibleName() }}</p>
-        <p class="dx__role">{{ responsibleRole() }}</p>
+    <button
+      type="button"
+      class="dx__person dx__person--button"
+      aria-label="Escolher o médico responsável"
+      [attr.aria-expanded]="picking()"
+      (click)="togglePicker()"
+    >
+      @if (doctorName() !== '') {
+        <app-avatar size="medium" type="user" [name]="avatarName()" />
+        <div class="dx__text">
+          <p class="dx__name">{{ doctorName() }}</p>
+          <p class="dx__role">{{ doctorRole() }}</p>
+        </div>
+      } @else {
+        <div class="dx__text">
+          <p class="dx__name dx__name--empty">Selecione o médico responsável</p>
+        </div>
+      }
+      <ph-icon [name]="picking() ? 'caret-up' : 'caret-down'" [size]="24" />
+    </button>
+
+    @if (picking()) {
+      <div class="dx__picker">
+        <app-search-field
+          placeholder="Buscar médico"
+          ariaLabel="Buscar médico"
+          [(value)]="query"
+        />
+        <ul class="dx__list" aria-label="Médicos">
+          @for (doctor of visibleDoctors(); track doctor.id) {
+            <li>
+              <button type="button" class="dx__option" (click)="choose(doctor)">
+                <span class="dx__name">{{ doctor.name }}</span>
+                <span class="dx__role">{{ doctor.specialty ?? 'Médico' }}</span>
+              </button>
+            </li>
+          } @empty {
+            <li class="dx__empty">Nenhum médico encontrado.</li>
+          }
+        </ul>
+
+        @if (registering()) {
+          <app-field-card
+            label="Nome e sobrenome"
+            inputId="dx-doctor-name"
+            [value]="newName()"
+            (valueChange)="newName.set($event)"
+          />
+          <app-field-card
+            label="Especialidade"
+            inputId="dx-doctor-specialty"
+            [value]="newSpecialty()"
+            (valueChange)="newSpecialty.set($event)"
+          />
+          <app-field-card
+            label="Contato (WhatsApp)"
+            inputId="dx-doctor-phone"
+            placeholder="(11) 99999-8888"
+            [value]="newPhone()"
+            (valueChange)="newPhone.set($event)"
+          />
+          <div class="dx__row">
+            <app-button
+              label="Cadastrar e escolher"
+              size="md"
+              (click)="registerDoctor()"
+            />
+            <app-button
+              label="Cancelar"
+              size="md"
+              appearance="outlined"
+              (click)="registering.set(false)"
+            />
+          </div>
+        } @else {
+          <app-button
+            label="Cadastrar novo médico"
+            size="md"
+            appearance="outlined"
+            iconLeft="plus"
+            (click)="registering.set(true)"
+          />
+        }
+        @if (doctorHint(); as message) {
+          <p class="dx__status dx__status--warning" role="alert">
+            {{ message }}
+          </p>
+        }
       </div>
-    </div>
+    }
   </div>
 
   @if (busy()) {

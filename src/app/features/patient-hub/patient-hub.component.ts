@@ -37,7 +37,12 @@ import { LinkRevocationChecker } from '../home/link-revocation-checker';
 import { NOW, ProfessionalProfileReader } from '../home/professional-profile';
 import { UnreadNotificationsReader } from '../home/unread-notifications-reader';
 import { PatientThreadsComponent } from '../patient-messages/patient-messages.component';
-import { formatPhone, whatsappUrl, withoutDoctorTitle } from '../patient-registration/responsible-doctor';
+import {
+  type DoctorContact,
+  formatPhone,
+  whatsappUrl,
+  withoutDoctorTitle,
+} from '../patient-registration/responsible-doctor';
 import { AssessmentSource } from './assessment/assessment-source';
 import { ChangeLocationAction } from './change-location/change-location.action';
 import { MeasureChartComponent } from './charts/measure-chart.component';
@@ -593,6 +598,12 @@ export class PatientHubComponent implements OnInit {
           patientId: id,
           responsibleName: this.responsible()?.name ?? '',
           responsibleRole: this.responsible()?.role ?? '',
+          doctorChanged: (doctor: DoctorContact): void =>
+            this.profile.update(p =>
+              p
+                ? { ...p, responsibleDoctor: { name: doctor.name, phone: doctor.phone, specialty: doctor.specialty } }
+                : p,
+            ),
           saved: (text: string): void => {
             this.hypothesis.set(text);
             void this.refreshFlow();
