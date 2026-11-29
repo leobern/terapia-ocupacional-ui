@@ -6,7 +6,7 @@ import { AssessmentValues, NutritionFunctionalAssessment } from '../assessment/a
 import { AssessmentSource } from '../assessment/assessment-source';
 import { AssessmentWriter } from '../assessment/assessment-writer';
 import { ClinicalAssessment } from '../clinical-assessment/clinical-assessment.models';
-import { ClinicalAssessmentSource } from '../clinical-assessment/clinical-assessment-source';
+import { ClinicalAssessmentSource, ClinicalItemPoint } from '../clinical-assessment/clinical-assessment-source';
 import { NutritionalFunctionalEditorComponent } from './nutritional-functional-editor.component';
 
 class FakeSource extends AssessmentSource {
@@ -47,6 +47,10 @@ class FakeClinical extends ClinicalAssessmentSource {
 
   save(): Promise<void> {
     return Promise.resolve();
+  }
+
+  history(): Promise<readonly ClinicalItemPoint[]> {
+    return Promise.resolve([]);
   }
 }
 

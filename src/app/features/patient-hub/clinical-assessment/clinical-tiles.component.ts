@@ -11,7 +11,7 @@ import {
   withFixedItems,
 } from './clinical-assessment.models';
 import { ClinicalAssessmentSource } from './clinical-assessment-source';
-import { clinicalItemTrend } from './clinical-item-trend';
+import { clinicalItemTrend, numericValue } from './clinical-item-trend';
 
 interface Tile {
   readonly id: string;
@@ -54,7 +54,7 @@ export class ClinicalTilesComponent {
         id: i.id,
         label: i.title,
         status: clinicalStatus(i),
-        trend: clinicalItemTrend(this.patientId(), i.id, i.value),
+        trend: this.trends()[i.id] ?? [],
         unit: i.value === '' ? '' : i.unit,
         value: i.value === '' ? 'Sem dados' : i.value,
       })),
@@ -63,6 +63,9 @@ export class ClinicalTilesComponent {
 
   /** Card aberto (com o gráfico de progressão); um por vez. */
   protected readonly openId = signal<string | null>(null);
+
+  /** Progressão real de cada item (id → pontos), lida do histórico gravado; vazia até carregar. */
+  private readonly trends = signal<Readonly<Record<string, readonly MeasurePoint[]>>>({});
 
   private readonly source = inject(ClinicalAssessmentSource);
   private token = 0;
@@ -112,9 +115,29 @@ export class ClinicalTilesComponent {
 
       if (token === this.token) {
         this.assessment.set(a);
+        void this.loadTrends(patientId, a, token);
       }
     } catch {
       // mantém o que já está na tela
+    }
+  }
+
+  /** Busca o histórico real dos itens com valor numérico; falha em um item só deixa o card sem gráfico. */
+  private async loadTrends(patientId: string, a: ClinicalAssessment, token: number): Promise<void> {
+    const entries = await Promise.all(
+      withFixedItems(a.items)
+        .filter(i => numericValue(i.value) !== null)
+        .map(async (i): Promise<readonly [string, readonly MeasurePoint[]]> => {
+          try {
+            return [i.id, clinicalItemTrend(await this.source.history(patientId, i.id))];
+          } catch {
+            return [i.id, []];
+          }
+        }),
+    );
+
+    if (token === this.token) {
+      this.trends.set(Object.fromEntries(entries));
     }
   }
 }

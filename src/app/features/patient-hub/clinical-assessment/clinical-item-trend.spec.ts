@@ -1,8 +1,6 @@
 import { clinicalItemTrend, numericValue } from './clinical-item-trend';
 
 describe('clinical-item-trend', () => {
-  const today = new Date('2026-11-25T12:00:00');
-
   it('extrai o número do valor, com vírgula decimal e média de faixa; sem número, null', () => {
     expect(numericValue('4')).toBe(4);
     expect(numericValue('4,2')).toBe(4.2);
@@ -11,23 +9,30 @@ describe('clinical-item-trend', () => {
     expect(numericValue('abc')).toBeNull();
   });
 
-  it('gera 6 medições que terminam no valor atual, sem valores negativos', () => {
-    const series = clinicalItemTrend('7', 'nrs', '4', today);
+  it('transforma as medições reais em pontos, na ordem recebida', () => {
+    const series = clinicalItemTrend([
+      { at: '2026-11-20T10:00:00-03:00', value: '4' },
+      { at: '2026-11-25T10:00:00-03:00', value: '6,5' },
+    ]);
 
-    expect(series.length).toBe(6);
-    expect(series.at(-1)).toEqual({ label: '25/11', value: 4 });
-    expect(series[0].label).toBe('05/11');
-    expect(series.every(p => p.value >= 0)).toBeTrue();
+    expect(series).toEqual([
+      { label: '20/11', value: 4 },
+      { label: '25/11', value: 6.5 },
+    ]);
   });
 
-  it('é determinística e mantém uma casa decimal para valores fracionários', () => {
-    const a = clinicalItemTrend('7', 'angulo-fase', '4,2', today);
+  it('ignora medição sem número', () => {
+    const series = clinicalItemTrend([
+      { at: '2026-11-20T10:00:00-03:00', value: 'x' },
+      { at: '2026-11-21T10:00:00-03:00', value: '1' },
+      { at: '2026-11-22T10:00:00-03:00', value: '2' },
+    ]);
 
-    expect(clinicalItemTrend('7', 'angulo-fase', '4,2', today)).toEqual(a);
-    expect(a.at(-1)?.value).toBe(4.2);
+    expect(series.map(p => p.value)).toEqual([1, 2]);
   });
 
-  it('sem número não há série', () => {
-    expect(clinicalItemTrend('7', 'nrs', '', today)).toEqual([]);
+  it('com menos de 2 medições não há série (nada é inventado)', () => {
+    expect(clinicalItemTrend([])).toEqual([]);
+    expect(clinicalItemTrend([{ at: '2026-11-20T10:00:00-03:00', value: '4' }])).toEqual([]);
   });
 });

@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 
 import { demoClinicalAssessment } from '../demo-clinical-data';
 import { ClinicalAssessment } from './clinical-assessment.models';
-import { ClinicalAssessmentSource } from './clinical-assessment-source';
+import { ClinicalAssessmentSource, ClinicalItemPoint } from './clinical-assessment-source';
 
 const key = (patientId: string): string => `conductia:clinical-assessment:v2:${patientId}`;
 
@@ -120,5 +120,10 @@ export class ProvisionalClinicalAssessmentSource extends ClinicalAssessmentSourc
     localStorage.setItem(key(patientId), JSON.stringify(assessment));
 
     return Promise.resolve();
+  }
+
+  /** Dados de exemplo não têm histórico: nada é inventado, então não há gráfico de progressão. */
+  history(): Promise<readonly ClinicalItemPoint[]> {
+    return Promise.resolve([]);
   }
 }

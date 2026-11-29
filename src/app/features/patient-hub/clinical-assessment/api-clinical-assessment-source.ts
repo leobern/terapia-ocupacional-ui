@@ -5,7 +5,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { isApiPatientId } from '../api-patient-hub-source';
 import { ClinicalAssessment, ClinicalItem, StatusRange } from './clinical-assessment.models';
-import { ClinicalAssessmentSource } from './clinical-assessment-source';
+import { ClinicalAssessmentSource, ClinicalItemPoint } from './clinical-assessment-source';
 import { ProvisionalClinicalAssessmentSource } from './provisional-clinical-assessment-source';
 
 /** `AvaliacaoClinica` de openapi/pacientes-api.yaml. `fixed` pode vir nulo. */
@@ -66,6 +66,19 @@ export class ApiClinicalAssessmentSource extends ClinicalAssessmentSource {
         tnType: assessment.tnType,
         weightKg: assessment.weightKg,
       }),
+    );
+  }
+
+  /** `GET .../avaliacao-clinica/itens/{itemId}/historico` (`getHistoricoItemClinico`): valores reais por versão gravada. */
+  async history(patientId: string, itemId: string): Promise<readonly ClinicalItemPoint[]> {
+    if (!isApiPatientId(patientId)) {
+      return this.provisional.history();
+    }
+
+    return firstValueFrom(
+      this.http.get<readonly ClinicalItemPoint[]>(
+        `${this.url}/${patientId}/avaliacao-clinica/itens/${encodeURIComponent(itemId)}/historico`,
+      ),
     );
   }
 }

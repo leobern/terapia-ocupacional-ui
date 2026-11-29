@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ClinicalAssessment } from './clinical-assessment.models';
-import { ClinicalAssessmentSource } from './clinical-assessment-source';
+import { ClinicalAssessmentSource, ClinicalItemPoint } from './clinical-assessment-source';
 import { ClinicalTilesComponent } from './clinical-tiles.component';
 
 class FakeSource extends ClinicalAssessmentSource {
@@ -20,6 +20,17 @@ class FakeSource extends ClinicalAssessmentSource {
     tnType: 'NE',
     weightKg: 51,
   };
+  /** Medições gravadas por item; só o que está aqui vira gráfico. */
+  points: Record<string, readonly ClinicalItemPoint[]> = {
+    p: [
+      { at: '2026-11-10T10:00:00-03:00', value: '28' },
+      { at: '2026-11-15T10:00:00-03:00', value: '29' },
+      { at: '2026-11-20T10:00:00-03:00', value: '30' },
+      { at: '2026-11-22T10:00:00-03:00', value: '30' },
+      { at: '2026-11-24T10:00:00-03:00', value: '30' },
+      { at: '2026-11-25T10:00:00-03:00', value: '31' },
+    ],
+  };
   fails = false;
   loads = 0;
 
@@ -31,6 +42,10 @@ class FakeSource extends ClinicalAssessmentSource {
 
   save(): Promise<void> {
     return Promise.resolve();
+  }
+
+  history(_: string, itemId: string): Promise<readonly ClinicalItemPoint[]> {
+    return Promise.resolve(this.points[itemId] ?? []);
   }
 }
 
@@ -91,6 +106,21 @@ describe('ClinicalTilesComponent', () => {
       expect(button('Panturrilha')).toBeDefined();
       expect(button('Tipo de TN')).toBeUndefined();
       expect(button('NRS-2002')).toBeUndefined();
+    });
+
+    it('sem histórico gravado (menos de 2 medições) o card não vira botão e nada é inventado', async () => {
+      source.points = { p: [{ at: '2026-11-25T10:00:00-03:00', value: '31' }] };
+      await settle();
+
+      expect(button('Panturrilha')).toBeUndefined();
+    });
+
+    it('falha ao ler o histórico deixa o card sem gráfico, sem quebrar', async () => {
+      source.history = (): Promise<never> => Promise.reject(new Error('x'));
+      await settle();
+
+      expect(button('Panturrilha')).toBeUndefined();
+      expect(text()).toContain('Panturrilha');
     });
 
     it('tocar no card abre o gráfico de progressão e o botão de fechar minimiza', async () => {
