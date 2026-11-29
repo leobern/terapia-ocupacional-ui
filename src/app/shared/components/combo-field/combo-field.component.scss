@@ -1,0 +1,94 @@
+@use '../../styles/tokens';
+@use '../../styles/typography';
+
+:host {
+  display: block;
+}
+
+// Mesmo visual do `app-field-card` (v2/FormField): card com título e campo de 48px; a lista abre logo abaixo.
+.combo {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-8;
+  padding: tokens.$space-16 tokens.$space-8 tokens.$space-12;
+  border: 1px solid tokens.c(border);
+  border-radius: tokens.$radius-sm;
+  background: tokens.c(surface);
+}
+
+.combo__title {
+  padding-inline: tokens.$space-8;
+  color: tokens.c(content-1);
+
+  @include typography.title-md;
+}
+
+.combo__field {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 48px;
+  padding: 0 tokens.$space-16;
+  border: 1px solid tokens.c(border-2);
+  border-radius: tokens.$radius-sm;
+  background: tokens.c(surface);
+
+  &:focus-within {
+    outline: var(--focus-ring-width) solid tokens.c(focus-ring);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  &--error {
+    border-color: tokens.c(comm-alert);
+  }
+}
+
+.combo__input {
+  flex: 1 0 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: tokens.c(content-1);
+  outline: 0;
+
+  @include typography.body-lg;
+}
+
+.combo__list {
+  display: flex;
+  flex-direction: column;
+  max-height: 200px;
+  margin: 0;
+  padding: tokens.$space-4;
+  overflow-y: auto;
+  border: 1px solid tokens.c(border-2);
+  border-radius: tokens.$radius-xs;
+  background: tokens.c(surface);
+  list-style: none;
+}
+
+.combo__option {
+  width: 100%;
+  padding: tokens.$space-8 tokens.$space-12;
+  border: 0;
+  border-radius: tokens.$radius-xs;
+  background: transparent;
+  color: tokens.c(content-1);
+  text-align: start;
+  cursor: pointer;
+
+  @include typography.body-md;
+
+  &:hover {
+    background: tokens.c(surface-2);
+  }
+}
+
+.combo__error {
+  margin: 0;
+  padding-inline: tokens.$space-8;
+  color: tokens.c(comm-alert);
+
+  @include typography.caption;
+}

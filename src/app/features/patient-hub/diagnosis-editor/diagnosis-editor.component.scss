@@ -60,6 +60,18 @@
   border-block-start: 1px solid tokens.c(border);
 }
 
+// Busca e "Cadastrar novo médico" na mesma linha: o botão ocupa a coluna da direita.
+.dx__search-row {
+  display: flex;
+  align-items: center;
+  gap: tokens.$space-8;
+}
+
+.dx__search {
+  flex: 1 0 0;
+  min-width: 0;
+}
+
 .dx__list {
   display: flex;
   flex-direction: column;

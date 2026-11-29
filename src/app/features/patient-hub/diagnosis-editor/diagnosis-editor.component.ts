@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 
 import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
 import { ButtonComponent } from '../../../shared/components/button/button.component';
+import { ComboFieldComponent } from '../../../shared/components/combo-field/combo-field.component';
 import { FieldCardComponent } from '../../../shared/components/field-card/field-card.component';
 import { SearchFieldComponent } from '../../../shared/components/search-field/search-field.component';
 import { PhIconComponent } from '../../../shared/icons/ph-icon/ph-icon.component';
@@ -13,6 +14,7 @@ import {
 import { ConnectivityService } from '../../../shared/services/connectivity.service';
 import { NOW, ProfessionalProfileReader } from '../../home/professional-profile';
 import { DoctorContactPort } from '../../patient-registration/doctor-contact.port';
+import { MEDICAL_SPECIALTIES } from '../../patient-registration/medical-specialties';
 import {
   type DoctorContact,
   DoctorFieldError,
@@ -43,7 +45,14 @@ export const DIAGNOSIS_SAVE_FAILED_HINT =
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AvatarComponent, ButtonComponent, FieldCardComponent, PhIconComponent, SearchFieldComponent],
+  imports: [
+    AvatarComponent,
+    ButtonComponent,
+    ComboFieldComponent,
+    FieldCardComponent,
+    PhIconComponent,
+    SearchFieldComponent,
+  ],
   selector: 'app-diagnosis-editor',
   styleUrl: './diagnosis-editor.component.scss',
   templateUrl: './diagnosis-editor.component.html',
@@ -72,6 +81,7 @@ export class DiagnosisEditorComponent {
   protected readonly query = signal('');
   protected readonly doctors = signal<readonly DoctorContact[]>([]);
   protected readonly doctorHint = signal<string | null>(null);
+  protected readonly specialties = MEDICAL_SPECIALTIES;
   protected readonly newName = signal('');
   protected readonly newSpecialty = signal('');
   protected readonly newPhone = signal('');
@@ -145,6 +155,13 @@ export class DiagnosisEditorComponent {
         this.doctorHint.set(DOCTOR_LIST_FAILED_HINT);
       }
     }
+  }
+
+  /** Abre o cadastro do médico novo já com o nome que a pessoa digitou na busca. */
+  protected startRegistering(): void {
+    this.newName.set(this.query().trim());
+    this.doctorHint.set(null);
+    this.registering.set(true);
   }
 
   protected async choose(doctor: DoctorContact): Promise<void> {
