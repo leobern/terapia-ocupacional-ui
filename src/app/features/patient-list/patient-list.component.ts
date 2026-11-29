@@ -198,6 +198,16 @@ const PULL_THRESHOLD = 80;
 export class PatientListComponent implements OnInit {
   readonly selectedDate = signal(new Date());
   /**
+   * Primeiro dia da faixa de datas: o início de terapia mais antigo da lista (a faixa cresce com o uso); sem dado, o dia
+   * escolhido. `therapyDays` conta os dias desde o início até a data escolhida.
+   */
+  readonly firstDay = computed(() => {
+    const chosen = this.selectedDate();
+    const longest = Math.max(0, ...this.patients().map(p => p.therapyDays ?? 0));
+
+    return new Date(chosen.getFullYear(), chosen.getMonth(), chosen.getDate() - longest);
+  });
+  /**
    * Modo somente leitura (FR-013/FR-014): qualquer data diferente de hoje (datas futuras seguem o mesmo
    * caminho, a confirmar no refinamento). Os swipes das US-004-1-08/09 devem consultar este sinal.
    */

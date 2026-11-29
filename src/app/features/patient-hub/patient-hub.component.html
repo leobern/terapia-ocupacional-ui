@@ -38,6 +38,7 @@
                 class="hub__strip"
                 [selected]="day()"
                 [maxDate]="today"
+                [minDate]="firstDay()"
                 (dateChange)="day.set($event)"
               />
             </div>

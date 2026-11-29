@@ -165,6 +165,14 @@ export class PatientHubComponent implements OnInit {
   /** Dia escolhido na faixa de datas (hoje por padrão); as Evoluções mostram o registro desse dia. */
   /** "Hoje" (relógio injetável): é o último dia da faixa e o dia aberto por padrão. */
   protected readonly today = inject(NOW)();
+  /** Primeiro dia da faixa de datas: o do cadastro do paciente (a faixa cresce um dia por dia de uso). */
+  protected readonly firstDay = computed(() => {
+    const iso = this.profile()?.registeredAt ?? this.profile()?.therapyStartDate ?? null;
+
+    return iso === null
+      ? null
+      : new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
+  });
   protected readonly day = signal(this.today);
   /**
    * Somente leitura (Thiago, 2026-11-25): numa data anterior à de hoje o paciente mostra todos os dados, com as cores,

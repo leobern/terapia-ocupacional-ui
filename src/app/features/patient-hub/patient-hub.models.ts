@@ -12,6 +12,8 @@ export interface PatientHubProfile {
   readonly therapy: TherapyType | null;
   /** AAAA-MM-DD: início da terapia nutricional; `null` = não informado na internação. */
   readonly therapyStartDate: string | null;
+  /** Dia (AAAA-MM-DD) em que o paciente foi cadastrado: o primeiro dia da faixa de datas (ela cresce a cada dia). */
+  readonly registeredAt?: string;
   /** Médico responsável cadastrado com o paciente; `null` nos pacientes anteriores à obrigatoriedade. */
   readonly responsibleDoctor?: ResponsibleDoctor | null;
 }

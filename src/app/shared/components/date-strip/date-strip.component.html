@@ -1,9 +1,10 @@
-<div class="date-bar">
+<div class="date-bar" [class.date-bar--growing]="growing()">
   <div class="date-strip" role="group" aria-label="Datas">
     <button
       type="button"
       class="date-strip__arrow"
       aria-label="Dia anterior"
+      [disabled]="!canGoBack()"
       (click)="shift(-1)"
     >
       <ph-icon name="caret-left" [size]="24" />
@@ -45,22 +46,25 @@
       <ph-icon name="caret-right" [size]="24" />
     </button>
   </div>
-  <!-- Figma v2/IconButton · calendário (4915:22340): 48px, surface, borda, pill; à direita da faixa, a 4px. -->
-  <button
-    type="button"
-    class="date-bar__calendar"
-    aria-label="Abrir calendário"
-    [attr.aria-expanded]="calendarOpen()"
-    (click)="toggleCalendar()"
-  >
-    <ph-icon name="calendar-blank" [size]="24" />
-  </button>
+  @if (calendarVisible()) {
+    <!-- Figma v2/IconButton · calendário (4915:22340): 48px, surface, borda, pill; à direita da faixa, a 4px. -->
+    <button
+      type="button"
+      class="date-bar__calendar"
+      aria-label="Abrir calendário"
+      [attr.aria-expanded]="calendarOpen()"
+      (click)="toggleCalendar()"
+    >
+      <ph-icon name="calendar-blank" [size]="24" />
+    </button>
+  }
 </div>
-@if (calendarOpen()) {
+@if (calendarOpen() && calendarVisible()) {
   <div class="date-calendar">
     <app-calendar-popover
       [selected]="selected()"
       [maxDate]="maxDate()"
+      [minDate]="minDate()"
       [pendingDates]="pendingDates()"
       (dateChange)="pickFromCalendar($event)"
     />

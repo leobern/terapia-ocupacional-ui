@@ -190,4 +190,70 @@ describe('DateStripComponent', () => {
     expect(days.length).toBe(2);
     expect(days.at(-1)?.classList).toContain('date-strip__day--selected');
   });
+
+  describe('faixa que cresce com o uso (minDate)', () => {
+    const at = (offset: number): Date => {
+      const d = new Date();
+
+      return new Date(d.getFullYear(), d.getMonth(), d.getDate() + offset);
+    };
+    const make = (minOffset: number): HTMLElement => {
+      const f = TestBed.createComponent(DateStripComponent);
+
+      f.componentRef.setInput('selected', at(0));
+      f.componentRef.setInput('maxDate', at(0));
+      f.componentRef.setInput('minDate', at(minOffset));
+      f.detectChanges();
+
+      return f.nativeElement as HTMLElement;
+    };
+    const days = (el: HTMLElement): HTMLElement[] => Array.from(el.querySelectorAll<HTMLElement>('.date-strip__day'));
+
+    it('primeiro dia: só hoje, selecionado, com as duas setas desabilitadas e sem calendário', () => {
+      const el = make(0);
+
+      expect(days(el).length).toBe(1);
+      expect(days(el)[0].classList).toContain('date-strip__day--selected');
+      expect(Array.from(el.querySelectorAll<HTMLButtonElement>('.date-strip__arrow')).map(a => a.disabled)).toEqual([
+        true,
+        true,
+      ]);
+
+      expect(el.querySelector('.date-bar__calendar')).toBeNull();
+    });
+
+    it('com 3 dias ou menos o calendário continua escondido; com 4 aparece', () => {
+      expect(make(-2).querySelector('.date-bar__calendar')).toBeNull();
+      expect(make(-3).querySelector('.date-bar__calendar')).not.toBeNull();
+    });
+
+    it('mostra só os dias que existem e a seta de voltar vale até o primeiro dia', () => {
+      const el = make(-2);
+
+      expect(days(el).length).toBe(3);
+      const [back, forward] = Array.from(el.querySelectorAll<HTMLButtonElement>('.date-strip__arrow'));
+
+      expect(back.disabled).toBeFalse();
+      expect(forward.disabled).toBeTrue();
+    });
+
+    it('depois de voltar até o primeiro dia a seta de voltar se desabilita', () => {
+      const f = TestBed.createComponent(DateStripComponent);
+      const picked: Date[] = [];
+
+      f.componentRef.setInput('selected', at(-1));
+      f.componentRef.setInput('maxDate', at(0));
+      f.componentRef.setInput('minDate', at(-1));
+      f.componentInstance.dateChange.subscribe(d => picked.push(d));
+      f.detectChanges();
+      const back = (f.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '.date-strip__arrow',
+      ) as HTMLButtonElement;
+
+      expect(back.disabled).toBeTrue();
+      back.click();
+
+      expect(picked).toEqual([]);
+    });
+  });
 });

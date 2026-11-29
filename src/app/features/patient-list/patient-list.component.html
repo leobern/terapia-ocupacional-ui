@@ -63,6 +63,7 @@
     <div class="patient-list__toolbar">
       <app-date-strip
         [selected]="selectedDate()"
+        [minDate]="firstDay()"
         (dateChange)="selectDate($event)"
       />
       <div class="patient-list__filters">

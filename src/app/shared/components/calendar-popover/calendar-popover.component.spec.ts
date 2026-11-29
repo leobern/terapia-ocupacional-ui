@@ -138,4 +138,58 @@ describe('CalendarPopoverComponent', () => {
     expect(emitted).toEqual([]);
     expect(root().querySelector('.calendar__select')?.textContent).toContain('novembro');
   });
+
+  describe('com primeiro dia (minDate)', () => {
+    const make = (selected: Date, max: Date, min: Date): HTMLElement => {
+      const f = TestBed.createComponent(CalendarPopoverComponent);
+
+      f.componentRef.setInput('selected', selected);
+      f.componentRef.setInput('maxDate', max);
+      f.componentRef.setInput('minDate', min);
+      f.detectChanges();
+
+      return f.nativeElement as HTMLElement;
+    };
+    const enabled = (el: HTMLElement): string[] =>
+      Array.from(el.querySelectorAll<HTMLButtonElement>('.calendar__day'))
+        .filter(b => !b.disabled)
+        .map(b => (b.textContent ?? '').trim());
+
+    it('dentro do mesmo mês não há seleção de mês nem de ano; só os dias do paciente ficam ativos', () => {
+      const el = make(new Date(2026, 10, 29), new Date(2026, 10, 29), new Date(2026, 10, 26));
+
+      expect(el.querySelector('[aria-label="Escolher o mês"]')).toBeNull();
+      expect(el.querySelector('[aria-label="Escolher o ano"]')).toBeNull();
+      expect(el.querySelector('.calendar__select--static')?.textContent?.trim()).toBe('novembro');
+      expect(enabled(el)).toEqual(['26', '27', '28', '29']);
+      expect((el.querySelector('[aria-label="Mês anterior"]') as HTMLButtonElement).disabled).toBeTrue();
+    });
+
+    it('com mais de um mês aparece o mês (ainda sem ano) e o mês anterior fica disponível', () => {
+      const el = make(new Date(2026, 11, 3), new Date(2026, 11, 3), new Date(2026, 10, 28));
+
+      expect(el.querySelector('[aria-label="Escolher o mês"]')).not.toBeNull();
+      expect(el.querySelector('[aria-label="Escolher o ano"]')).toBeNull();
+      expect((el.querySelector('[aria-label="Mês anterior"]') as HTMLButtonElement).disabled).toBeFalse();
+      expect(enabled(el)).toEqual(['1', '2', '3']);
+    });
+
+    it('com mais de um ano aparece o ano; meses antes do primeiro dia ficam desabilitados', () => {
+      const el = make(new Date(2027, 1, 10), new Date(2027, 1, 10), new Date(2026, 10, 28));
+
+      expect(el.querySelector('[aria-label="Escolher o ano"]')).not.toBeNull();
+    });
+
+    it('sem minDate (outras telas) continua com mês e ano como antes', () => {
+      const f = TestBed.createComponent(CalendarPopoverComponent);
+
+      f.componentRef.setInput('selected', new Date(2026, 10, 29));
+      f.componentRef.setInput('maxDate', new Date(2026, 10, 29));
+      f.detectChanges();
+      const el = f.nativeElement as HTMLElement;
+
+      expect(el.querySelector('[aria-label="Escolher o mês"]')).not.toBeNull();
+      expect(el.querySelector('[aria-label="Escolher o ano"]')).not.toBeNull();
+    });
+  });
 });
