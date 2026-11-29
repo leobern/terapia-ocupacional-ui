@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ClinicalAssessment } from './clinical-assessment.models';
-import { ClinicalAssessmentSource } from './clinical-assessment-source';
+import { ClinicalAssessmentSource, ClinicalItemPoint } from './clinical-assessment-source';
 import { ClinicalTilesComponent } from './clinical-tiles.component';
 
 class FakeSource extends ClinicalAssessmentSource {
@@ -20,6 +20,17 @@ class FakeSource extends ClinicalAssessmentSource {
     tnType: 'NE',
     weightKg: 51,
   };
+  /** Medições gravadas por item; só o que está aqui vira gráfico. */
+  points: Record<string, readonly ClinicalItemPoint[]> = {
+    p: [
+      { at: '2026-11-10T10:00:00-03:00', value: '28' },
+      { at: '2026-11-15T10:00:00-03:00', value: '29' },
+      { at: '2026-11-20T10:00:00-03:00', value: '30' },
+      { at: '2026-11-22T10:00:00-03:00', value: '30' },
+      { at: '2026-11-24T10:00:00-03:00', value: '30' },
+      { at: '2026-11-25T10:00:00-03:00', value: '31' },
+    ],
+  };
   fails = false;
   loads = 0;
 
@@ -31,6 +42,10 @@ class FakeSource extends ClinicalAssessmentSource {
 
   save(): Promise<void> {
     return Promise.resolve();
+  }
+
+  history(_: string, itemId: string): Promise<readonly ClinicalItemPoint[]> {
+    return Promise.resolve(this.points[itemId] ?? []);
   }
 }
 
@@ -77,5 +92,65 @@ describe('ClinicalTilesComponent', () => {
     await settle();
 
     expect(text().trim()).toBe('');
+  });
+
+  describe('progressão do valor', () => {
+    const button = (label: string): HTMLButtonElement | undefined =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button.tiles__face')).find(
+        b => b.textContent.includes(label),
+      );
+
+    it('só os itens com número viram botão; tipo de TN, dispositivo e itens sem dados não', async () => {
+      await settle();
+
+      expect(button('Panturrilha')).toBeDefined();
+      expect(button('Tipo de TN')).toBeUndefined();
+      expect(button('NRS-2002')).toBeUndefined();
+    });
+
+    it('sem histórico gravado (menos de 2 medições) o card não vira botão e nada é inventado', async () => {
+      source.points = { p: [{ at: '2026-11-25T10:00:00-03:00', value: '31' }] };
+      await settle();
+
+      expect(button('Panturrilha')).toBeUndefined();
+    });
+
+    it('falha ao ler o histórico deixa o card sem gráfico, sem quebrar', async () => {
+      source.history = (): Promise<never> => Promise.reject(new Error('x'));
+      await settle();
+
+      expect(button('Panturrilha')).toBeUndefined();
+      expect(text()).toContain('Panturrilha');
+    });
+
+    it('tocar no card abre o gráfico de progressão e o botão de fechar minimiza', async () => {
+      await settle();
+      button('Panturrilha')?.click();
+      await settle();
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(root.querySelector('app-measure-chart')).not.toBeNull();
+      expect(root.textContent).toContain('6 medições');
+      expect(button('Panturrilha')).toBeUndefined();
+
+      (root.querySelector('app-icon-button button') as HTMLButtonElement).click();
+      await settle();
+      await new Promise(resolve => setTimeout(resolve, 500));
+      fixture.detectChanges();
+
+      expect(root.querySelector('app-measure-chart')).toBeNull();
+    });
+
+    it('ao minimizar, o card volta ao estado inicial e pode ser aberto de novo', async () => {
+      await settle();
+      button('Panturrilha')?.click();
+      await settle();
+      (fixture.nativeElement.querySelector('app-icon-button button') as HTMLButtonElement).click();
+      await settle();
+      await new Promise(resolve => setTimeout(resolve, 500));
+      fixture.detectChanges();
+
+      expect(button('Panturrilha')).toBeDefined();
+    });
   });
 });

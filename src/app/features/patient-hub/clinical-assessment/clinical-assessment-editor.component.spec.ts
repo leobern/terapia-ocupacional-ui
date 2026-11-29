@@ -4,7 +4,7 @@ import { AiAssistantService } from '../../../shared/services/ai-assistant.servic
 import { AssistantEditorController } from '../../../shared/services/assistant-editor-controller.service';
 import { ClinicalAssessment, ClinicalItemTemplate } from './clinical-assessment.models';
 import { ClinicalAssessmentEditorComponent } from './clinical-assessment-editor.component';
-import { ClinicalAssessmentSource } from './clinical-assessment-source';
+import { ClinicalAssessmentSource, ClinicalItemPoint } from './clinical-assessment-source';
 import { ClinicalItemHistorySource } from './clinical-item-history-source';
 
 class FakeSource extends ClinicalAssessmentSource {
@@ -41,6 +41,10 @@ class FakeSource extends ClinicalAssessmentSource {
     this.saves.push(assessment);
 
     return Promise.resolve();
+  }
+
+  history(): Promise<readonly ClinicalItemPoint[]> {
+    return Promise.resolve([]);
   }
 }
 

@@ -127,4 +127,19 @@ describe('ApiClinicalAssessmentSource', () => {
 
     expect((await source.load('p-spec')).weightKg).toBe(60);
   });
+
+  it('histórico lê GET do item e devolve as medições reais', async () => {
+    const done = source.history('9', 'nrs 2');
+
+    http
+      .expectOne('/api/v1/pacientes/9/avaliacao-clinica/itens/nrs%202/historico')
+      .flush([{ at: '2026-11-20T10:00:00-03:00', value: '4' }]);
+
+    expect(await done).toEqual([{ at: '2026-11-20T10:00:00-03:00', value: '4' }]);
+  });
+
+  it('histórico de id de exemplo não chama a API e vem vazio (nada é inventado)', async () => {
+    expect(await source.history('p1', 'nrs')).toEqual([]);
+    http.expectNone('/api/v1/pacientes/p1/avaliacao-clinica/itens/nrs/historico');
+  });
 });
