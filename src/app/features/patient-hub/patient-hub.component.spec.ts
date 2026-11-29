@@ -75,6 +75,7 @@ const PROFILE: PatientHubProfile = {
   birthDate: '1959-04-13',
   id: 'p1',
   name: 'José Raimundo Soares Neto',
+  responsibleDoctor: { name: 'Dr. Carlos Eduardo Lima', phone: '11999998888', specialty: 'Nutrologia' },
   therapy: 'NE',
   therapyStartDate: '2026-05-26',
   ward: 'Ala 2',
@@ -1002,7 +1003,7 @@ describe('PatientHubComponent', () => {
 
       expect(assistant.activeAction()?.id).toBe('diagnosis');
       expect(inputs.initialText).toContain('Insuficiência respiratória aguda.');
-      expect(inputs.responsibleName).toBe('Dr. Wanderson Romualdo');
+      expect(inputs.responsibleName).toBe('Dr. Carlos Eduardo Lima');
       expect(el(f).querySelector('.hub__diag--editing')).not.toBeNull();
       expect(el(f).querySelector('[aria-label="Salvar diagnóstico"]')).not.toBeNull();
     });
@@ -1017,6 +1018,38 @@ describe('PatientHubComponent', () => {
       await clickLabel(f, 'Salvar diagnóstico');
 
       expect(TestBed.inject(AssistantEditorController).run).toHaveBeenCalledWith('save');
+    });
+
+    it('o card Equipe responsável mostra o médico do cadastro: iniciais sem Dr., especialidade e WhatsApp', async () => {
+      const f = await setup(new FakeSource());
+      const root = el(f);
+
+      expect(root.querySelector('.hub__team-name')?.textContent).toBe('Dr. Carlos Eduardo Lima');
+      expect(root.querySelector('.hub__team-role')?.textContent).toBe('Nutrologia');
+      expect(root.querySelector('.hub__team app-avatar')?.textContent.trim()).toBe('CL');
+      const link = root.querySelector<HTMLAnchorElement>('.hub__team-contact');
+
+      expect(link?.textContent).toBe('(11) 99999-8888');
+      expect(link?.getAttribute('href')).toBe('https://wa.me/5511999998888');
+    });
+
+    it('sem especialidade mostra "Médico responsável" e sem telefone não mostra o contato', async () => {
+      const source = new FakeSource();
+
+      source.profile = { ...PROFILE, responsibleDoctor: { name: 'Helena Prado', phone: null, specialty: null } };
+      const f = await setup(source);
+
+      expect(el(f).querySelector('.hub__team-role')?.textContent).toBe('Médico responsável');
+      expect(el(f).querySelector('.hub__team-contact')).toBeNull();
+    });
+
+    it('paciente antigo, sem médico cadastrado, não mostra a equipe responsável', async () => {
+      const source = new FakeSource();
+
+      source.profile = { ...PROFILE, responsibleDoctor: null };
+      const f = await setup(source);
+
+      expect(text(f)).not.toContain('Equipe responsável');
     });
 
     it('depois de salvar, o card mostra o novo diagnóstico e libera a próxima etapa', async () => {

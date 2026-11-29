@@ -10,7 +10,13 @@ describe('PacientesApiService', () => {
   let service: PacientesApiService;
   let http: HttpTestingController;
   const url = `${environment.apiBaseUrl}/v1/pacientes`;
-  const request = { birthDate: '1975-09-15', fullName: 'Carlos', hospitalId: 7, sex: 'MALE' } as const;
+  const request = {
+    birthDate: '1975-09-15',
+    fullName: 'Carlos',
+    hospitalId: 7,
+    responsibleDoctorId: 3,
+    sex: 'MALE',
+  } as const;
   const created = {
     ...request,
     createdAt: '2026-11-24T12:00:00Z',

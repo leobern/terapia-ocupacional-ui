@@ -11,7 +11,7 @@ import {
   PatientFieldError,
 } from './patient-creation.port';
 
-const FIELDS: readonly PatientField[] = ['fullName', 'birthDate', 'sex'];
+const FIELDS: readonly PatientField[] = ['fullName', 'birthDate', 'sex', 'responsibleDoctorId'];
 
 /**
  * Criação de paciente via API real (`POST /api/v1/pacientes`, openapi/pacientes-api.yaml).

@@ -398,6 +398,97 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/pacientes/{pacienteId}/avaliacao-clinica/itens/{itemId}/historico:
+    get:
+      operationId: getHistoricoItemClinico
+      x-implemented: true
+      summary: Medições de um item da avaliação clínica
+      description: >
+        Devolve o valor que o item tinha em cada versão gravada da avaliação, da mais antiga à atual
+        (versões em que o item não existe ou está vazio ficam de fora). Base do gráfico de progressão
+        do card. Mesma regra de acesso de getPaciente.
+      parameters:
+        - name: pacienteId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Medições em ordem cronológica (lista vazia se não houver)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PontoItemClinico"
+        "401":
+          $ref: "#/components/responses/Error"
+        "404":
+          description: Paciente inexistente ou de hospital sem vínculo aprovado do profissional
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/medicos:
+    get:
+      operationId: listMedicos
+      x-implemented: true
+      summary: Médicos da plataforma e contatos externos
+      description: >
+        Lista global (independe do hospital), em ordem alfabética, até 200 itens. q filtra por parte
+        do nome. Médicos com conta entram automaticamente.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Médicos e contatos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MedicoContato"
+        "401":
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createMedicoContato
+      x-implemented: true
+      summary: Cadastra um médico externo como contato
+      description: >
+        Só nome, especialidade e telefone; visível em toda a plataforma. Se o médico se cadastrar
+        depois, os dados são vinculados à conta.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMedicoContatoRequest"
+      responses:
+        "201":
+          description: Contato criado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MedicoContato"
+        "401":
+          $ref: "#/components/responses/Error"
+        "422":
+          description: Validação. MSG-20 (name vazio), MSG-21 (specialty vazia), MSG-22 (phone inválido), MSG-05 (tamanho)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   securitySchemes:
     bearerAuth:
@@ -451,14 +542,57 @@ components:
     Sex:
       type: string
       enum: [MALE, FEMALE, NOT_INFORMED]
+    MedicoContato:
+      type: object
+      required: [id, name, onPlatform]
+      description: >
+        Médico ou contato global da plataforma (visível em todos os hospitais). onPlatform indica
+        que tem conta; senão é um contato externo (outro setor do hospital), só para referência.
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        specialty:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+          description: Só dígitos (DDD + número, com ou sem 55); de preferência WhatsApp
+        onPlatform:
+          type: boolean
+    CreateMedicoContatoRequest:
+      type: object
+      required: [name, specialty, phone]
+      properties:
+        name:
+          type: string
+          maxLength: 150
+          description: Não vazio (MSG-20); acima de 150 caracteres gera MSG-05
+        specialty:
+          type: string
+          maxLength: 100
+          description: Não vazia (MSG-21)
+        phone:
+          type: string
+          description: Telefone com DDD, 10 a 13 dígitos (MSG-22); aceita máscara
     CreatePacienteRequest:
       type: object
-      required: [hospitalId, fullName, birthDate, sex]
+      required: [hospitalId, fullName, birthDate, sex, responsibleDoctorId]
       properties:
         hospitalId:
           type: integer
           format: int64
           description: Hospital ativo na sessão do usuário; o paciente fica vinculado só a ele (RN-04)
+        responsibleDoctorId:
+          type: integer
+          format: int64
+          description: >
+            Médico responsável (quem atendeu o paciente primeiro), obrigatório. Id de um item de
+            GET /api/v1/medicos (médico da plataforma ou contato externo criado em POST /api/v1/medicos).
+            Ausente ou inexistente gera MSG-23.
         fullName:
           type: string
           maxLength: 150
@@ -475,8 +609,10 @@ components:
           description: SAME, opcional, sem formato fixo
     Paciente:
       type: object
-      required: [id, hospitalId, fullName, birthDate, sex, createdAt]
+      required: [id, hospitalId, fullName, birthDate, sex, createdAt, responsibleDoctor]
       properties:
+        responsibleDoctor:
+          $ref: "#/components/schemas/MedicoContato"
         id:
           type: integer
           format: int64
@@ -577,6 +713,11 @@ components:
       type: object
       required: [id, hospitalId, fullName, birthDate, sex, createdAt]
       properties:
+        responsibleDoctor:
+          allOf:
+            - $ref: "#/components/schemas/MedicoContato"
+          nullable: true
+          description: Nulo só nos pacientes anteriores à obrigatoriedade do médico responsável
         id:
           type: integer
           format: int64
@@ -660,6 +801,15 @@ components:
         origin:
           type: string
           enum: [AI, AI_EDITED, MANUAL]
+    PontoItemClinico:
+      type: object
+      required: [at, value]
+      properties:
+        at:
+          type: string
+          format: date-time
+        value:
+          type: string
     ClinicalStatusRange:
       type: object
       required: [from, to, label, tone]

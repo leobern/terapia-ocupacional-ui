@@ -319,6 +319,18 @@ $hub-three-columns: 1100px;
   @include typography.caption;
 }
 
+// Contato (WhatsApp) do médico responsável: mesma legenda da função, em azul de ação.
+.hub__team-contact {
+  color: tokens.c(secondary);
+  text-decoration: none;
+
+  @include typography.caption;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
 // Prescrição ativa (Figma 4608:5096): card surface com a prescrição e o aporte do dia (tiles surface-2).
 .hub__rx {
   display: flex;

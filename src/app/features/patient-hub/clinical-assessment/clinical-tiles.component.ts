@@ -80,7 +80,8 @@ export class ClinicalTilesComponent {
   }
 
   protected toggle(tile: Tile): void {
-    this.openId.update(current => (current === tile.id || tile.trend.length === 0 ? null : tile.id));
+    // O botão só existe em card com gráfico e fechado: tocar sempre abre (fechar é pelo botão de minimizar).
+    this.openId.set(tile.id);
   }
 
   protected close(): void {

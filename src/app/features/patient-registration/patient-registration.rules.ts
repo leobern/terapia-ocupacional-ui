@@ -25,6 +25,7 @@ export type PatientMessageCode =
   | 'MSG-08'
   | 'MSG-09'
   | 'MSG-10'
+  | 'MSG-23'
   | 'admissionNumberTooLong'
   | 'admitChoice'
   | 'bedTooLong'
