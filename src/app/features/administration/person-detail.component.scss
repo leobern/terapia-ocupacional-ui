@@ -116,14 +116,11 @@
 
 .person__fields {
   display: grid;
-  grid-template-columns: 1fr;
+
+  // Sempre 2 colunas, também no celular: nome | situação, papel | e-mail (Thiago, 2026-11-29).
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: tokens.$space-16;
   margin: 0;
-
-  // Coluna estreita: 2 por linha (nome e e-mail; papel e situação; último acesso...).
-  @include breakpoints.md {
-    grid-template-columns: repeat(2, 1fr);
-  }
 
   div {
     display: flex;
@@ -219,6 +216,15 @@
 .person__feed .person__empty {
   grid-column: 1 / -1;
   margin-inline: tokens.$space-16;
+}
+
+// Último acesso: legenda logo abaixo do card de dados.
+.person__last-access {
+  margin: calc(-1 * #{tokens.$space-8}) 0 0;
+  padding-inline: tokens.$space-16;
+  color: tokens.c(content-4);
+
+  @include typography.caption;
 }
 
 .person__footnote {

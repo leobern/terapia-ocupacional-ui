@@ -311,6 +311,17 @@ describe('PersonDetailComponent', () => {
       expect(photos.remove).toHaveBeenCalledWith();
     });
 
+    it('dados em 2 colunas (nome | situação, papel | e-mail) e o último acesso como legenda abaixo do card', () => {
+      const labels = Array.from(el.querySelectorAll('.person__fields dt')).map(dt => dt.textContent.trim());
+
+      expect(labels.slice(0, 4)).toEqual(['Nome completo', 'Situação', 'Papel', 'E-mail']);
+      expect(labels).not.toContain('Último acesso');
+      const caption = el.querySelector('[data-testid="last-access"]') as HTMLElement;
+
+      expect(caption.textContent).toContain('Último acesso:');
+      expect(caption.closest('.person__card')).toBeNull();
+    });
+
     it('volta para a Home', () => {
       fixture.componentInstance.back();
 
