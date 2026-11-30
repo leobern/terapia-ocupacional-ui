@@ -89,14 +89,21 @@ export class NutritionalFunctionalEditorComponent {
       }
     });
     effect(onCleanup => {
-      const actions = signal<readonly EditorAction[]>([{ id: 'save', label: 'Salvar' }]);
+      const actions = signal<readonly EditorAction[]>([
+        { id: 'save', label: 'Salvar', primary: true },
+        { id: 'cancel', label: 'Cancelar' },
+      ]);
 
       onCleanup(
         this.editor.attach({
           actions,
           placeholder: 'Escreva a sua mensagem',
-          run: (): void => {
-            void this.save();
+          run: (action): void => {
+            if (action === 'cancel') {
+              this.assistant.closePanel();
+            } else {
+              void this.save();
+            }
           },
         }),
       );

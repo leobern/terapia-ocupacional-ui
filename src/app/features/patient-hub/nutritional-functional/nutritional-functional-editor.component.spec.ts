@@ -251,6 +251,16 @@ describe('NutritionalFunctionalEditorComponent', () => {
     expect(assistant.closePanel).not.toHaveBeenCalled();
   });
 
+  it('Cancelar fecha o painel sem salvar', () => {
+    const assistant = TestBed.inject(AiAssistantService);
+
+    spyOn(assistant, 'closePanel');
+    TestBed.inject(AssistantEditorController).run('cancel');
+
+    expect(assistant.closePanel).toHaveBeenCalledWith();
+    expect(writer.saved.length).toBe(0);
+  });
+
   it('o editor se registra no rodapé com a ação Salvar e se remove ao ser destruído', () => {
     const controller = TestBed.inject(AssistantEditorController);
 
@@ -259,7 +269,7 @@ describe('NutritionalFunctionalEditorComponent', () => {
         .active()
         ?.actions()
         .map(a => a.id),
-    ).toEqual(['save']);
+    ).toEqual(['save', 'cancel']);
     fixture.destroy();
 
     expect(controller.active()).toBeNull();

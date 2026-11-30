@@ -135,6 +135,19 @@ export class ClinicalAssessmentEditorComponent {
   );
   protected readonly removeTitle = computed(() => `Excluir ${this.removeTarget()?.title ?? 'o item'}?`);
 
+  /** Item com o card de cadastro aberto: enquanto houver um, as ações do rodapé são Salvar e Cancelar criação. */
+  private readonly creating = computed(() => this.items().find(i => i.editing) ?? null);
+  private readonly footerActions = computed<readonly EditorAction[]>(() =>
+    this.creating() === null
+      ? [
+          { id: 'add', label: 'Adicionar novo item' },
+          { id: 'save', label: 'Salvar' },
+        ]
+      : [
+          { id: 'commit', label: 'Salvar', primary: true },
+          { id: 'cancel-item', label: 'Cancelar criação' },
+        ],
+  );
   private readonly scrim = viewChild<ElementRef<HTMLElement>>('scrim');
   private readonly source = inject(ClinicalAssessmentSource);
   private readonly historySource = inject(ClinicalItemHistorySource);
@@ -161,18 +174,21 @@ export class ClinicalAssessmentEditorComponent {
       });
     });
     effect(onCleanup => {
-      const actions = signal<readonly EditorAction[]>([
-        { id: 'add', label: 'Adicionar novo item' },
-        { id: 'save', label: 'Salvar' },
-      ]);
-
       onCleanup(
         this.editor.attach({
-          actions,
+          actions: this.footerActions,
           placeholder: 'Escreva a sua mensagem',
           run: (action): void => {
+            const item = this.creating();
+
             if (action === 'add') {
               this.addItem();
+            } else if (action === 'commit' || action === 'cancel-item') {
+              if (item !== null && action === 'commit') {
+                this.commitItem(item);
+              } else if (item !== null) {
+                this.askCancel(item);
+              }
             } else {
               void this.save();
             }
