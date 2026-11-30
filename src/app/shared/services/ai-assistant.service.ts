@@ -21,6 +21,12 @@ import { type ScreenAction, ScreenActionsService, type ScreenCommand } from './s
  * - `editor`: editor com componente próprio (ex.: Avaliação clínica);
  * - `unavailable`: ação listada que ainda não existe.
  */
+/** Pergunta do botão central e o atalho que fica em primeiro lugar. */
+export interface AssistantChoose {
+  readonly firstActionId: string | null;
+  readonly prompt: string;
+}
+
 export type AssistantView = 'chat' | 'shortcuts' | 'form' | 'editor' | 'conversation' | 'unavailable' | 'details';
 
 /** Pergunta do profissional e o andamento da resposta (sem histórico entre aberturas do painel). */
@@ -55,6 +61,8 @@ export class AiAssistantService {
   readonly contentDirty: Signal<boolean>;
   /** Quantas vezes o painel foi aberto (fechado → aberto): a saudação da tela se escreve de novo a cada abertura. */
   readonly openCount: Signal<number>;
+  /** Abertura pelo botão central da barra: a pergunta "o que você gostaria de realizar?" e o atalho que vem primeiro. */
+  readonly choose: Signal<AssistantChoose | null>;
   /**
    * A sidebar sistêmica de Atalhos está aberta: os botões que a abrem ficam desabilitados. O chat e os cadastros
    * conversacionais (formulário, editor, conversa, aviso) não contam: o botão segue ativo (Thiago, 2026-11-25).
@@ -81,6 +89,7 @@ export class AiAssistantService {
   private readonly isOpenSignal = signal(false);
   private readonly contentDirtySignal = signal(false);
   private readonly openCountSignal = signal(0);
+  private readonly chooseSignal = signal<AssistantChoose | null>(null);
   private readonly viewSignal = signal<AssistantView>('chat');
   private readonly activeActionSignal = signal<ScreenAction | null>(null);
 
@@ -88,6 +97,7 @@ export class AiAssistantService {
     this.contentDirty = this.contentDirtySignal.asReadonly();
     this.isOpen = this.isOpenSignal.asReadonly();
     this.openCount = this.openCountSignal.asReadonly();
+    this.choose = this.chooseSignal.asReadonly();
     this.shortcutsOpen = computed(() => this.isOpenSignal() && this.viewSignal() === 'shortcuts');
     this.lastQuestion = this.lastQuestionSignal.asReadonly();
     this.conversation = this.conversationSignal.asReadonly();
@@ -163,6 +173,16 @@ export class AiAssistantService {
 
   /** Abre o painel no chat (saudação). */
   openPanel(): void {
+    this.chooseSignal.set(null);
+    this.show('chat', null);
+  }
+
+  /**
+   * Toque no botão central da barra (Thiago, 2026-11-29): em vez de executar a sugestão que estava na legenda, abre o chat
+   * perguntando o que a pessoa quer realizar, com os atalhos da tela: o da legenda primeiro e os outros em ordem alfabética.
+   */
+  openChoose(prompt: string, firstActionId: string | null): void {
+    this.chooseSignal.set({ firstActionId, prompt });
     this.show('chat', null);
   }
 
@@ -228,6 +248,7 @@ export class AiAssistantService {
     this.lastQuestionSignal.set(null);
     this.conversationSignal.set(null);
     this.isOpenSignal.set(false);
+    this.chooseSignal.set(null);
     this.viewSignal.set('chat');
     this.activeActionSignal.set(null);
   }

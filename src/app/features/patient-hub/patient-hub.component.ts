@@ -202,6 +202,19 @@ export class PatientHubComponent implements OnInit {
    * mas sem botões de editar nem de cadastrar. Vale também quando se volta no tempo pela faixa de datas.
    */
   protected readonly readOnly = computed(() => !sameDay(this.day(), this.today));
+  /** Tag da data escolhida no card fixo: "Hoje", ou "27/11 - há 2 dias" quando é uma data anterior. */
+  protected readonly dayTag = computed(() => {
+    const day = this.day();
+
+    if (sameDay(day, this.today)) {
+      return 'Hoje';
+    }
+    const midnight = (d: Date): number => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const days = Math.round((midnight(this.today) - midnight(day)) / DAY_MS);
+    const label = `${String(day.getDate()).padStart(2, '0')}/${String(day.getMonth() + 1).padStart(2, '0')}`;
+
+    return `${label} - há ${days} ${days === 1 ? 'dia' : 'dias'}`;
+  });
   protected readonly noRecordText = 'Sem registro nesta data.';
   /** Ícone da ação do título de cada seção: nenhum em somente leitura; ✓ com o editor aberto; senão o lápis. */
   protected readonly diagnosisActionIcon = computed(() =>
@@ -353,7 +366,16 @@ export class PatientHubComponent implements OnInit {
   constructor() {
     this.day.set(dayFromQuery(this.route.snapshot?.queryParamMap?.get('data'), this.today));
     effect(onCleanup => {
-      onCleanup(this.screenActions.registerContext(PATIENT_HUB_CONTEXT));
+      const name = this.profile()?.name;
+
+      onCleanup(
+        this.screenActions.registerContext({
+          ...PATIENT_HUB_CONTEXT,
+          choosePrompt: name
+            ? `O que você gostaria de realizar com o paciente ${name}?`
+            : 'O que você gostaria de realizar com este paciente?',
+        }),
+      );
     });
     effect(onCleanup => {
       const card = this.identity()?.nativeElement;
