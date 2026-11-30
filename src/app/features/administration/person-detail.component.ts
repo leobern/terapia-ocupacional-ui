@@ -238,13 +238,9 @@ export class PersonDetailComponent implements OnInit {
 
   subtitleOf(view: PersonView): string {
     const hospitals = view.links.length;
-    const parts = [
-      ROLE_LABELS[view.role],
-      plural(hospitals, 'hospital', 'hospitais'),
-      view.lastAccess ? `último acesso ${formatWhen(view.lastAccess)}` : 'ainda sem acesso',
-    ];
 
-    return parts.join(' · ');
+    // Papel e hospitais numa linha só (o último acesso já está no card de dados).
+    return [ROLE_LABELS[view.role], plural(hospitals, 'hospital', 'hospitais')].join(' · ');
   }
 
   back(): void {

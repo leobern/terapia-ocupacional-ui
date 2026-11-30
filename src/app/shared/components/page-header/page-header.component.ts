@@ -36,6 +36,8 @@ export class PageHeaderComponent {
   readonly bellLabel = input('Notificações');
   /** Mobile: cada parte do subtítulo numa linha (ex.: hospital e data). `false` = uma linha só, separada por " · ". */
   readonly stackSubtitle = input(true);
+  /** Legenda alinhada ao título, sem recuo e sem folga entre as duas linhas (como o nome e o papel da Home). */
+  readonly alignSubtitle = input(false);
   readonly backClick = output();
   readonly bellClick = output();
 

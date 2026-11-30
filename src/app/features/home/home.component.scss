@@ -43,6 +43,21 @@
   }
 }
 
+// Avatar + nome: um botão só, que leva ao perfil.
+.home__profile-link {
+  display: flex;
+  flex: 1 0 0;
+  align-items: center;
+  gap: tokens.$space-8;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: start;
+}
+
 .home__header-text {
   display: flex;
   flex: 1 0 0;

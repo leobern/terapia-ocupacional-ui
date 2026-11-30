@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { SessionRoleReader } from '../../shared/auth/session-role';
 import { AvatarComponent, type AvatarType } from '../../shared/components/avatar/avatar.component';
 import { BadgeComponent } from '../../shared/components/badge/badge.component';
 import { ButtonComponent } from '../../shared/components/button/button.component';
@@ -31,6 +32,7 @@ import { ScreenActionsService } from '../../shared/services/screen-actions.servi
 import { HOME_CONTEXT } from '../../shared/services/screen-contexts';
 import { ViewportBreakpointService } from '../../shared/services/viewport-breakpoint.service';
 import { formatRelativeTime } from '../../shared/utils/relative-time';
+import { ROLE_LABELS } from '../administration/administration.models';
 import { ManagerAccessReader } from '../hospital-team/hospital-invite-port';
 import { ChangeLocationAction } from '../patient-hub/change-location/change-location.action';
 import { MoveBedAction } from '../patient-hub/move-bed/move-bed.action';
@@ -138,7 +140,8 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   // Perfil provisório até a story de sessão (ver ProfessionalProfileReader).
   protected readonly professionalName: string;
-  protected readonly professionalTitle = 'Dra.';
+  /** Papel da pessoa (ex.: Terapeuta), mostrado abaixo do nome. */
+  protected readonly professionalRole: string;
   protected readonly professionalPhotoUrl: string;
   protected readonly professionalAvatarType: Signal<AvatarType>;
   protected readonly todayLabel = computed(() => formatTodayLabel());
@@ -184,6 +187,9 @@ export class HomeComponent implements OnInit, OnDestroy {
     const profile = inject(ProfessionalProfileReader).read();
 
     this.professionalName = profile.name;
+    const role = inject(SessionRoleReader, { optional: true })?.read();
+
+    this.professionalRole = role ? ROLE_LABELS[role] : '';
     this.professionalPhotoUrl = profile.photoUrl ?? '';
     this.professionalAvatarType = signal<AvatarType>(this.professionalPhotoUrl ? 'photo' : 'user');
 
@@ -349,6 +355,11 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   formatTime(isoDate: string): string {
     return formatRelativeTime(isoDate); // Figma: "Hoje, 10:42"
+  }
+
+  /** Toque no avatar ou no nome: abre o perfil da própria pessoa. */
+  protected openProfile(): void {
+    void this.router.navigate(['/profile']);
   }
 
   protected bellLabel(): string {
