@@ -207,6 +207,48 @@ $hub-three-columns: 1100px;
   cursor: pointer;
 }
 
+.hub__tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: tokens.$space-8;
+}
+
+// Barrinha de adequação (Thiago, 2026-11-29): 40×16, raio 8, à direita do título e centrada com ele. Calorias verde,
+// Proteína azul; abaixo de 50% amarelo, de 1 a 19% vermelho, 0% sem preenchimento (mesmas faixas do Aporte do dia).
+.hub__tile-bar {
+  display: block;
+  flex: none;
+  overflow: hidden;
+  inline-size: 40px;
+  block-size: 16px;
+  border-radius: tokens.$radius-xs;
+  background: tokens.c(border-2);
+}
+
+.hub__tile-bar-fill {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: tokens.c(comm-success);
+
+  &[data-nutrient='protein'][data-tone='ok'] {
+    background: tokens.c(secondary);
+  }
+
+  &[data-tone='warn'] {
+    background: tokens.c(comm-warning-strong);
+  }
+
+  &[data-tone='alert'] {
+    background: tokens.c(comm-alert);
+  }
+
+  &[data-tone='none'] {
+    background: transparent;
+  }
+}
+
 .hub__tile-label {
   color: tokens.c(content-4);
 

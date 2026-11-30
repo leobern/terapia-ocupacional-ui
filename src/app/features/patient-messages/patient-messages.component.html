@@ -34,8 +34,7 @@
             [time]="stamp('', thread.at)"
             [resolved]="thread.resolved"
             [overdue]="overdue(thread)"
-            [canResolve]="canResolve(thread)"
-            [resolveDisabled]="!connectivity.online()"
+            [canResolve]="false"
             [actionDisabled]="!connectivity.online()"
             [replies]="toReplies(thread)"
             [draftText]="draft(thread.id)"
@@ -49,17 +48,7 @@
             (draftChange)="onDraft(thread.id, $event)"
             (sendClick)="send(thread)"
             (audioSend)="onAudio(thread, $event)"
-            (resolveClick)="onResolveClick(thread)"
           />
-          @if (resolveNotices()[thread.id]; as notice) {
-            <p
-              class="messages__status messages__status--warning"
-              role="alert"
-              data-testid="resolve-error"
-            >
-              {{ notice }}
-            </p>
-          }
           @for (change of thread.statusChanges; track $index) {
             <p class="thread__change" data-testid="status-change">
               {{ change.kind === 'reopened' ? 'Reaberta' : 'Resolvida' }}
@@ -72,13 +61,3 @@
     }
   }
 </section>
-
-<app-confirm-dialog
-  title="Resolver thread?"
-  message="Deseja realmente marcar esta thread como resolvida?"
-  confirmLabel="Sim"
-  cancelLabel="Não"
-  [open]="resolveConfirmId() !== null"
-  (confirmed)="onConfirmResolve()"
-  (cancelled)="onCancelResolve()"
-/>

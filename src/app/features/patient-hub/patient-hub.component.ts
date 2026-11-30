@@ -29,7 +29,7 @@ import { PATIENT_HUB_CONTEXT } from '../../shared/services/screen-contexts';
 import { type DirectoryUser } from '../../shared/services/user-directory';
 import { ViewportBreakpointService } from '../../shared/services/viewport-breakpoint.service';
 import { DailyAdequacy } from '../daily-evolution/adequacy/adequacy.models';
-import { AdequacySummaryComponent } from '../daily-evolution/adequacy/adequacy-summary.component';
+import { AdequacySummaryComponent, adequacyTone } from '../daily-evolution/adequacy/adequacy-summary.component';
 import { DailyAdequacyService } from '../daily-evolution/adequacy/daily-adequacy.service';
 import { DiagnosisSource } from '../diagnosis/diagnosis-source';
 import { FollowUpStatusComponent } from '../follow-up-closure/follow-up-status.component';
@@ -107,6 +107,21 @@ const DAY_MS = 86_400_000;
 export const DIAGNOSIS_OFFLINE_HINT = 'Sem conexão: o cálculo do diagnóstico precisa de conexão.';
 export const DIAGNOSIS_FAILED_HINT =
   'Não foi possível calcular o diagnóstico agora. Abra a aba Diagnóstico para tentar de novo.';
+
+interface TargetTile {
+  readonly bar?: TargetBar;
+  readonly label: string;
+  readonly unit: string;
+  readonly value: string;
+}
+
+/** Barrinha de adequação no canto de um tile de meta. */
+interface TargetBar {
+  readonly fill: number;
+  readonly nutrient: 'caloric' | 'protein';
+  readonly percent: number;
+  readonly tone: ReturnType<typeof adequacyTone>;
+}
 
 /** Hub do paciente (FT-004-2): cabeçalho e cartão "Hipótese diagnóstica" (Figma 4608:4375 / 4608:4845). */
 @Component({
@@ -253,10 +268,10 @@ export class PatientHubComponent implements OnInit {
   protected readonly diagnosisHint = signal<string | null>(null);
 
   protected readonly hospitalId = computed(() => this.context.selected()?.id ?? null);
-  /** Tiles de "Metas nutricionais" (Figma 4608:4845), calculados da meta vigente quando há aporte calculado. */
   /** Só quem pode editar (médico, dia de hoje) abre o editor pelo card da meta. */
   protected readonly canEditTargets = computed(() => !this.readOnly() && this.professional.read().role === 'doctor');
-  protected readonly targetTiles = computed(() => {
+  /** Tiles de "Metas nutricionais" (Figma 4608:4845), calculados da meta vigente quando há aporte calculado. */
+  protected readonly targetTiles = computed<readonly TargetTile[] | null>(() => {
     const a = this.adequacy();
 
     if (a?.status !== 'available') {
@@ -264,10 +279,18 @@ export class PatientHubComponent implements OnInit {
     }
     const n = (v: number): string => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 
+    // Barrinha de adequação (aporte ÷ meta) no canto de Calorias (verde) e Proteína (azul).
+    const bar = (percent: number, nutrient: 'caloric' | 'protein'): TargetBar => ({
+      fill: Math.min(percent, 100),
+      nutrient,
+      percent,
+      tone: adequacyTone(percent),
+    });
+
     return [
-      { label: 'Calorias', unit: 'kcal/kg', value: n(a.targets.kcalPerKg) },
+      { bar: bar(a.calories.percent, 'caloric'), label: 'Calorias', unit: 'kcal/kg', value: n(a.targets.kcalPerKg) },
       { label: 'Meta calórica', unit: 'kcal/dia', value: n(a.targets.kcalPerDay) },
-      { label: 'Proteína', unit: 'g/kg', value: n(a.targets.proteinPerKg) },
+      { bar: bar(a.protein.percent, 'protein'), label: 'Proteína', unit: 'g/kg', value: n(a.targets.proteinPerKg) },
       { label: 'Meta proteica', unit: 'g/dia', value: n(a.targets.proteinPerDay) },
     ];
   });
