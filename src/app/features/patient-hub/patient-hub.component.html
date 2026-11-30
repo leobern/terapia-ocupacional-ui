@@ -18,10 +18,23 @@
             <!-- Figma 4766:13759: legenda Ala · Leito, cartão do paciente e faixa de datas. -->
             <div class="hub__group hub__o-1">
               <p class="hub__bed">{{ header()?.bed }}</p>
+              <!-- Mobile: o card cola no topo ao rolar (o voltar entra pela esquerda e o texto desloca); ao voltar ao lugar, sai pela esquerda. -->
               <section
+                #identity
                 class="hub__identity"
                 aria-label="Identificação do paciente"
+                [class.hub__identity--stuck]="identityStuck()"
               >
+                <app-icon-button
+                  class="hub__identity-back"
+                  kind="primary"
+                  appearance="tonal"
+                  icon="caret-left"
+                  ariaLabel="Voltar"
+                  [attr.aria-hidden]="!identityStuck()"
+                  [attr.inert]="identityStuck() ? null : ''"
+                  (click)="back()"
+                />
                 <h2 class="hub__name">{{ profile()?.name }}</h2>
                 <p class="hub__details">{{ header()?.details }}</p>
                 <div class="hub__tags">
@@ -152,19 +165,9 @@
                           @if (tile.bar; as bar) {
                             <span
                               class="hub__tile-bar"
-                              role="img"
-                              [attr.aria-label]="
-                                bar.percent + '% da meta atingida'
-                              "
-                              [title]="bar.percent + '% da meta'"
-                            >
-                              <span
-                                class="hub__tile-bar-fill"
-                                [attr.data-nutrient]="bar.nutrient"
-                                [attr.data-tone]="bar.tone"
-                                [style.width.%]="bar.fill"
-                              ></span>
-                            </span>
+                              aria-hidden="true"
+                              [attr.data-nutrient]="bar"
+                            ></span>
                           }
                         </span>
                         <span class="hub__tile-value"

@@ -878,7 +878,8 @@ describe('PatientHubComponent', () => {
   it('volta ao clicar na seta', async () => {
     const f = await setup(new FakeSource());
 
-    (f.nativeElement as HTMLElement).querySelector<HTMLElement>('app-icon-button button')?.click();
+    locationMock.back.calls.reset();
+    (f.nativeElement as HTMLElement).querySelector<HTMLElement>('.page-header__back button')?.click();
 
     expect(locationMock.back).toHaveBeenCalledOnceWith();
   });
@@ -1120,31 +1121,59 @@ describe('PatientHubComponent', () => {
       expect(el().querySelector('app-date-strip')).not.toBeNull();
     });
 
-    it('Calorias e Proteína ganham a barrinha de adequação (40×16): verde e azul com 50% ou mais; amarelo e vermelho abaixo', () => {
+    it('Calorias e Proteína ganham a barrinha de sinalização: sempre cheia, verde e azul', () => {
       const hub = f.componentInstance as unknown as { adequacy: { set(v: unknown): void } };
-      const targets = { kcalPerDay: 1680, kcalPerKg: 25, proteinPerDay: 100, proteinPerKg: 1.5 };
-      const bars = (): HTMLElement[] => Array.from(el().querySelectorAll('.hub__tile-bar-fill'));
-      const set = (caloric: number, protein: number): void => {
-        hub.adequacy.set({
-          calories: { intake: 0, percent: caloric, target: 1 },
-          protein: { intake: 0, percent: protein, target: 1 },
-          sources: { food: null, infusion: null },
-          status: 'available',
-          targets,
-        });
+
+      hub.adequacy.set({
+        calories: { intake: 0, percent: 0, target: 1 },
+        protein: { intake: 0, percent: 0, target: 1 },
+        sources: { food: null, infusion: null },
+        status: 'available',
+        targets: { kcalPerDay: 1680, kcalPerKg: 25, proteinPerDay: 100, proteinPerKg: 1.5 },
+      });
+      f.detectChanges();
+      const bars = Array.from(el().querySelectorAll<HTMLElement>('.hub__tile-bar'));
+
+      expect(bars.map(b => b.dataset['nutrient'])).toEqual(['caloric', 'protein']);
+      expect(bars.map(b => b.closest('.hub__tile')?.textContent)).toEqual([
+        jasmine.stringContaining('Calorias'),
+        jasmine.stringContaining('Proteína'),
+      ] as unknown as string[]);
+    });
+
+    it('mobile: o card do paciente trava no topo ao rolar e se solta ao voltar ao lugar natural', () => {
+      const card = el().querySelector('.hub__identity') as HTMLElement;
+      const scroller = document.scrollingElement as Element;
+      let rectTop = 116;
+      let scrollTop = 0;
+
+      spyOn(card, 'getBoundingClientRect').and.callFake(() => ({ top: rectTop }) as DOMRect);
+      spyOnProperty(scroller, 'scrollTop', 'get').and.callFake(() => scrollTop);
+      const scrollTo = (y: number, top: number): void => {
+        scrollTop = y;
+        rectTop = top;
+        document.dispatchEvent(new Event('scroll'));
         f.detectChanges();
       };
+      const back = (): HTMLElement => card.querySelector('.hub__identity-back') as HTMLElement;
 
-      set(80, 150);
+      expect(back().getAttribute('aria-hidden')).toBe('true');
+      scrollTo(500, 8);
 
-      expect(bars().length).toBe(2);
-      expect(bars().map(b => b.dataset['nutrient'])).toEqual(['caloric', 'protein']);
-      expect(bars().map(b => b.dataset['tone'])).toEqual(['ok', 'ok']);
-      expect(bars().map(b => b.style.width)).toEqual(['80%', '100%']);
-      expect(el().querySelector('.hub__tile-bar')?.getAttribute('aria-label')).toBe('80% da meta atingida');
-      set(30, 10);
+      expect(card.classList).toContain('hub__identity--stuck');
+      expect(back().getAttribute('aria-hidden')).toBe('false');
+      // rolando de volta, o card continua travado até chegar ao lugar natural
+      scrollTo(300, 8);
 
-      expect(bars().map(b => b.dataset['tone'])).toEqual(['warn', 'alert']);
+      expect(card.classList).toContain('hub__identity--stuck');
+      locationMock.back.calls.reset();
+      (back().querySelector('button') as HTMLButtonElement).click();
+
+      expect(locationMock.back).toHaveBeenCalledTimes(1);
+      scrollTo(0, 116);
+
+      expect(card.classList).not.toContain('hub__identity--stuck');
+      expect(back().getAttribute('aria-hidden')).toBe('true');
     });
 
     it('o lápis da Avaliação clínica abre o editor no painel; o card ganha destaque e o lápis vira o ✓ que salva', async () => {
