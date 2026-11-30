@@ -493,6 +493,19 @@ describe('HomeComponent', () => {
       expect(fixture.componentInstance.formatTime('2026-11-17T10:30:00')).toContain('10:30');
     });
 
+    it('aviso do sistema sem autor (tarefa do paciente) mostra "Conductia" e leva à notificação, não um card vazio', async () => {
+      await setup();
+      fixture.componentInstance.notifications.set([
+        { author: null, createdAt: '2026-11-17T10:30:00', description: 'Evoluir Maria hoje.', id: 9, read: false },
+      ]);
+      fixture.detectChanges();
+      const card = el().querySelector('app-card-notify') as HTMLElement;
+
+      expect(card.querySelector('.card-notify__name')?.textContent?.trim()).toBe('Conductia');
+      expect(card.querySelector('.card-notify__specialty')?.textContent?.trim()).toBe('Aviso do hospital');
+      expect(card.textContent).toContain('Evoluir Maria hoje.');
+    });
+
     it('shows author data, initials avatar, 2-line clamps and the bell icon on the card (US-003-3-03)', async () => {
       await setup();
       fixture.componentInstance.notifications.set([

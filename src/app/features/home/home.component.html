@@ -176,9 +176,11 @@
             <app-card-notify
               actionAriaLabel="Ver detalhes da notificação (em breve)"
               [unread]="!notification.read"
-              [authorName]="notification.author.name"
-              [authorSpecialty]="notification.author.specialty"
-              [authorPhotoUrl]="notification.author.photoUrl"
+              [authorName]="notification.author?.name ?? 'Conductia'"
+              [authorSpecialty]="
+                notification.author?.specialty ?? 'Aviso do hospital'
+              "
+              [authorPhotoUrl]="notification.author?.photoUrl ?? null"
               [description]="notification.description"
               [time]="formatTime(notification.createdAt)"
               (cardClick)="onViewNotificationDetail(notification.id)"

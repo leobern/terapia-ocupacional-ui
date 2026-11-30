@@ -79,6 +79,26 @@ describe('ApiPatientListSource', () => {
   });
 });
 
+describe('toCensusPatient adequacy', () => {
+  it('traz a adequação do servidor (aporte ÷ meta); valor ausente vira nulo', () => {
+    const base = { birthDate: '1970-01-01', fullName: 'A', id: 1, internacaoId: 1 };
+
+    expect(toCensusPatient({ ...base, adequacy: { caloric: 80, protein: 51 } }, 1).adequacy).toEqual({
+      caloric: 80,
+      protein: 51,
+    });
+
+    expect(toCensusPatient({ ...base, adequacy: { caloric: 80 } }, 1).adequacy).toEqual({ caloric: 80, protein: null });
+  });
+
+  it('sem adequação (sem prescrição ou plano) segue nula', () => {
+    const base = { birthDate: '1970-01-01', fullName: 'A', id: 1, internacaoId: 1 };
+
+    expect(toCensusPatient(base, 1).adequacy).toBeNull();
+    expect(toCensusPatient({ ...base, adequacy: null }, 1).adequacy).toBeNull();
+  });
+});
+
 describe('toCensusPatient', () => {
   it('usa a unidade quando a ala está vazia, e "" quando ambas e o leito faltam', () => {
     expect(toCensusPatient(dto({ ward: '  ' }), 1).ward).toBe('UTI');
