@@ -106,9 +106,11 @@
                   />
                 </button>
               } @else {
+                <!-- Um só hospital: não há o que escolher, então sem a seta. -->
                 <app-tag
                   type="default"
                   iconLeftName="map-pin"
+                  [iconRight]="false"
                   [label]="selectedHospitalName()"
                 />
               }

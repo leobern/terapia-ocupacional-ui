@@ -310,6 +310,10 @@ describe('HomeComponent', () => {
       expect(trigger()).toBeNull();
       expect(options().length).toBe(0);
     });
+
+    it('não mostra a seta quando só há um hospital', () => {
+      expect(fixture.nativeElement.querySelectorAll('.home__local app-tag ph-icon').length).toBe(1);
+    });
   });
 
   describe('multiple hospitals', () => {
