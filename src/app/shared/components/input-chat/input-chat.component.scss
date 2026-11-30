@@ -99,6 +99,14 @@
     color: tokens.c(content-4); // v2: placeholder com contraste de texto
   }
 
+  // Vazio: o placeholder nunca quebra linha nem altura (Thiago, 2026-11-29): fica em 1 linha, com reticências se
+  // não couber. Ao digitar, o campo volta a quebrar e a crescer.
+  &:placeholder-shown {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   &--filled {
     @include input-shell.field-filled;
   }

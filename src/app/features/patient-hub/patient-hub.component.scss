@@ -34,9 +34,8 @@ $hub-three-columns: 1100px;
 // "Evoluir Paciente": no cabeçalho quando há 2 ou 3 colunas; no mobile, botão de largura total no fim da tela.
 .hub__threads {
   display: block;
-  // Mensagens têm rolagem própria em toda largura (Thiago, 2026-11-28): mostra todas as trocadas sobre o paciente.
-  max-height: var(--msg-max-height, 420px);
-  overflow-y: auto;
+  // Mobile e 2 colunas: sem rolagem própria; as mensagens seguem a rolagem da tela (Thiago, 2026-11-29). Mais tarde,
+  // rolagem infinita carregando mensagens antigas.
 }
 
 .hub__evolve--header {
@@ -143,6 +142,7 @@ $hub-three-columns: 1100px;
 
 // Seção = título (v2/SectionHeader) + cards, a 8px (padrão de cluster).
 .hub__group {
+  container: tiles / inline-size;
   display: flex;
   flex-direction: column;
   gap: tokens.$space-8;
@@ -176,18 +176,22 @@ $hub-three-columns: 1100px;
 .hub__tiles {
   display: grid;
 
-  // Figma 4784:32611: uma linha de 4 tiles (rótulo, valor e unidade em 3 linhas); Calorias e Proteína até 72px e as
-  // metas ocupam o espaço que sobra.
-  grid-template-columns: minmax(0, 72px) minmax(0, 1fr) minmax(0, 72px) minmax(
-      0,
-      1fr
-    );
+  // Responsivo pela largura do card (Thiago, 2026-11-29): por padrão 2 linhas de 2 (Calorias | Meta calórica e
+  // Proteína | Meta proteica); só com espaço de sobra volta à linha única de 4 (Figma 4784:32611), com Calorias e
+  // Proteína até 72px.
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: tokens.$space-8;
   margin: 0;
   padding: tokens.$space-16;
   border-radius: tokens.$radius-md;
   background: tokens.c(surface);
   list-style: none;
+
+  @container tiles (width >= 520px) {
+    grid-template-columns:
+      minmax(0, 72px) minmax(0, 1fr) minmax(0, 72px)
+      minmax(0, 1fr);
+  }
 }
 
 .hub__tile {

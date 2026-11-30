@@ -65,10 +65,10 @@
   gap: tokens.$space-8;
   align-items: center;
 
-  // Mobile: o botão de fechar fica 16px mais à direita (Thiago, 2026-11-29).
-  @media (width < 672px) {
-    margin-right: calc(-1 * #{tokens.$space-16});
-  }
+  // Padrão de todos os cards de gráfico (Thiago, 2026-11-29): a tag e o botão de fechar ficam 8px mais à esquerda e
+  // 8px mais ao topo, ou seja, a 8px da borda direita e da borda de cima do card.
+  margin-block-start: calc(-1 * #{tokens.$space-8});
+  margin-inline-end: calc(-1 * #{tokens.$space-8});
 }
 
 // Selo de variação: pílula branca de 28px com ícone verde.

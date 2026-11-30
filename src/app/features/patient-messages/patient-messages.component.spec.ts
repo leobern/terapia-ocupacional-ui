@@ -30,9 +30,17 @@ describe('PatientThreadsComponent', () => {
   const threads = (): HTMLElement[] => Array.from(el().querySelectorAll('[data-testid="thread"]'));
   const textarea = (i = 0): HTMLTextAreaElement => threads()[i].querySelector('textarea') as HTMLTextAreaElement;
   const sendButton = (i = 0): HTMLButtonElement =>
-    Array.from(threads()[i].querySelectorAll('button')).find(
-      b => b.textContent.trim() === 'Enviar resposta',
-    ) as HTMLButtonElement;
+    threads()[i].querySelector('button[aria-label="Enviar mensagem"]') as HTMLButtonElement;
+  const answerButton = (i = 0): HTMLButtonElement =>
+    threads()[i].querySelector('button[aria-label="Responder"]') as HTMLButtonElement;
+  /** Toque em "Responder": abre o campo de resposta no próprio card (mesmo fluxo das Notificações). */
+  const openAnswer = async (i = 0): Promise<void> => {
+    answerButton(i).click();
+    await settle();
+  };
+  const resolved = (i = 0): boolean => threads()[i].querySelector('.card-notify__resolved-tag') !== null;
+  const replies = (): NodeListOf<Element> =>
+    el().querySelectorAll('.card-notify__reply:not(.card-notify__reply--writing)');
   const type = async (text: string, i = 0): Promise<void> => {
     const area = textarea(i);
 
@@ -113,7 +121,7 @@ describe('PatientThreadsComponent', () => {
     await create();
 
     expect(threads().length).toBe(2);
-    expect(el().textContent).toContain('Dra. Helena Prado · ');
+    expect(el().textContent).toContain('Dra. Helena Prado');
     expect(el().textContent).toContain('Para: @nutris');
     expect(el().textContent).toContain('resíduo gástrico elevado');
   });
@@ -140,8 +148,8 @@ describe('PatientThreadsComponent', () => {
   it('cada card mostra estado em texto e "Vencida" quando o prazo passou', async () => {
     await create();
 
-    expect(el().querySelectorAll('[data-testid="thread-status"]')[0].textContent).toContain('Ativa');
-    expect(el().querySelectorAll('[data-testid="thread-overdue"]').length).toBe(1);
+    expect(resolved(0)).toBeFalse();
+    expect(el().querySelectorAll('.card-notify__kind-label--overdue').length).toBe(1);
   });
 
   it('paciente sem threads mostra estado vazio', async () => {
@@ -175,6 +183,7 @@ describe('PatientThreadsComponent', () => {
 
   it('envia resposta de texto, registrada na thread, sem o profissional ter sido mencionado', async () => {
     await create();
+    await openAnswer();
     await type('  Vou reduzir a velocidade.  ');
     sendButton().click();
     await settle();
@@ -183,32 +192,92 @@ describe('PatientThreadsComponent', () => {
       jasmine.objectContaining({ author: 'Michelle', origin: 'text', text: 'Vou reduzir a velocidade.' }),
     );
 
-    expect(el().querySelectorAll('[data-testid="reply"]').length).toBe(1);
+    expect(replies().length).toBe(1);
     expect(el().textContent).toContain('Michelle · ');
-    expect(textarea().value).toBe('');
+    expect(threads()[0].querySelector('textarea')).toBeNull();
   });
 
   it('resposta vazia não pode ser enviada', async () => {
     await create();
+    await openAnswer();
     await type('   ');
 
-    expect(sendButton().disabled).toBe(true);
-    sendButton().click();
-    await settle();
-
+    // Sem texto o botão do campo é o de gravar áudio: não existe "enviar".
+    expect(sendButton()).toBeNull();
     expect(requests.length).toBe(0);
   });
 
   it('falha de envio mostra erro e preserva o texto digitado', async () => {
     failReply = true;
     await create();
+    await openAnswer();
     await type('Oi');
     sendButton().click();
     await settle();
 
     expect(el().textContent).toContain('Não foi possível enviar a resposta');
-    expect(textarea().value).toBe('Oi');
-    expect(el().querySelectorAll('[data-testid="reply"]').length).toBe(0);
+    const component = fixture.componentInstance as unknown as { draft(id: string): string };
+
+    expect([component.draft('thread-1'), component.draft('thread-2')]).toContain('Oi');
+    expect(replies().length).toBe(0);
+  });
+
+  it('o card segue o fluxo das Notificações: responder abre o campo, cancelar guarda o rascunho, respostas recolhem', async () => {
+    await create();
+    const card = (i = 0): HTMLElement => threads()[i].querySelector('article') as HTMLElement;
+
+    expect(card().classList).not.toContain('card-notify--answering');
+    await openAnswer();
+
+    expect(card().classList).toContain('card-notify--answering');
+    await type('rascunho');
+    (threads()[0].querySelector('.card-notify__cancel') as HTMLButtonElement).click();
+    await settle();
+
+    expect(card().classList).toContain('card-notify--draft');
+    expect(el().textContent).toContain('Rascunho · não enviado');
+    (threads()[0].querySelector('.card-notify__collapse:not(.card-notify__cancel)') as HTMLButtonElement)?.click();
+    await settle();
+
+    expect(card().classList).not.toContain('card-notify--answering');
+  });
+
+  it('thread com respostas: "N respostas" abre o histórico e recolher fecha; áudio transcrito é indicado', async () => {
+    await create();
+    await openAnswer(1);
+    await type('por áudio', 1);
+    sendButton(1).click();
+    await settle();
+    const card = threads()[1].querySelector('article') as HTMLElement;
+
+    expect(card.classList).toContain('card-notify--expanded-open');
+    (threads()[1].querySelector('.card-notify__collapse') as HTMLButtonElement).click();
+    await settle();
+
+    expect(card.classList).toContain('card-notify--expanded');
+    expect(card.classList).not.toContain('card-notify--expanded-open');
+    (threads()[1].querySelector('.card-notify__reply-tag') as HTMLButtonElement).click();
+    await settle();
+
+    expect(card.classList).toContain('card-notify--expanded-open');
+  });
+
+  it('thread sem destinatários mostra "Mensagem do paciente" e resposta de áudio traz a indicação', async () => {
+    const store = TestBed.inject(InMemoryPatientMessages);
+    const [first] = await store.list('p1');
+
+    (store as unknown as { threads: MessageThread[] }).threads = [
+      {
+        ...first,
+        recipients: [],
+        replies: [{ at: first.at, author: '', id: 'r1', origin: 'audio', text: 'ok', time: '' } as never],
+      },
+    ];
+    await create();
+    await openAnswer();
+
+    expect(el().textContent).toContain('Mensagem do paciente');
+    expect(el().textContent).toContain('Conductia · áudio transcrito');
   });
 
   it('responder a thread resolvida a reabre e registra a reabertura com autor e data/hora', async () => {
@@ -217,27 +286,27 @@ describe('PatientThreadsComponent', () => {
     (store as unknown as { threads: MessageThread[] }).threads = [{ ...(await store.list('p1'))[0], resolved: true }];
     await create();
 
-    expect(el().querySelector('[data-testid="thread-status"]')?.textContent).toContain('Resolvida');
+    expect(resolved(0)).toBeTrue();
+    await openAnswer();
     await type('Retomando');
     sendButton().click();
     await settle();
 
-    expect(el().querySelector('[data-testid="thread-status"]')?.textContent).toContain('Ativa');
+    expect(resolved(0)).toBeFalse();
     expect(el().querySelector('[data-testid="status-change"]')?.textContent).toContain('Reaberta por Michelle');
   });
 
   it('offline: envio desabilitado com explicação em texto', async () => {
     await create();
-    await type('Oi');
     online.set(false);
     await settle();
 
-    expect(sendButton().disabled).toBe(true);
-    expect(el().textContent).toContain('Sem conexão: responder fica indisponível');
+    expect(answerButton().disabled).toBe(true);
   });
 
   it('áudio: o texto transcrito vai para o campo editável e é enviado como origem "audio"', async () => {
     await create();
+    await openAnswer();
     chat().audioSend.emit(new Blob(['x']));
     await settle();
 
@@ -251,6 +320,7 @@ describe('PatientThreadsComponent', () => {
 
   it('áudio: editar o texto transcrito passa a origem para texto digitado', async () => {
     await create();
+    await openAnswer();
     chat().audioSend.emit(new Blob(['x']));
     await settle();
     await type('texto transcrito editado');
@@ -264,6 +334,7 @@ describe('PatientThreadsComponent', () => {
   it('áudio: falha na transcrição avisa e permite digitar manualmente', async () => {
     transcript = new Error('falhou');
     await create();
+    await openAnswer();
     chat().audioSend.emit(new Blob(['x']));
     await settle();
 
@@ -276,26 +347,16 @@ describe('PatientThreadsComponent', () => {
   it('áudio: transcrição vazia avisa', async () => {
     transcript = '';
     await create();
+    await openAnswer();
     chat().audioSend.emit(new Blob(['x']));
     await settle();
 
     expect(el().textContent).toContain('Nenhum texto foi identificado');
   });
 
-  it('áudio: erros de microfone avisam', async () => {
-    await create();
-    chat().audioModeError.emit('permission-denied');
-    await settle();
-
-    expect(el().textContent).toContain('Sem acesso ao microfone');
-    chat().audioModeError.emit('unavailable');
-    await settle();
-
-    expect(el().textContent).toContain('Não foi possível gravar o áudio');
-  });
-
   it('áudio recebido offline é ignorado', async () => {
     await create();
+    await openAnswer();
     const c = chat();
 
     online.set(false);
@@ -310,7 +371,7 @@ describe('PatientThreadsComponent', () => {
 
   describe('resolver thread', () => {
     const resolveButton = (i = 0): HTMLButtonElement | null =>
-      threads()[i].querySelector('[data-testid="resolve-thread"] button');
+      threads()[i].querySelector('button[aria-label="Resolver"]');
     const answer = async (label: string): Promise<void> => {
       const buttons = Array.from(el().querySelectorAll('app-confirm-dialog button'));
 
@@ -349,7 +410,7 @@ describe('PatientThreadsComponent', () => {
       await settle();
       await answer('Sim');
 
-      expect(threads()[mine].querySelector('[data-testid="thread-status"]')?.textContent).toContain('Resolvida');
+      expect(resolved(mine)).toBeTrue();
       expect(threads()[mine].querySelector('[data-testid="status-change"]')?.textContent).toContain(
         'Resolvida por Michelle Franklin',
       );
@@ -363,7 +424,7 @@ describe('PatientThreadsComponent', () => {
       await settle();
       await answer('Não');
 
-      expect(threads()[mine].querySelector('[data-testid="thread-status"]')?.textContent).toContain('Ativa');
+      expect(resolved(mine)).toBeFalse();
     });
 
     it('falha mantém a thread ativa e informa em texto', async () => {
@@ -373,7 +434,7 @@ describe('PatientThreadsComponent', () => {
       await settle();
       await answer('Sim');
 
-      expect(threads()[mine].querySelector('[data-testid="thread-status"]')?.textContent).toContain('Ativa');
+      expect(resolved(mine)).toBeFalse();
       expect(threads()[mine].querySelector('[data-testid="resolve-error"]')?.textContent).toContain('continua ativa');
     });
 
@@ -383,7 +444,6 @@ describe('PatientThreadsComponent', () => {
       await settle();
 
       expect(resolveButton(mine)?.disabled).toBeTrue();
-      expect(threads()[mine].textContent).toContain('marcar como resolvida fica indisponível');
       const component = fixture.componentInstance as unknown as {
         onResolveClick(t: MessageThread): void;
         resolveConfirmId(): string | null;
@@ -396,7 +456,7 @@ describe('PatientThreadsComponent', () => {
       expect(component.resolveConfirmId()).toBeNull();
       await component.onConfirmResolve();
 
-      expect(threads()[mine].querySelector('[data-testid="thread-status"]')?.textContent).toContain('Ativa');
+      expect(resolved(mine)).toBeFalse();
     });
 
     it('se ficar offline com o diálogo aberto, confirmar não grava', async () => {
@@ -406,7 +466,7 @@ describe('PatientThreadsComponent', () => {
       online.set(false);
       await answer('Sim');
 
-      expect(threads()[mine].querySelector('[data-testid="thread-status"]')?.textContent).toContain('Ativa');
+      expect(resolved(mine)).toBeFalse();
     });
   });
 });

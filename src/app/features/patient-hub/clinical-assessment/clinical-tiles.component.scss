@@ -28,6 +28,16 @@
   background: tokens.c(surface-2);
 }
 
+// Avaliação nutricional e funcional (Thiago, 2026-11-29): no máximo 2 cards por linha; um card que sobra sozinho no
+// fim ocupa a linha inteira.
+.tiles--pairs > .tiles__tile {
+  flex-basis: calc(50% - #{tokens.$space-4});
+
+  &:nth-child(odd):last-child {
+    flex-basis: 100%;
+  }
+}
+
 // Atalho tracejado (NRS-2002, GLIM, SARC-F sem valor): sem fundo, borda azul tracejada e texto azul, como os chips de
 // atalho do painel; abre o cadastro do dado.
 .tiles__tile--action {

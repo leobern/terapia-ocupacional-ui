@@ -11,9 +11,12 @@ import {
   untracked,
 } from '@angular/core';
 
-import { ButtonComponent } from '../../shared/components/button/button.component';
+import {
+  CardNotifyComponent,
+  CardNotifyReply,
+  CardNotifyType,
+} from '../../shared/components/card-notify/card-notify.component';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
-import { InputChatAudioError, InputChatComponent } from '../../shared/components/input-chat/input-chat.component';
 import { type StateKind, stateKindOfError } from '../../shared/components/state-message/state-kind';
 import { StateMessageComponent } from '../../shared/components/state-message/state-message.component';
 import { ConnectivityService } from '../../shared/services/connectivity.service';
@@ -25,9 +28,6 @@ import {
   REPLY_AUDIO_EMPTY_HINT,
   REPLY_AUDIO_FAILED_HINT,
   REPLY_FAILED_HINT,
-  REPLY_MIC_DENIED_HINT,
-  REPLY_MIC_FAILED_HINT,
-  REPLY_OFFLINE_HINT,
   ReplyOrigin,
   RESOLVE_FAILED_HINT,
   RESOLVE_FORBIDDEN_HINT,
@@ -46,7 +46,7 @@ type LoadState = 'loading' | 'ready' | 'error';
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonComponent, ConfirmDialogComponent, InputChatComponent, StateMessageComponent],
+  imports: [CardNotifyComponent, ConfirmDialogComponent, StateMessageComponent],
   selector: 'app-patient-threads',
   styleUrl: './patient-messages.component.scss',
   templateUrl: './patient-messages.component.html',
@@ -66,6 +66,9 @@ export class PatientThreadsComponent {
   protected readonly drafts = signal<Readonly<Record<string, string>>>({});
   protected readonly origins = signal<Readonly<Record<string, ReplyOrigin>>>({});
   protected readonly notices = signal<Readonly<Record<string, string>>>({});
+  /** Thread com o campo de resposta aberto (só uma por vez, como nas Notificações). */
+  protected readonly answeringId = signal<string | null>(null);
+  protected readonly expandedIds = signal<ReadonlySet<string>>(new Set());
   protected readonly sendingId = signal<string | null>(null);
   protected readonly transcribingId = signal<string | null>(null);
   /** Thread aguardando a confirmação de "Resolver" (null = diálogo fechado). */
@@ -73,9 +76,9 @@ export class PatientThreadsComponent {
   protected readonly resolveNotices = signal<Readonly<Record<string, string>>>({});
   protected readonly resolveOfflineHint = RESOLVE_OFFLINE_HINT;
   protected readonly connectivity = inject(ConnectivityService);
+  protected readonly authorName = inject(ProfessionalProfileReader).read().name;
   protected readonly loadFailedHint = THREADS_LOAD_FAILED_HINT;
   protected readonly emptyText = THREADS_EMPTY_TEXT;
-  protected readonly offlineHint = REPLY_OFFLINE_HINT;
   protected readonly ordered = computed(() =>
     [...this.threads()].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()),
   );
@@ -116,8 +119,8 @@ export class PatientThreadsComponent {
     return this.connectivity.online() && this.sendingId() === null && this.draft(id).trim() !== '';
   }
 
-  protected onDraft(id: string, event: Event): void {
-    this.drafts.update(d => ({ ...d, [id]: (event.target as HTMLTextAreaElement).value }));
+  protected onDraft(id: string, text: string): void {
+    this.drafts.update(d => ({ ...d, [id]: text }));
     this.origins.update(o => ({ ...o, [id]: 'text' }));
   }
 
@@ -179,6 +182,8 @@ export class PatientThreadsComponent {
     if (!this.canSend(thread.id)) {
       return;
     }
+    const text = this.draft(thread.id).trim();
+
     this.sendingId.set(thread.id);
     this.setNotice(thread.id, null);
     try {
@@ -187,14 +192,17 @@ export class PatientThreadsComponent {
         author: this.profile.read().name,
         origin: this.origins()[thread.id] ?? 'text',
         patientId: this.patientId(),
-        text: this.draft(thread.id).trim(),
+        text,
         threadId: thread.id,
       });
 
       this.threads.update(list => list.map(t => (t.id === updated.id ? updated : t)));
       this.drafts.update(d => ({ ...d, [thread.id]: '' }));
       this.origins.update(o => ({ ...o, [thread.id]: 'text' }));
+      this.answeringId.set(null);
     } catch {
+      // O campo se esvazia ao enviar; na falha o texto volta para o usuário tentar de novo.
+      this.drafts.update(d => ({ ...d, [thread.id]: text }));
       this.setNotice(thread.id, REPLY_FAILED_HINT);
     } finally {
       this.sendingId.set(null);
@@ -216,7 +224,9 @@ export class PatientThreadsComponent {
 
         return;
       }
-      this.drafts.update(d => ({ ...d, [thread.id]: text }));
+      const current = this.draft(thread.id).trim();
+
+      this.drafts.update(d => ({ ...d, [thread.id]: current === '' ? text : `${current} ${text}` }));
       this.origins.update(o => ({ ...o, [thread.id]: 'audio' }));
     } catch {
       this.setNotice(thread.id, REPLY_AUDIO_FAILED_HINT);
@@ -225,8 +235,52 @@ export class PatientThreadsComponent {
     }
   }
 
-  protected onAudioError(thread: MessageThread, reason: InputChatAudioError): void {
-    this.setNotice(thread.id, reason === 'permission-denied' ? REPLY_MIC_DENIED_HINT : REPLY_MIC_FAILED_HINT);
+  /** Mesmo `type` do card de Notificações: respondendo, rascunho, respostas abertas ou recolhido. */
+  protected cardType(thread: MessageThread): CardNotifyType {
+    if (this.answeringId() === thread.id) {
+      return 'answering';
+    }
+    if (this.draft(thread.id) !== '') {
+      return 'draft';
+    }
+
+    return this.expandedIds().has(thread.id) ? 'answer-open' : 'detail';
+  }
+
+  protected authorSubtitle(thread: MessageThread): string {
+    return thread.recipients.length > 0 ? `Para: ${thread.recipients.join(', ')}` : 'Mensagem do paciente';
+  }
+
+  protected toReplies(thread: MessageThread): CardNotifyReply[] {
+    return thread.replies.map(reply => ({
+      authorName: (reply.author || 'Conductia') + (reply.origin === 'audio' ? ' · áudio transcrito' : ''),
+      authorPhotoUrl: null,
+      authorSpecialty: '',
+      text: reply.text,
+      time: formatDateTime(reply.at),
+    }));
+  }
+
+  protected answerError(id: string): string | null {
+    return this.answeringId() === id ? (this.notices()[id] ?? null) : null;
+  }
+
+  protected onAnswer(id: string): void {
+    this.answeringId.set(id);
+    this.expandedIds.update(set => new Set(set).add(id));
+  }
+
+  /** "Cancelar": fecha o campo; o texto digitado fica como rascunho da thread. */
+  protected onCancelAnswer(): void {
+    this.answeringId.set(null);
+  }
+
+  protected onViewReplies(id: string): void {
+    this.expandedIds.update(set => new Set(set).add(id));
+  }
+
+  protected onCollapse(id: string): void {
+    this.expandedIds.update(set => new Set([...set].filter(i => i !== id)));
   }
 
   private setResolveNotice(id: string, message: string | null): void {
