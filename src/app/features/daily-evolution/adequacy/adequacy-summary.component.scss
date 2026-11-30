@@ -56,9 +56,22 @@
   background: tokens.c(comm-success);
 }
 
-// Figma v2/ProgressStat: calórico em verde, proteico em azul (secondary).
-.adequacy__item:nth-of-type(2) .adequacy__bar {
+// Figma v2/ProgressStat: de 50% para cima o calórico é verde e o proteico azul (secondary, como na Home); de 20 a 49%
+// amarelo; de 1 a 19% vermelho; 0% sem barra (a trilha cinza). A faixa também vai em texto (% da meta), nunca só a cor.
+.adequacy__item:nth-of-type(2) .adequacy__bar[data-tone='ok'] {
   background: tokens.c(secondary);
+}
+
+.adequacy__bar[data-tone='warn'] {
+  background: tokens.c(comm-warning-strong);
+}
+
+.adequacy__bar[data-tone='alert'] {
+  background: tokens.c(comm-alert);
+}
+
+.adequacy__bar[data-tone='none'] {
+  background: tokens.c(state-disabled);
 }
 
 .adequacy__text {

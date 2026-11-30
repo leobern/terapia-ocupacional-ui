@@ -4,12 +4,28 @@ import { BannerComponent } from '../../../shared/components/banner/banner.compon
 import { formatNumber } from '../../patient-hub/plan/plan-targets';
 import { DailyAdequacy, NutrientAdequacy } from './adequacy.models';
 
+/** Faixa da barra (Thiago, 2026-11-29): de 50% para cima na cor do nutriente; 20–49 amarelo; 1–19 vermelho; 0 cinza. */
+export type AdequacyTone = 'alert' | 'none' | 'ok' | 'warn';
+
+export function adequacyTone(percent: number): AdequacyTone {
+  if (percent >= 50) {
+    return 'ok';
+  }
+
+  if (percent >= 20) {
+    return 'warn';
+  }
+
+  return percent >= 1 ? 'alert' : 'none';
+}
+
 interface Row {
   readonly bar: number;
   readonly intake: string;
   readonly label: string;
   readonly percent: number;
   readonly text: string;
+  readonly tone: AdequacyTone;
 }
 
 const UNAVAILABLE_HINTS = {
@@ -56,6 +72,7 @@ export class AdequacySummaryComponent {
       label,
       percent: n.percent,
       text: `${n.percent}% da meta (${formatNumber(n.target, 0, digits)} ${unit})`,
+      tone: adequacyTone(n.percent),
     };
   }
 }
