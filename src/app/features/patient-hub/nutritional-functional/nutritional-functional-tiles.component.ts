@@ -30,7 +30,7 @@ interface Tile {
   selector: 'app-nutritional-functional-tiles',
   styleUrl: '../clinical-assessment/clinical-tiles.component.scss',
   template: `
-    <ul class="tiles" aria-label="Itens da avaliação nutricional e funcional">
+    <ul class="tiles tiles--pairs" aria-label="Itens da avaliação nutricional e funcional">
       @for (tile of tiles(); track tile.id) {
         <li
           class="tiles__tile"
