@@ -99,13 +99,6 @@
   .art-line-fill {
     fill: tokens.c(surface-2);
   }
-
-  .art-pen {
-    fill: tokens.c(secondary);
-    stroke: tokens.c(surface);
-    stroke-linejoin: round;
-    stroke-width: 2;
-  }
 }
 
 .empty-card__text {

@@ -57,15 +57,15 @@ export type EmptyIllustration = 'clinical' | 'evolution' | 'prescription' | 'tar
           <path class="art-plus art-plus--light" d="M118 100v16M110 108h16" />
         </svg>
       } @else if (illustration() === 'evolution') {
+        <!-- Folha e "+" centrados juntos no círculo (Thiago, 2026-11-29). -->
         <svg class="empty-card__art" viewBox="0 0 160 140" aria-hidden="true" focusable="false">
           <circle class="art-bg" cx="80" cy="72" r="62" />
-          <rect class="art-board" x="46" y="26" width="64" height="88" rx="10" />
-          <line class="art-line" x1="58" y1="48" x2="98" y2="48" />
-          <line class="art-line" x1="58" y1="62" x2="98" y2="62" />
-          <line class="art-line" x1="58" y1="76" x2="84" y2="76" />
-          <path class="art-pen" d="M96 108 L124 62 L134 68 L106 114 Z" />
-          <circle class="art-plus-bg" cx="52" cy="112" r="14" />
-          <path class="art-plus art-plus--light" d="M52 105v14M45 112h14" />
+          <rect class="art-board" x="41" y="24" width="64" height="88" rx="10" />
+          <line class="art-line" x1="53" y1="46" x2="93" y2="46" />
+          <line class="art-line" x1="53" y1="60" x2="93" y2="60" />
+          <line class="art-line" x1="53" y1="74" x2="79" y2="74" />
+          <circle class="art-plus-bg" cx="105" cy="106" r="14" />
+          <path class="art-plus art-plus--light" d="M105 99v14M98 106h14" />
         </svg>
       } @else {
         <ph-icon name="plus" [size]="24" />

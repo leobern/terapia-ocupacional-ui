@@ -1120,6 +1120,33 @@ describe('PatientHubComponent', () => {
       expect(el().querySelector('app-date-strip')).not.toBeNull();
     });
 
+    it('Calorias e Proteína ganham a barrinha de adequação (40×16): verde e azul com 50% ou mais; amarelo e vermelho abaixo', () => {
+      const hub = f.componentInstance as unknown as { adequacy: { set(v: unknown): void } };
+      const targets = { kcalPerDay: 1680, kcalPerKg: 25, proteinPerDay: 100, proteinPerKg: 1.5 };
+      const bars = (): HTMLElement[] => Array.from(el().querySelectorAll('.hub__tile-bar-fill'));
+      const set = (caloric: number, protein: number): void => {
+        hub.adequacy.set({
+          calories: { intake: 0, percent: caloric, target: 1 },
+          protein: { intake: 0, percent: protein, target: 1 },
+          sources: { food: null, infusion: null },
+          status: 'available',
+          targets,
+        });
+        f.detectChanges();
+      };
+
+      set(80, 150);
+
+      expect(bars().length).toBe(2);
+      expect(bars().map(b => b.dataset['nutrient'])).toEqual(['caloric', 'protein']);
+      expect(bars().map(b => b.dataset['tone'])).toEqual(['ok', 'ok']);
+      expect(bars().map(b => b.style.width)).toEqual(['80%', '100%']);
+      expect(el().querySelector('.hub__tile-bar')?.getAttribute('aria-label')).toBe('80% da meta atingida');
+      set(30, 10);
+
+      expect(bars().map(b => b.dataset['tone'])).toEqual(['warn', 'alert']);
+    });
+
     it('o lápis da Avaliação clínica abre o editor no painel; o card ganha destaque e o lápis vira o ✓ que salva', async () => {
       const assistant = TestBed.inject(AiAssistantService);
 

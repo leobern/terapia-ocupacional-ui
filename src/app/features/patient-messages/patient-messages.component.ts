@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -16,7 +15,6 @@ import {
   CardNotifyReply,
   CardNotifyType,
 } from '../../shared/components/card-notify/card-notify.component';
-import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { type StateKind, stateKindOfError } from '../../shared/components/state-message/state-kind';
 import { StateMessageComponent } from '../../shared/components/state-message/state-message.component';
 import { ConnectivityService } from '../../shared/services/connectivity.service';
@@ -29,9 +27,6 @@ import {
   REPLY_AUDIO_FAILED_HINT,
   REPLY_FAILED_HINT,
   ReplyOrigin,
-  RESOLVE_FAILED_HINT,
-  RESOLVE_FORBIDDEN_HINT,
-  RESOLVE_OFFLINE_HINT,
   THREADS_EMPTY_TEXT,
   THREADS_LOAD_FAILED_HINT,
 } from './patient-messages.models';
@@ -46,7 +41,7 @@ type LoadState = 'loading' | 'ready' | 'error';
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CardNotifyComponent, ConfirmDialogComponent, StateMessageComponent],
+  imports: [CardNotifyComponent, StateMessageComponent],
   selector: 'app-patient-threads',
   styleUrl: './patient-messages.component.scss',
   templateUrl: './patient-messages.component.html',
@@ -71,10 +66,6 @@ export class PatientThreadsComponent {
   protected readonly expandedIds = signal<ReadonlySet<string>>(new Set());
   protected readonly sendingId = signal<string | null>(null);
   protected readonly transcribingId = signal<string | null>(null);
-  /** Thread aguardando a confirmação de "Resolver" (null = diálogo fechado). */
-  protected readonly resolveConfirmId = signal<string | null>(null);
-  protected readonly resolveNotices = signal<Readonly<Record<string, string>>>({});
-  protected readonly resolveOfflineHint = RESOLVE_OFFLINE_HINT;
   protected readonly connectivity = inject(ConnectivityService);
   protected readonly authorName = inject(ProfessionalProfileReader).read().name;
   protected readonly loadFailedHint = THREADS_LOAD_FAILED_HINT;
@@ -130,52 +121,6 @@ export class PatientThreadsComponent {
 
   protected stamp(author: string, at: string): string {
     return author === '' ? formatDateTime(at) : `${author} · ${formatDateTime(at)}`;
-  }
-
-  protected statusLabel(thread: MessageThread): string {
-    return thread.resolved ? 'Resolvida' : 'Ativa';
-  }
-
-  protected canResolve(thread: MessageThread): boolean {
-    // O backend não devolve os destinatários de mensagem comum e só aceita participantes (403): ele decide.
-    return !thread.resolved;
-  }
-
-  protected onResolveClick(thread: MessageThread): void {
-    if (this.connectivity.online() && this.canResolve(thread)) {
-      this.resolveConfirmId.set(thread.id);
-    }
-  }
-
-  protected onCancelResolve(): void {
-    this.resolveConfirmId.set(null);
-  }
-
-  /** "Sim": grava a resolução; se falhar, a thread continua ativa e o erro aparece em texto. */
-  protected async onConfirmResolve(): Promise<void> {
-    const id = this.resolveConfirmId();
-    const thread = this.threads().find(t => t.id === id);
-
-    this.resolveConfirmId.set(null);
-    if (thread === undefined || !this.connectivity.online() || !this.canResolve(thread)) {
-      return;
-    }
-    this.setResolveNotice(thread.id, null);
-    try {
-      const updated = await this.writer.resolve({
-        at: this.now().toISOString(),
-        author: this.profile.read().name,
-        patientId: this.patientId(),
-        threadId: thread.id,
-      });
-
-      this.threads.update(list => list.map(t => (t.id === updated.id ? updated : t)));
-    } catch (error) {
-      this.setResolveNotice(
-        thread.id,
-        error instanceof HttpErrorResponse && error.status === 403 ? RESOLVE_FORBIDDEN_HINT : RESOLVE_FAILED_HINT,
-      );
-    }
   }
 
   protected async send(thread: MessageThread): Promise<void> {
@@ -281,14 +226,6 @@ export class PatientThreadsComponent {
 
   protected onCollapse(id: string): void {
     this.expandedIds.update(set => new Set([...set].filter(i => i !== id)));
-  }
-
-  private setResolveNotice(id: string, message: string | null): void {
-    this.resolveNotices.update(n => {
-      const rest = Object.fromEntries(Object.entries(n).filter(([key]) => key !== id));
-
-      return message === null ? rest : { ...rest, [id]: message };
-    });
   }
 
   private setNotice(id: string, message: string | null): void {
