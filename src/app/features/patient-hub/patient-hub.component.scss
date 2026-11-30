@@ -335,6 +335,29 @@ $hub-three-columns: 1100px;
       transform 0.24s ease;
   }
 
+  .hub__identity .hub__pill--day {
+    display: inline-flex;
+    flex: none;
+    max-inline-size: 0;
+    padding-inline: 0;
+    overflow: hidden;
+    opacity: 0;
+    margin-inline-end: -6px;
+    white-space: nowrap;
+    transition:
+      max-inline-size 0.24s ease,
+      padding-inline 0.24s ease,
+      margin-inline-end 0.24s ease,
+      opacity 0.24s ease;
+  }
+
+  .hub__identity--stuck .hub__pill--day {
+    max-inline-size: 160px;
+    padding-inline: 10px;
+    opacity: 1;
+    margin-inline-end: 0;
+  }
+
   .hub__identity--stuck {
     // 8px do card até o botão + 48px do botão + 16px até os elementos.
     padding-inline-start: calc(#{tokens.$space-8} + 48px + #{tokens.$space-16});
@@ -377,6 +400,12 @@ $hub-three-columns: 1100px;
   color: tokens.c(content-1);
 
   @include typography.label-sm;
+}
+
+// Tag da data escolhida (Thiago, 2026-11-29): só aparece no card fixo, à esquerda da tag de terapia; entra e sai com o
+// voltar (fade e largura).
+.hub__pill--day {
+  display: none;
 }
 
 .hub__hypothesis {

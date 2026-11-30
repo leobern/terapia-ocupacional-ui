@@ -642,10 +642,14 @@ describe('AppComponent', () => {
   });
 
   describe('botão central da barra inferior (sugestões da tela)', () => {
-    const nav = (): { onNavAiClick(i: number): void; suggestionLabels(): readonly string[] } =>
-      fixture.componentInstance as unknown as { onNavAiClick(i: number): void; suggestionLabels(): readonly string[] };
+    interface NavInternals {
+      onNavAiClick(i: number): void;
+      shortcuts(): readonly { id: string; label: string }[];
+      suggestionLabels(): readonly string[];
+    }
+    const nav = (): NavInternals => fixture.componentInstance as unknown as NavInternals;
 
-    it('sem sugestões registradas, usa as ações principais da tela (até 3) e executa a ação tocada', () => {
+    it('sem sugestões registradas, usa as ações principais da tela (até 3); tocar abre a pergunta, não executa a ação', () => {
       const navigate = jasmine.createSpy('navigate');
 
       TestBed.inject(ScreenActionsService).register([
@@ -659,10 +663,44 @@ describe('AppComponent', () => {
       expect(nav().suggestionLabels()).toEqual(['Criar item', 'Editar item', 'Terceira']);
       nav().onNavAiClick(0);
 
-      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.aiAssistant.isOpen()).toBe(true);
+      expect(fixture.componentInstance.aiAssistant.choose()).toEqual({
+        firstActionId: 'a',
+        prompt: 'O que você gostaria de realizar?',
+      });
     });
 
-    it('com sugestões da tela, toca e executa a sugestão visível; sem sugestão abre o assistente', () => {
+    it('a pergunta usa a da tela (com o nome do paciente) e a sugestão ativa vem primeiro, o resto em ordem alfabética', () => {
+      const screen = TestBed.inject(ScreenActionsService);
+
+      screen.registerContext({
+        choosePrompt: 'O que você gostaria de realizar com o paciente Maria?',
+        description: 'd',
+        title: 't',
+      });
+      screen.register([
+        { id: 'z', label: 'Zeta' },
+        { id: 'a', label: 'Avaliação clínica' },
+        { id: 'e', label: 'Evoluir paciente' },
+        { id: 'd', label: 'Diagnóstico' },
+      ]);
+      fixture.detectChanges();
+      nav().onNavAiClick(2);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.aiAssistant.choose()?.prompt).toBe(
+        'O que você gostaria de realizar com o paciente Maria?',
+      );
+
+      expect(
+        nav()
+          .shortcuts()
+          .map(s => s.label),
+      ).toEqual(['Evoluir paciente', 'Avaliação clínica', 'Diagnóstico', 'Zeta']);
+    });
+
+    it('com sugestões da tela, tocar abre a pergunta; fechar o painel limpa a pergunta', () => {
       const run = jasmine.createSpy('run');
 
       TestBed.inject(ScreenActionsService).registerSuggestions([{ label: 'Cadastrar hospital', run }]);
@@ -671,10 +709,18 @@ describe('AppComponent', () => {
       expect(nav().suggestionLabels()).toEqual(['Cadastrar hospital']);
       nav().onNavAiClick(0);
 
-      expect(run).toHaveBeenCalledTimes(1);
+      expect(run).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.aiAssistant.choose()?.firstActionId).toBeNull();
       nav().onNavAiClick(-1);
 
       expect(fixture.componentInstance.aiAssistant.isOpen()).toBe(true);
+      fixture.componentInstance.aiAssistant.closePanel();
+
+      expect(fixture.componentInstance.aiAssistant.choose()).toBeNull();
+      fixture.componentInstance.aiAssistant.openChoose('x', null);
+      fixture.componentInstance.aiAssistant.openPanel();
+
+      expect(fixture.componentInstance.aiAssistant.choose()).toBeNull();
     });
 
     it('sugestão sem ação só abre o assistente', () => {

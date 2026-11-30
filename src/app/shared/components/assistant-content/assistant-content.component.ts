@@ -76,7 +76,12 @@ export class AssistantContentComponent {
    */
   protected readonly intro = linkedSignal<number, ScreenContext>({
     source: () => this.assistant.openCount(),
-    computation: () => untracked(() => this.screenActions.context() ?? DEFAULT_INTRO),
+    computation: () =>
+      untracked(() => {
+        const choose = this.assistant.choose();
+
+        return choose ? { description: '', title: choose.prompt } : (this.screenActions.context() ?? DEFAULT_INTRO);
+      }),
   });
   /** Só escreve com o painel aberto na visão de conversa. */
   protected readonly typing = computed(() => this.assistant.isOpen() && this.assistant.view() === 'chat');

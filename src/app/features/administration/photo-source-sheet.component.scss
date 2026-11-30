@@ -1,0 +1,109 @@
+@use '../../shared/styles/breakpoints';
+@use '../../shared/styles/tokens';
+@use '../../shared/styles/typography';
+
+.photo-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+
+  @include breakpoints.sm {
+    align-items: center;
+  }
+}
+
+.photo-sheet__backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: color-mix(in srgb, #{tokens.c(content-1)} 40%, transparent);
+  cursor: default;
+}
+
+.photo-sheet__panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-8;
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding: tokens.$space-24 tokens.$space-16 tokens.$space-16;
+  border-radius: tokens.$radius-md tokens.$radius-md 0 0;
+  background: tokens.c(surface);
+  animation: photo-sheet-up 0.24s ease;
+
+  @include breakpoints.sm {
+    inline-size: 360px;
+    border-radius: tokens.$radius-md;
+  }
+}
+
+@keyframes photo-sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.photo-sheet__title {
+  margin: 0;
+  color: tokens.c(content-1);
+
+  @include typography.title-lg;
+}
+
+.photo-sheet__hint {
+  margin: 0 0 tokens.$space-8;
+  color: tokens.c(content-4);
+
+  @include typography.body-md;
+}
+
+.photo-sheet__option {
+  display: flex;
+  align-items: center;
+  gap: tokens.$space-12;
+  min-block-size: 48px;
+  padding: 0 tokens.$space-16;
+  border: 0;
+  border-radius: tokens.$radius-12;
+  background: tokens.c(surface-2);
+  color: tokens.c(content-1);
+  cursor: pointer;
+  text-align: start;
+
+  @include typography.label-lg;
+
+  &--danger {
+    color: tokens.c(comm-alert);
+  }
+}
+
+.photo-sheet__cancel {
+  min-block-size: 48px;
+  margin-block-start: tokens.$space-8;
+  border: 1px solid tokens.c(secondary);
+  border-radius: tokens.$radius-pill;
+  background: transparent;
+  color: tokens.c(secondary);
+  cursor: pointer;
+
+  @include typography.label-lg;
+}
+
+// Os seletores de arquivo ficam fora da tela: quem aparece são os botões acima.
+.photo-sheet__file {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  opacity: 0;
+  pointer-events: none;
+}

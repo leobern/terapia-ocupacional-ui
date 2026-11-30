@@ -222,6 +222,8 @@ export interface ScreenContext {
   readonly title: string;
   /** Texto descritivo das ações da tela, escrito como a IA se apresentando para aquela tela. */
   readonly description: string;
+  /** Pergunta do botão central da barra (ex.: "O que você gostaria de realizar com o paciente Maria?"). */
+  readonly choosePrompt?: string;
 }
 
 /**
@@ -229,6 +231,8 @@ export interface ScreenContext {
  * botão, `run` executa essa ação (Thiago, 2026-11-25). Sem `run`, o toque só abre o assistente.
  */
 export interface ScreenSuggestion {
+  /** Ação da tela a que a sugestão corresponde: vira o primeiro atalho quando o botão central é tocado. */
+  readonly actionId?: string;
   readonly label: string;
   readonly run?: () => void;
 }

@@ -99,7 +99,11 @@ export class AppComponent {
       : this.screenActions
           .actions()
           .slice(0, MAX_NAV_SUGGESTIONS)
-          .map(action => ({ label: action.label, run: (): void => this.aiAssistant.openAction(action) }));
+          .map(action => ({
+            actionId: action.id,
+            label: action.label,
+            run: (): void => this.aiAssistant.openAction(action),
+          }));
   });
   protected readonly suggestionLabels = computed(() => this.navSuggestions().map(s => s.label));
 
@@ -245,9 +249,19 @@ export class AppComponent {
     if (this.aiAssistant.view() !== 'chat' || this.aiAssistant.conversation()?.status === 'answered') {
       return [];
     }
+    const choose = this.aiAssistant.choose();
     const actions = this.screenActions
       .actions()
       .map(action => ({ id: ACTION_SHORTCUT_PREFIX + action.id, label: action.label }));
+
+    // Aberto pelo botão central: o atalho da legenda primeiro e os outros em ordem alfabética.
+    if (choose) {
+      const first = ACTION_SHORTCUT_PREFIX + (choose.firstActionId ?? '');
+
+      return [...actions].sort(
+        (a, b) => Number(b.id === first) - Number(a.id === first) || a.label.localeCompare(b.label, 'pt-BR'),
+      );
+    }
 
     // Tela com ações: só os atalhos dela (poucos chips, como no Figma). Sem ações: as perguntas rápidas genéricas.
     return actions.length > 0 ? actions : this.aiShortcuts;
@@ -391,16 +405,15 @@ export class AppComponent {
     );
   }
 
-  /** Toque no botão central: executa a sugestão que estava visível (se tiver ação) ou só abre o assistente. */
+  /**
+   * Toque no botão central (Thiago, 2026-11-29): sempre abre uma camada antes, perguntando o que a pessoa quer realizar, com
+   * os atalhos da tela; a sugestão que estava na legenda é o primeiro atalho e os demais seguem em ordem alfabética.
+   */
   onNavAiClick(index: number): void {
     const suggestion = index >= 0 ? this.navSuggestions()[index] : undefined;
+    const prompt = this.screenActions.context()?.choosePrompt ?? 'O que você gostaria de realizar?';
 
-    if (suggestion?.run) {
-      suggestion.run();
-
-      return;
-    }
-    this.aiAssistant.openPanel();
+    this.aiAssistant.openChoose(prompt, suggestion?.actionId ?? null);
   }
 
   // public: exercitados diretamente pelo spec (ver `menuOpen`/`aiAssistant` acima).

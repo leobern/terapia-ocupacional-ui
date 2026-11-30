@@ -669,7 +669,7 @@ describe('PatientHubComponent', () => {
     expect(text(f)).toContain('Ala 2');
     expect(text(f)).not.toContain('Leito');
     expect(text(f)).not.toContain('Terapia há');
-    expect((f.nativeElement as HTMLElement).querySelector('.hub__pill')).toBeNull();
+    expect((f.nativeElement as HTMLElement).querySelector('.hub__pill:not(.hub__pill--day)')).toBeNull();
     expect((f.nativeElement as HTMLElement).querySelector('.hub__tags app-therapy-tag')).toBeNull();
   });
 
@@ -1139,6 +1139,48 @@ describe('PatientHubComponent', () => {
         jasmine.stringContaining('Calorias'),
         jasmine.stringContaining('Proteína'),
       ] as unknown as string[]);
+    });
+
+    it('médico: tocar no card de uma meta (clique ou Enter) abre a Meta nutricional; os cards viram botões', () => {
+      const hub = f.componentInstance as unknown as { adequacy: { set(v: unknown): void } };
+
+      hub.adequacy.set({
+        calories: { intake: 0, percent: 0, target: 1 },
+        protein: { intake: 0, percent: 0, target: 1 },
+        sources: { food: null, infusion: null },
+        status: 'available',
+        targets: { kcalPerDay: 1680, kcalPerKg: 25, proteinPerDay: 100, proteinPerKg: 1.5 },
+      });
+      f.detectChanges();
+      const assistant = TestBed.inject(AiAssistantService);
+      const tile = el().querySelector('.hub__tile') as HTMLElement;
+
+      expect(tile.getAttribute('role')).toBe('button');
+      tile.click();
+
+      expect(assistant.activeAction()?.id).toBe('prescription-review');
+      assistant.closePanel();
+      tile.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+
+      expect(assistant.activeAction()?.id).toBe('prescription-review');
+    });
+
+    it('a tag do card fixo mostra "Hoje" ou a data escolhida com "há N dias"', () => {
+      const tag = (): string => el().querySelector('.hub__pill--day')?.textContent.trim() ?? '';
+      const hub = f.componentInstance as unknown as { day: { set(d: Date): void }; today: Date };
+      const ago = (n: number): Date => new Date(hub.today.getFullYear(), hub.today.getMonth(), hub.today.getDate() - n);
+      const label = (d: Date): string =>
+        `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+
+      expect(tag()).toBe('Hoje');
+      hub.day.set(ago(2));
+      f.detectChanges();
+
+      expect(tag()).toBe(`${label(ago(2))} - há 2 dias`);
+      hub.day.set(ago(1));
+      f.detectChanges();
+
+      expect(tag()).toBe(`${label(ago(1))} - há 1 dia`);
     });
 
     it('mobile: o card do paciente trava no topo ao rolar e se solta ao voltar ao lugar natural', () => {

@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 
 import { readClaims } from '../../shared/auth/jwt-claims';
+import { DevTokenService } from '../../shared/dev-backend/dev-token.service';
 import { LocalSessionStore } from '../auth/local-session-store';
 import { ProfessionalProfile, ProfessionalProfileReader } from './professional-profile';
 
@@ -10,14 +11,15 @@ const FALLBACK_PROFILE: ProfessionalProfile = { name: 'Michelle Franklin', role:
 /**
  * Perfil do profissional a partir do access token da sessão (claim `nomeCompleto`). PENDÊNCIA: o
  * backend não distingue médico dos demais (só ADMIN, GESTOR, TERAPEUTA e RECECIONISTA), então
- * `role` segue `doctor` como antes até o Thiago definir a regra. Sem nome no token, usa o perfil fixo.
+ * `role` segue `doctor` como antes até o Thiago definir a regra. Sem sessão de login (modo dev) usa o token de teste, para o menu e o perfil mostrarem a mesma pessoa; sem nome em nenhum, usa o perfil fixo.
  */
 @Injectable()
 export class LocalProfessionalProfileReader extends ProfessionalProfileReader {
   private readonly session = inject(LocalSessionStore);
+  private readonly devToken = inject(DevTokenService);
 
   read(): ProfessionalProfile {
-    const { nomeCompleto, usuarioId } = readClaims(this.session.accessToken());
+    const { nomeCompleto, usuarioId } = readClaims(this.session.accessToken() ?? this.devToken.current());
     const id = typeof usuarioId === 'number' ? usuarioId : undefined;
 
     return typeof nomeCompleto === 'string' && nomeCompleto.trim() !== ''

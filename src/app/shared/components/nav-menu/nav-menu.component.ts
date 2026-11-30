@@ -116,9 +116,9 @@ export class NavMenuComponent {
    * Nome e perfil do profissional autenticado (claims do token); sem sessão (modo dev) ou sem os leitores
    * (galeria e testes do componente) mantém o perfil fixo.
    */
-  protected readonly profile = inject(ProfessionalProfileReader, { optional: true })?.read();
-  protected readonly professionalName = this.profile?.name ?? 'Michelle Franklin';
-  protected readonly professionalId = this.profile?.id ?? null;
+  protected readonly profile = computed(() => this.profileReader?.read());
+  protected readonly professionalName = computed(() => this.profile()?.name ?? 'Michelle Franklin');
+  protected readonly professionalId = computed(() => this.profile()?.id ?? null);
   protected readonly professionalRole =
     ROLE_LABELS[inject(SessionRoleReader, { optional: true })?.read() ?? ''] ?? 'Nutróloga';
 
@@ -158,6 +158,7 @@ export class NavMenuComponent {
   /** Desktop: após clicar num item o menu recolhe até o mouse sair do trilho. */
   protected readonly suppressed = signal(false);
 
+  private readonly profileReader = inject(ProfessionalProfileReader, { optional: true });
   private readonly keyboardFocusService = inject(KeyboardFocusService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private releaseListener: ((event: MouseEvent) => void) | null = null;

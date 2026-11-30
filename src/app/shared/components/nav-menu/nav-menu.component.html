@@ -107,11 +107,11 @@
       <app-user-avatar
         class="nav-menu__avatar"
         size="medium"
-        [userId]="professionalId"
-        [name]="professionalName"
+        [userId]="professionalId()"
+        [name]="professionalName()"
       />
       <div class="nav-menu__profile-text">
-        <span class="nav-menu__profile-name">{{ professionalName }}</span>
+        <span class="nav-menu__profile-name">{{ professionalName() }}</span>
         <span class="nav-menu__profile-role">{{ professionalRole }}</span>
       </div>
     </button>
