@@ -368,6 +368,7 @@ const clickLabel = async (f: ComponentFixture<unknown>, label: string): Promise<
 
 describe('PatientHubComponent', () => {
   beforeEach(() => {
+    localStorage.removeItem('conductia:clinical-open:p1');
     revocation.revoked = true;
     prescriptionStore.fail = false;
     prescriptionStore.value = null;
@@ -1200,8 +1201,8 @@ describe('PatientHubComponent', () => {
       const inputs = (await openClinical()) as { saved: () => void };
 
       expect(hub.measures()?.weight?.caption).toContain('6 medições');
-      // Peso e IMC nascem fechados (cards com o valor), com a opção de abrir o gráfico.
-      expect(el().querySelectorAll('app-measure-chart').length).toBe(0);
+      // O Peso abre sozinho; o IMC nasce fechado (card com o valor), com a opção de abrir o gráfico.
+      expect(el().querySelectorAll('app-measure-chart').length).toBe(1);
       expect(el().textContent).toContain('Peso');
       inputs.saved();
 

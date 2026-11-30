@@ -351,6 +351,12 @@
     background: tokens.c(comm-success);
   }
 
+  // Meta proteica na faixa boa (50% ou mais): azul, como na Home; o calórico segue verde (Thiago, 2026-11-29).
+  .patient-list__goal--protein.patient-list__goal--success
+    .patient-list__bar-fill {
+    background: tokens.c(secondary);
+  }
+
   .patient-list__goal--alert .patient-list__bar-fill {
     background: tokens.c(comm-alert);
   }

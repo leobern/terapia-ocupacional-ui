@@ -541,6 +541,17 @@ describe('PatientListComponent', () => {
     ]);
   });
 
+  it('tabela desktop: a barra da meta proteica boa é azul (classe própria) e a calórica segue verde', async () => {
+    source.result = Promise.resolve([{ ...census(1)[0], adequacy: { caloric: 80, protein: 70 } }]);
+    await create();
+    const goals = Array.from(fixture.nativeElement.querySelectorAll('.patient-list__goal')) as HTMLElement[];
+    const protein = goals.filter(g => g.classList.contains('patient-list__goal--protein'));
+
+    expect(protein.length).toBe(1);
+    expect(protein[0].classList).toContain('patient-list__goal--success');
+    expect(goals.filter(g => !g.classList.contains('patient-list__goal--protein')).length).toBeGreaterThan(0);
+  });
+
   it('tabela desktop: idade e nascimento, metas com texto e clique na linha abre o Hub', async () => {
     source.result = Promise.resolve([...census(2), { ...census(1)[0], adequacy: null, id: 'n' }]);
     await create();

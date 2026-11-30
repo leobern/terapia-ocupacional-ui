@@ -37,6 +37,30 @@ interface Tile {
   readonly shortcut: boolean;
 }
 
+/** O Peso abre sempre que a tela é aberta. */
+const ALWAYS_OPEN = 'weight';
+
+const storageKey = (patientId: string): string => `conductia:clinical-open:${patientId}`;
+
+/** Cards que o usuário deixou abertos neste paciente (o navegador pode bloquear o armazenamento: vira lista vazia). */
+function readRemembered(patientId: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(storageKey(patientId)) ?? '[]');
+
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeRemembered(patientId: string, ids: readonly string[]): void {
+  try {
+    window.localStorage.setItem(storageKey(patientId), JSON.stringify(ids));
+  } catch {
+    // sem armazenamento: só não lembra
+  }
+}
+
 const decimal = (value: number): string => value.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 
 /**
@@ -122,8 +146,11 @@ export class ClinicalTilesComponent {
     ];
   });
 
-  /** Cards abertos (com o gráfico de progressão): todos nascem fechados e abrem ao tocar (Thiago, 2026-11-29). */
-  protected readonly opened = signal<ReadonlySet<string>>(new Set());
+  /**
+   * Cards abertos (com o gráfico de progressão). O Peso sempre abre ao entrar na tela (pode ser fechado depois); os
+   * demais voltam abertos se o usuário os deixou assim da última vez neste paciente (Thiago, 2026-11-29).
+   */
+  protected readonly opened = signal<ReadonlySet<string>>(new Set([ALWAYS_OPEN]));
 
   /** Progressão real de cada item (id → pontos), lida do histórico gravado; vazia até carregar. */
   private readonly trends = signal<Readonly<Record<string, readonly MeasurePoint[]>>>({});
@@ -138,6 +165,11 @@ export class ClinicalTilesComponent {
       this.refreshKey();
       untracked(() => void this.load(id));
     });
+    effect(() => {
+      const id = this.patientId();
+
+      untracked(() => this.opened.set(new Set([ALWAYS_OPEN, ...readRemembered(id)])));
+    });
   }
 
   protected isOpen(id: string): boolean {
@@ -147,6 +179,7 @@ export class ClinicalTilesComponent {
   protected toggle(tile: Tile): void {
     // O botão só existe em card com gráfico e fechado: tocar sempre abre (fechar é pelo X do gráfico).
     this.opened.update(set => new Set(set).add(tile.id));
+    this.remember();
   }
 
   protected close(id: string): void {
@@ -157,6 +190,7 @@ export class ClinicalTilesComponent {
 
       return next;
     });
+    this.remember();
   }
 
   /** Selo de variação da série: do primeiro ao último valor. */
@@ -177,6 +211,14 @@ export class ClinicalTilesComponent {
 
   protected decimals(trend: readonly MeasurePoint[]): number {
     return trend.every(p => Number.isInteger(p.value)) ? 0 : 1;
+  }
+
+  /** Guarda no navegador quais cards ficaram abertos neste paciente (o Peso não precisa: sempre abre). */
+  private remember(): void {
+    writeRemembered(
+      this.patientId(),
+      [...this.opened()].filter(id => id !== ALWAYS_OPEN),
+    );
   }
 
   private async load(patientId: string): Promise<void> {
