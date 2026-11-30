@@ -214,13 +214,13 @@ $hub-three-columns: 1100px;
   gap: tokens.$space-8;
 }
 
-// Barrinha de sinalização (Thiago, 2026-11-29): 40×2, sempre cheia, à direita do título e centrada com ele. Calorias é
+// Barrinha de sinalização (Thiago, 2026-11-29): 40×4, sempre cheia, à direita do título e centrada com ele. Calorias é
 // verde e Proteína é azul; não mostra progresso (o aporte do dia está na Prescrição ativa).
 .hub__tile-bar {
   display: block;
   flex: none;
   inline-size: 40px;
-  block-size: 2px;
+  block-size: 4px;
   border-radius: tokens.$radius-pill;
   background: tokens.c(comm-success);
 
