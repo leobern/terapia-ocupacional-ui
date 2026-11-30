@@ -124,7 +124,19 @@
                   />
                   <ul class="hub__tiles">
                     @for (tile of tiles; track tile.label) {
-                      <li class="hub__tile">
+                      <li
+                        class="hub__tile"
+                        [class.hub__tile--action]="canEditTargets()"
+                        [attr.role]="canEditTargets() ? 'button' : null"
+                        [attr.tabindex]="canEditTargets() ? 0 : null"
+                        [attr.aria-label]="
+                          canEditTargets() ? 'Editar ' + tile.label : null
+                        "
+                        (click)="canEditTargets() && editNutritionReview()"
+                        (keydown.enter)="
+                          canEditTargets() && editNutritionReview()
+                        "
+                      >
                         <span class="hub__tile-label">{{ tile.label }}</span>
                         <span class="hub__tile-value"
                           >{{ tile.value }} <small>{{ tile.unit }}</small></span
@@ -256,6 +268,8 @@
                     <app-nutritional-functional-tiles
                       [patientId]="p.id"
                       [refreshKey]="nutritionalVersion()"
+                      [interactive]="!readOnly()"
+                      (tileClick)="editNutritionalFunctional($event)"
                     />
                   </div>
                 } @else {

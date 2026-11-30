@@ -30,6 +30,10 @@
 
 // Atalho tracejado (NRS-2002, GLIM, SARC-F sem valor): sem fundo, borda azul tracejada e texto azul, como os chips de
 // atalho do painel; abre o cadastro do dado.
+.tiles__tile--action {
+  cursor: pointer;
+}
+
 .tiles__tile--shortcut {
   padding: 0;
   border: 1.5px dashed tokens.c(secondary);

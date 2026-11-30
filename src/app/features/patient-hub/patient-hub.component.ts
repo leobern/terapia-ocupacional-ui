@@ -43,6 +43,7 @@ import {
   whatsappUrl,
   withoutDoctorTitle,
 } from '../patient-registration/responsible-doctor';
+import { AssessmentFieldId } from './assessment/assessment.models';
 import { AssessmentSource } from './assessment/assessment-source';
 import { ChangeLocationAction } from './change-location/change-location.action';
 import { MeasureChartComponent } from './charts/measure-chart.component';
@@ -251,6 +252,8 @@ export class PatientHubComponent implements OnInit {
 
   protected readonly hospitalId = computed(() => this.context.selected()?.id ?? null);
   /** Tiles de "Metas nutricionais" (Figma 4608:4845), calculados da meta vigente quando há aporte calculado. */
+  /** Só quem pode editar (médico, dia de hoje) abre o editor pelo card da meta. */
+  protected readonly canEditTargets = computed(() => !this.readOnly() && this.professional.read().role === 'doctor');
   protected readonly targetTiles = computed(() => {
     const a = this.adequacy();
 
@@ -554,7 +557,7 @@ export class PatientHubComponent implements OnInit {
   }
 
   /** Lápis da Avaliação nutricional e funcional: abre o editor no painel; com ele aberto, é o ✓ que salva. */
-  protected editNutritionalFunctional(): void {
+  protected editNutritionalFunctional(focusField: AssessmentFieldId | null = null): void {
     if (this.nutritionalEditing()) {
       this.editorController.run('save');
 
@@ -572,6 +575,7 @@ export class PatientHubComponent implements OnInit {
           'Insira manualmente os dados ou escreva uma mensagem com os dados que gostaria de alterar ou inserir.',
         hint: 'Você também pode enviar via áudio.',
         inputs: {
+          focusField,
           patientId: id,
           saved: (): void => {
             this.nutritionalVersion.update(v => v + 1);
