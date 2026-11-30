@@ -79,18 +79,11 @@
         <div class="person__main">
           <section class="person__card" aria-labelledby="person-data">
             <h2 class="person__card-title" id="person-data">Dados da pessoa</h2>
+            <!-- Duas colunas: nome e situação em cima; papel e e-mail embaixo. -->
             <dl class="person__fields">
               <div>
                 <dt>Nome completo</dt>
                 <dd class="person__strong">{{ view.name }}</dd>
-              </div>
-              <div>
-                <dt>E-mail</dt>
-                <dd class="person__strong">{{ view.email }}</dd>
-              </div>
-              <div>
-                <dt>Papel</dt>
-                <dd class="person__strong">{{ roleLabels[view.role] }}</dd>
               </div>
               <div>
                 <dt>Situação</dt>
@@ -102,16 +95,20 @@
                   >
                 </dd>
               </div>
+              <div>
+                <dt>Papel</dt>
+                <dd class="person__strong">{{ roleLabels[view.role] }}</dd>
+              </div>
+              <div>
+                <dt>E-mail</dt>
+                <dd class="person__strong">{{ view.email }}</dd>
+              </div>
               @if (view.invitedBy) {
                 <div>
                   <dt>Convidado por</dt>
                   <dd class="person__accent">{{ view.invitedBy }}</dd>
                 </div>
               }
-              <div>
-                <dt>Último acesso</dt>
-                <dd>{{ view.lastAccess ? at(view.lastAccess) : '—' }}</dd>
-              </div>
               @if (view.specialty) {
                 <div>
                   <dt>Especialidade</dt>
@@ -132,6 +129,9 @@
               }
             </dl>
           </section>
+          <p class="person__last-access" data-testid="last-access">
+            Último acesso: {{ view.lastAccess ? at(view.lastAccess) : '—' }}
+          </p>
 
           <section class="person__card" aria-labelledby="person-links">
             <div class="person__card-head">
