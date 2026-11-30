@@ -251,7 +251,7 @@ describe('ClinicalAssessmentEditorComponent', () => {
     expect(card.querySelectorAll('[data-testid="clinical-range"]').length).toBe(1);
     expect(root().querySelectorAll('[data-testid="clinical-tone"]').length).toBe(0);
 
-    await click(card.querySelector('[aria-label="Confirmar o item"]'));
+    await run('commit');
 
     expect(cards().at(-1)?.dataset['editing']).toBeUndefined();
     expect(cards().at(-1)?.textContent).toContain('Panturrilha');
@@ -265,26 +265,43 @@ describe('ClinicalAssessmentEditorComponent', () => {
     expect(created?.ranges).toEqual([{ from: 0, label: 'Abaixo', to: 40, tone: 'secondary' }]);
   });
 
-  it('o ✓ sem título ou valor mostra o erro no card e não confirma', async () => {
+  it('Salvar o item sem título ou valor mostra o erro no card e não confirma', async () => {
     await run('add');
     const card = cards().at(-1) as HTMLElement;
 
-    await click(card.querySelector('[aria-label="Confirmar o item"]'));
+    await run('commit');
 
     expect(card.dataset['editing']).toBe('true');
     expect(text()).toContain('Informe o título.');
 
     await type(card.querySelector('[aria-label="Título do item"]') as HTMLInputElement, 'Glicemia capilar');
-    await click(card.querySelector('[aria-label="Confirmar o item"]'));
+    await run('commit');
 
     expect(text()).toContain('Informe o valor.');
   });
 
-  it('o X do card de cadastro pergunta se quer remover: "Não" mantém, "Sim" remove', async () => {
-    await run('add');
-    const card = cards().at(-1) as HTMLElement;
+  it('com um item em cadastro, o rodapé mostra Salvar (primário) e Cancelar criação; sem ele, volta ao normal', async () => {
+    const controller = TestBed.inject(AssistantEditorController);
 
-    await click(card.querySelector('[aria-label="Cancelar o item"]'));
+    await run('add');
+
+    expect(controller.active()?.actions()).toEqual([
+      { id: 'commit', label: 'Salvar', primary: true },
+      { id: 'cancel-item', label: 'Cancelar criação' },
+    ]);
+
+    expect(root().querySelector('[aria-label="Confirmar o item"], [aria-label="Cancelar o item"]')).toBeNull();
+    expect(
+      controller
+        .active()
+        ?.actions()
+        .map(a => a.id),
+    ).not.toContain('add');
+  });
+
+  it('Cancelar criação pergunta se quer remover: "Não" mantém, "Sim" remove', async () => {
+    await run('add');
+    await run('cancel-item');
 
     expect(document.querySelector('.confirm-dialog__panel')?.textContent).toContain('Remover este item?');
 
@@ -292,7 +309,7 @@ describe('ClinicalAssessmentEditorComponent', () => {
 
     expect(cards().length).toBe(5);
 
-    await click(card.querySelector('[aria-label="Cancelar o item"]'));
+    await run('cancel-item');
     await click(confirmButtons()[0]);
 
     expect(cards().length).toBe(4);
