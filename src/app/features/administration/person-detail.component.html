@@ -213,7 +213,7 @@
                 [time]="when(item)"
                 [kindLabel]="kind(item)"
                 [patientName]="item.pacienteNome ?? ''"
-                [resolved]="item.resolvida"
+                [resolved]="false"
                 (cardClick)="openInteraction(item)"
               />
             } @empty {

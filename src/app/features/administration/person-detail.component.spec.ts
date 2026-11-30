@@ -318,6 +318,15 @@ describe('PersonDetailComponent', () => {
     });
   });
 
+  it('todas as interações têm o mesmo visual (fundo branco), sem a etiqueta "Resolvida", mesmo as resolvidas', async () => {
+    await open();
+
+    expect(INTERACTIONS.some(i => i.resolvida)).toBeTrue();
+    expect(el.querySelectorAll('.person__feed app-card-notify').length).toBe(INTERACTIONS.length);
+    expect(el.querySelector('.person__feed .card-notify--resolved')).toBeNull();
+    expect(el.querySelector('.person__feed .card-notify__resolved-tag')).toBeNull();
+  });
+
   it('usa o perfil para formatar datas e rótulos das interações', async () => {
     await open();
 
