@@ -214,38 +214,18 @@ $hub-three-columns: 1100px;
   gap: tokens.$space-8;
 }
 
-// Barrinha de adequação (Thiago, 2026-11-29): 40×16, raio 8, à direita do título e centrada com ele. Calorias verde,
-// Proteína azul; abaixo de 50% amarelo, de 1 a 19% vermelho, 0% sem preenchimento (mesmas faixas do Aporte do dia).
+// Barrinha de sinalização (Thiago, 2026-11-29): 40×2, sempre cheia, à direita do título e centrada com ele. Calorias é
+// verde e Proteína é azul; não mostra progresso (o aporte do dia está na Prescrição ativa).
 .hub__tile-bar {
   display: block;
   flex: none;
-  overflow: hidden;
   inline-size: 40px;
-  block-size: 16px;
-  border-radius: tokens.$radius-xs;
-  background: tokens.c(border-2);
-}
-
-.hub__tile-bar-fill {
-  display: block;
-  block-size: 100%;
-  border-radius: inherit;
+  block-size: 2px;
+  border-radius: tokens.$radius-pill;
   background: tokens.c(comm-success);
 
-  &[data-nutrient='protein'][data-tone='ok'] {
+  &[data-nutrient='protein'] {
     background: tokens.c(secondary);
-  }
-
-  &[data-tone='warn'] {
-    background: tokens.c(comm-warning-strong);
-  }
-
-  &[data-tone='alert'] {
-    background: tokens.c(comm-alert);
-  }
-
-  &[data-tone='none'] {
-    background: transparent;
   }
 }
 
@@ -309,12 +289,62 @@ $hub-three-columns: 1100px;
 }
 
 .hub__identity {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
   padding: tokens.$space-16;
   border-radius: tokens.$radius-md;
   background: tokens.c(surface);
+}
+
+// Botão voltar do card fixo: só existe no layout de 1 coluna (mobile).
+.hub__identity-back {
+  display: none;
+}
+
+// Mobile / 1 coluna (Thiago, 2026-11-29): o card do paciente cola no topo como o botão flutuante. Ao colar, o voltar
+// entra da esquerda com fade (8px da borda do card e 16px dos elementos) e nome, idade e tags deslocam para a direita;
+// ao rolar de volta e o card chegar ao lugar natural, o voltar sai pela esquerda com fade e o texto volta ao lugar.
+@container hub (width < #{$hub-two-columns}) {
+  // O grupo deixa de limitar o "sticky": legenda, card e faixa viram filhos diretos da grade (ordem do DOM).
+  .hub__o-1 {
+    display: contents;
+  }
+
+  .hub__identity {
+    position: sticky;
+    z-index: 5;
+    inset-block-start: tokens.$space-8;
+    transition:
+      padding-inline-start 0.24s ease,
+      opacity 0.2s ease,
+      transform 0.2s ease;
+  }
+
+  .hub__identity-back {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: tokens.$space-8;
+    display: block;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-8px, -50%);
+    transition:
+      opacity 0.24s ease,
+      transform 0.24s ease;
+  }
+
+  .hub__identity--stuck {
+    // 8px do card até o botão + 48px do botão + 16px até os elementos.
+    padding-inline-start: calc(#{tokens.$space-8} + 48px + #{tokens.$space-16});
+
+    .hub__identity-back {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(0, -50%);
+    }
+  }
 }
 
 .hub__name {

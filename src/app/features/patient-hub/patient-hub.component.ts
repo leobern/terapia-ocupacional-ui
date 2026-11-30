@@ -1,5 +1,15 @@
 import { Location } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
@@ -29,7 +39,7 @@ import { PATIENT_HUB_CONTEXT } from '../../shared/services/screen-contexts';
 import { type DirectoryUser } from '../../shared/services/user-directory';
 import { ViewportBreakpointService } from '../../shared/services/viewport-breakpoint.service';
 import { DailyAdequacy } from '../daily-evolution/adequacy/adequacy.models';
-import { AdequacySummaryComponent, adequacyTone } from '../daily-evolution/adequacy/adequacy-summary.component';
+import { AdequacySummaryComponent } from '../daily-evolution/adequacy/adequacy-summary.component';
 import { DailyAdequacyService } from '../daily-evolution/adequacy/daily-adequacy.service';
 import { DiagnosisSource } from '../diagnosis/diagnosis-source';
 import { FollowUpStatusComponent } from '../follow-up-closure/follow-up-status.component';
@@ -109,18 +119,11 @@ export const DIAGNOSIS_FAILED_HINT =
   'Não foi possível calcular o diagnóstico agora. Abra a aba Diagnóstico para tentar de novo.';
 
 interface TargetTile {
-  readonly bar?: TargetBar;
+  /** Barrinha de sinalização no canto: Calorias verde, Proteína azul. */
+  readonly bar?: 'caloric' | 'protein';
   readonly label: string;
   readonly unit: string;
   readonly value: string;
-}
-
-/** Barrinha de adequação no canto de um tile de meta. */
-interface TargetBar {
-  readonly fill: number;
-  readonly nutrient: 'caloric' | 'protein';
-  readonly percent: number;
-  readonly tone: ReturnType<typeof adequacyTone>;
 }
 
 /** Hub do paciente (FT-004-2): cabeçalho e cartão "Hipótese diagnóstica" (Figma 4608:4375 / 4608:4845). */
@@ -163,6 +166,8 @@ export class PatientHubComponent implements OnInit {
   protected readonly connectivity = inject(ConnectivityService);
   /** O sino do cabeçalho só aparece no desktop (Figma 4608:4378: o mobile tem só os atalhos). */
   protected readonly viewport = inject(ViewportBreakpointService);
+  /** Card do paciente fixo no topo (mobile): travado = colou no topo ao rolar; solta ao voltar ao lugar natural. */
+  protected readonly identityStuck = signal(false);
 
   protected readonly formatPhone = formatPhone;
   protected readonly whatsappLink = whatsappUrl;
@@ -279,18 +284,10 @@ export class PatientHubComponent implements OnInit {
     }
     const n = (v: number): string => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 
-    // Barrinha de adequação (aporte ÷ meta) no canto de Calorias (verde) e Proteína (azul).
-    const bar = (percent: number, nutrient: 'caloric' | 'protein'): TargetBar => ({
-      fill: Math.min(percent, 100),
-      nutrient,
-      percent,
-      tone: adequacyTone(percent),
-    });
-
     return [
-      { bar: bar(a.calories.percent, 'caloric'), label: 'Calorias', unit: 'kcal/kg', value: n(a.targets.kcalPerKg) },
+      { bar: 'caloric', label: 'Calorias', unit: 'kcal/kg', value: n(a.targets.kcalPerKg) },
       { label: 'Meta calórica', unit: 'kcal/dia', value: n(a.targets.kcalPerDay) },
-      { bar: bar(a.protein.percent, 'protein'), label: 'Proteína', unit: 'g/kg', value: n(a.targets.proteinPerKg) },
+      { bar: 'protein', label: 'Proteína', unit: 'g/kg', value: n(a.targets.proteinPerKg) },
       { label: 'Meta proteica', unit: 'g/dia', value: n(a.targets.proteinPerDay) },
     ];
   });
@@ -325,6 +322,7 @@ export class PatientHubComponent implements OnInit {
 
   /** % de adequação do dia (cálculo único, FT-004-7); `null` até a primeira leitura. */
   protected readonly adequacy = signal<DailyAdequacy | null>(null);
+  private readonly identity = viewChild<ElementRef<HTMLElement>>('identity');
   private readonly screenActions = inject(ScreenActionsService);
   private readonly moveBed = inject(MoveBedAction);
   private readonly changeLocation = inject(ChangeLocationAction);
@@ -356,6 +354,13 @@ export class PatientHubComponent implements OnInit {
     this.day.set(dayFromQuery(this.route.snapshot?.queryParamMap?.get('data'), this.today));
     effect(onCleanup => {
       onCleanup(this.screenActions.registerContext(PATIENT_HUB_CONTEXT));
+    });
+    effect(onCleanup => {
+      const card = this.identity()?.nativeElement;
+
+      if (card !== undefined) {
+        onCleanup(this.watchIdentity(card));
+      }
     });
 
     // A ação só existe com o paciente carregado e hospital com vínculo aprovado em contexto.
@@ -914,5 +919,22 @@ export class PatientHubComponent implements OnInit {
     }
 
     return age;
+  }
+
+  /**
+   * Acompanha a rolagem para o card do paciente: com `top: 8px` no CSS, "travado" é quando o topo dele chega a 9px ou
+   * menos da janela com a tela já rolada; ao voltar ao lugar natural ele se solta (o voltar sai e o texto reajusta).
+   */
+  private watchIdentity(card: HTMLElement): () => void {
+    const update = (): void => {
+      const scrolled = (document.scrollingElement?.scrollTop ?? 0) > 0;
+
+      this.identityStuck.set(scrolled && card.getBoundingClientRect().top <= 9);
+    };
+
+    update();
+    window.addEventListener('scroll', update, { capture: true, passive: true });
+
+    return (): void => window.removeEventListener('scroll', update, { capture: true });
   }
 }
