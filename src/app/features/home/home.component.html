@@ -1,15 +1,26 @@
 <app-page-container>
   <div class="home">
     <header class="home__header">
-      <app-avatar
-        [type]="professionalAvatarType()"
-        [name]="professionalName"
-        [imageUrl]="professionalPhotoUrl"
-      />
-      <div class="home__header-text">
-        <p class="home__header-title">{{ professionalTitle }}</p>
-        <h1 class="home__header-name">{{ professionalName }}</h1>
-      </div>
+      <!-- Avatar e nome levam ao perfil (Thiago, 2026-11-29); o papel/especialidade fica abaixo do nome. -->
+      <button
+        type="button"
+        class="home__profile-link"
+        aria-label="Abrir o meu perfil"
+        data-testid="profile-link"
+        (click)="openProfile()"
+      >
+        <app-avatar
+          [type]="professionalAvatarType()"
+          [name]="professionalName"
+          [imageUrl]="professionalPhotoUrl"
+        />
+        <span class="home__header-text">
+          <span class="home__header-name">{{ professionalName }}</span>
+          @if (professionalRole) {
+            <span class="home__header-title">{{ professionalRole }}</span>
+          }
+        </span>
+      </button>
 
       <div class="home__header-actions">
         <div class="home__header-icons">

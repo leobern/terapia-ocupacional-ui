@@ -240,7 +240,8 @@ describe('PersonDetailComponent', () => {
 
       expect(el.textContent).toContain('Nenhuma interação pública ainda');
       expect(el.textContent).toContain('Nenhum hospital vinculado');
-      expect(el.textContent).toContain('ainda sem acesso');
+      expect(el.querySelector('.page-header__subtitle')?.textContent).toContain('0 hospitais');
+      expect(el.querySelector('.page-header__subtitle')?.textContent).not.toContain('sem acesso');
     });
   });
 

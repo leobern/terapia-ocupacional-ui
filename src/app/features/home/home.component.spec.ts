@@ -244,8 +244,15 @@ describe('HomeComponent', () => {
   describe('layout', () => {
     beforeEach(() => setup());
 
+    it('avatar e nome levam ao perfil', () => {
+      (q('[data-testid="profile-link"]') as HTMLElement).click();
+
+      expect(navigate).toHaveBeenCalledWith(['/profile']);
+    });
+
     it('shows the header with title, avatar and the day headline', () => {
-      expect(q('.home__header-title')?.textContent?.trim()).toBe('Dra.');
+      expect(q('.home__header-name')?.textContent?.trim()).toBeTruthy();
+      expect(q('.home__header-title')?.textContent?.trim()).not.toBe('Dra.');
       expect(q('.home__header app-avatar')).toBeTruthy();
       expect(q('.home__headline')?.textContent?.trim()).toMatch(/, \d+ de /);
       expect(q('.home__date')).toBeNull();

@@ -77,9 +77,13 @@
 }
 
 .person__interactions {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-8;
+  min-width: 0;
+
   @include breakpoints.md {
     grid-column: 3 / span 2;
-    max-height: calc(100vh - 140px);
   }
 }
 
@@ -102,6 +106,7 @@
 }
 
 .person__interactions .person__card-title {
+  margin-inline: tokens.$space-16;
   color: tokens.c(content-1);
 }
 
@@ -202,7 +207,6 @@
   flex-direction: column;
   gap: tokens.$space-8;
   min-height: 0;
-  overflow-y: auto;
 
   // Dois cards lado a lado, como nas Notificações.
   @include breakpoints.md {
@@ -214,11 +218,12 @@
 
 .person__feed .person__empty {
   grid-column: 1 / -1;
+  margin-inline: tokens.$space-16;
 }
 
 .person__footnote {
   margin: 0;
-  padding: tokens.$space-8;
+  padding: tokens.$space-8 tokens.$space-16;
   color: tokens.c(content-4);
 
   @include typography.caption;

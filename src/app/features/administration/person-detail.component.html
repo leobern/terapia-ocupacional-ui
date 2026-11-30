@@ -5,6 +5,8 @@
         [back]="true"
         [title]="view.name"
         [subtitle]="subtitleOf(view)"
+        [stackSubtitle]="false"
+        [alignSubtitle]="true"
         (backClick)="back()"
       >
         <div pageHeaderActions class="person__actions">
@@ -181,8 +183,9 @@
           </section>
         </div>
 
+        <!-- Sem card branco: título e cards soltos logo abaixo, como as Mensagens do paciente. -->
         <section
-          class="person__card person__interactions"
+          class="person__interactions"
           aria-labelledby="person-interactions"
         >
           <h2 class="person__card-title" id="person-interactions">
