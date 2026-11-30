@@ -20,7 +20,11 @@
           [attr.aria-label]="row.label"
           [attr.aria-valuenow]="row.bar"
         >
-          <span class="adequacy__bar" [style.inline-size.%]="row.bar"></span>
+          <span
+            class="adequacy__bar"
+            [attr.data-tone]="row.tone"
+            [style.inline-size.%]="row.bar"
+          ></span>
         </div>
         <span class="adequacy__text">{{ row.text }}</span>
       </div>

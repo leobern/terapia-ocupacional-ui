@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { DailyAdequacy } from './adequacy.models';
-import { AdequacySummaryComponent } from './adequacy-summary.component';
+import { AdequacySummaryComponent, adequacyTone } from './adequacy-summary.component';
 
 const AVAILABLE: DailyAdequacy = {
   calories: { intake: 2000, percent: 107, target: 1875 },
@@ -52,5 +52,30 @@ describe('AdequacySummaryComponent', () => {
 
   it('sem conexão fica indisponível', () => {
     expect(render({ reason: 'offline', status: 'unavailable' }).textContent).toContain('sem conexão');
+  });
+
+  describe('cor da barra pela adequação', () => {
+    it('50% ou mais: verde no calórico e azul no proteico; 20–49 amarelo; 1–19 vermelho; 0 cinza', () => {
+      expect([100, 50, 49, 20, 19, 1, 0].map(adequacyTone)).toEqual([
+        'ok',
+        'ok',
+        'warn',
+        'warn',
+        'alert',
+        'alert',
+        'none',
+      ]);
+    });
+
+    it('a barra leva a faixa de cada nutriente', () => {
+      const el = render({
+        calories: { intake: 900, percent: 60, target: 1500 },
+        protein: { intake: 10, percent: 15, target: 60 },
+        status: 'available',
+      } as unknown as DailyAdequacy);
+      const tones = Array.from(el.querySelectorAll('.adequacy__bar')).map(b => b.getAttribute('data-tone'));
+
+      expect(tones).toEqual(['ok', 'alert']);
+    });
   });
 });
