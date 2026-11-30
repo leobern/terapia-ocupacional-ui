@@ -145,6 +145,21 @@ describe('DailyRecordEditorComponent', () => {
     expect(text()).toContain(INVALID_VALUE_HINT);
   });
 
+  it('parâmetros e exames inseridos entram abaixo do card de evolução', async () => {
+    await run('parameters');
+    await run('lab');
+    const order = (a: Element, b: Element): number => a.compareDocumentPosition(b);
+    const evolution = root().querySelector('app-daily-evolution') as Element;
+
+    expect(
+      order(evolution, root().querySelector('#dre-lab-1') as Element) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    expect(
+      order(evolution, root().querySelector('input[id^="dre-"]') as Element) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('resultado laboratorial vira parâmetro com nome e unidade; sem nome pede o nome', async () => {
     await run('lab');
     await fill('dre-lab-1', '3,2');
