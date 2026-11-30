@@ -97,7 +97,17 @@
                           >
                         }
                       </div>
-                      <ph-icon name="caret-right" [size]="24" />
+                      @if (doctor.phone) {
+                        <app-icon-button
+                          kind="secondary"
+                          appearance="tonal"
+                          icon="whatsapp-logo"
+                          [ariaLabel]="
+                            'Falar com ' + doctor.name + ' no WhatsApp'
+                          "
+                          (click)="openWhatsapp(doctor.phone)"
+                        />
+                      }
                     </div>
                   }
                 </section>

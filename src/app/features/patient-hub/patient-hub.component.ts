@@ -8,6 +8,7 @@ import { AvatarComponent } from '../../shared/components/avatar/avatar.component
 import { ButtonComponent } from '../../shared/components/button/button.component';
 import { DateStripComponent } from '../../shared/components/date-strip/date-strip.component';
 import { EmptyCardComponent } from '../../shared/components/empty-card/empty-card.component';
+import { IconButtonComponent } from '../../shared/components/icon-button/icon-button.component';
 import { PageContainerComponent } from '../../shared/components/page-container/page-container.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { SectionHeaderComponent } from '../../shared/components/section-header/section-header.component';
@@ -123,6 +124,7 @@ export const DIAGNOSIS_FAILED_HINT =
     PageHeaderComponent,
     MeasureChartComponent,
     ButtonComponent,
+    IconButtonComponent,
     FollowUpStatusComponent,
     PageContainerComponent,
     PhIconComponent,
@@ -554,6 +556,11 @@ export class PatientHubComponent implements OnInit {
       id: 'clinical-assessment',
       label: 'Avaliação clínica',
     });
+  }
+
+  /** Botão do WhatsApp do médico responsável: abre a conversa com ele (sem dados do paciente na URL). */
+  protected openWhatsapp(phone: string): void {
+    window.open(whatsappUrl(phone), '_blank', 'noopener');
   }
 
   /** Lápis da Avaliação nutricional e funcional: abre o editor no painel; com ele aberto, é o ✓ que salva. */
