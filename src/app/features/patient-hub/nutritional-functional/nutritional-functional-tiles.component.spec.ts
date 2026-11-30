@@ -53,6 +53,39 @@ describe('NutritionalFunctionalTilesComponent', () => {
     expect(text()).toContain('Risco de disfagiaSem dados');
   });
 
+  it('com permissão de edição, o card inteiro é clicável (clique, Enter e espaço) e diz qual campo', async () => {
+    fixture.componentRef.setInput('interactive', true);
+    const picked: string[] = [];
+
+    fixture.componentInstance.tileClick.subscribe(id => picked.push(id));
+    await settle();
+    const tile = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+      '[data-testid="nutritional-tile"]',
+    )[3];
+
+    tile.click();
+    tile.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    tile.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+
+    expect(tile.getAttribute('role')).toBe('button');
+    expect(picked).toEqual(['handgrip', 'handgrip', 'handgrip']);
+  });
+
+  it('sem permissão (leitura) o card não é botão nem emite', async () => {
+    const picked: string[] = [];
+
+    fixture.componentInstance.tileClick.subscribe(id => picked.push(id));
+    await settle();
+    const tile = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="nutritional-tile"]',
+    ) as HTMLElement;
+
+    tile.click();
+
+    expect(tile.getAttribute('role')).toBeNull();
+    expect(picked).toEqual([]);
+  });
+
   it('sem avaliação anterior, todos ficam "Sem dados"', async () => {
     source.latest = null;
     await settle();

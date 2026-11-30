@@ -42,23 +42,29 @@
   flex-direction: column;
   gap: tokens.$space-16;
 
+  // Desktop (Thiago, 2026-11-29): 4 colunas como a tela de Notificações; os dados da pessoa e os hospitais ocupam 2 e as
+  // últimas interações ocupam as outras 2 (dois cards lado a lado).
   @include breakpoints.md {
-    flex-direction: row;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: start;
   }
 }
 
 .person__main {
   display: flex;
-  flex: 1 1 0;
   flex-direction: column;
   gap: tokens.$space-16;
   min-width: 0;
+
+  @include breakpoints.md {
+    grid-column: 1 / span 2;
+  }
 }
 
 .person__interactions {
   @include breakpoints.md {
-    flex: 0 0 600px;
+    grid-column: 3 / span 2;
     max-height: calc(100vh - 140px);
   }
 }
@@ -95,8 +101,9 @@
   gap: tokens.$space-16;
   margin: 0;
 
+  // Coluna estreita: 2 por linha (nome e e-mail; papel e situação; último acesso...).
   @include breakpoints.md {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
   }
 
   div {
@@ -182,6 +189,17 @@
   gap: tokens.$space-8;
   min-height: 0;
   overflow-y: auto;
+
+  // Dois cards lado a lado, como nas Notificações.
+  @include breakpoints.md {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.person__feed .person__empty {
+  grid-column: 1 / -1;
 }
 
 .person__footnote {

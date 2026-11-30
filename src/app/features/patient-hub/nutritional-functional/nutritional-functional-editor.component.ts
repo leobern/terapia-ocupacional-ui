@@ -53,6 +53,8 @@ export class NutritionalFunctionalEditorComponent {
   readonly patientId = input.required<string>();
   /** Chamado depois de salvar: a tela lê a avaliação de novo e, havendo triagem positiva, abre o Diagnóstico. */
   readonly saved = input<() => void>(() => undefined);
+  /** Campo que o usuário tocou no card: o editor abre com o cursor nele. */
+  readonly focusField = input<AssessmentFieldId | null>(null);
 
   protected readonly state = signal<'error' | 'loading' | 'ready'>('loading');
   protected readonly fields = NUTRITIONAL_FUNCTIONAL_FIELDS;
@@ -78,6 +80,13 @@ export class NutritionalFunctionalEditorComponent {
       const id = this.patientId();
 
       untracked(() => void this.load(id));
+    });
+    effect(() => {
+      const field = this.focusField();
+
+      if (field !== null && this.state() === 'ready') {
+        untracked(() => setTimeout(() => document.getElementById(`nf-${field}`)?.focus()));
+      }
     });
     effect(onCleanup => {
       const actions = signal<readonly EditorAction[]>([{ id: 'save', label: 'Salvar' }]);

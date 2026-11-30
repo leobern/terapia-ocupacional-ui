@@ -116,11 +116,19 @@ $hub-three-columns: 1100px;
   // A coluna de Evoluções rola à parte; a altura vai até o fim da janela.
   // Evoluções e Mensagens dividem a altura útil e cada uma rola à parte (Thiago, 2026-11-25).
   .hub__col--evolutions {
-    --msg-max-height: calc((100dvh - 240px) * 0.45);
+    --msg-max-height: none;
+  }
+
+  // Mensagens ocupam o que sobra da coluna, até o fim da tela / do último card (Thiago, 2026-11-29).
+  .hub__col--evolutions > .hub__group:last-child {
+    flex: 1 1 0;
+    min-height: 160px;
   }
 
   .hub__threads {
-    max-height: var(--msg-max-height, none);
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
     overflow-y: auto;
   }
 
@@ -189,6 +197,10 @@ $hub-three-columns: 1100px;
   padding: tokens.$space-12;
   border-radius: tokens.$radius-sm;
   background: tokens.c(surface-2);
+}
+
+.hub__tile--action {
+  cursor: pointer;
 }
 
 .hub__tile-label {

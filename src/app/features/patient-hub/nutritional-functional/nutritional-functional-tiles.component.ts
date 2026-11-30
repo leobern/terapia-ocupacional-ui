@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 
 import { AssessmentFieldId, NutritionFunctionalAssessment } from '../assessment/assessment.models';
 import { AssessmentSource } from '../assessment/assessment-source';
@@ -22,7 +32,17 @@ interface Tile {
   template: `
     <ul class="tiles" aria-label="Itens da avaliação nutricional e funcional">
       @for (tile of tiles(); track tile.id) {
-        <li class="tiles__tile" data-testid="nutritional-tile">
+        <li
+          class="tiles__tile"
+          data-testid="nutritional-tile"
+          [class.tiles__tile--action]="interactive()"
+          [attr.role]="interactive() ? 'button' : null"
+          [attr.tabindex]="interactive() ? 0 : null"
+          [attr.aria-label]="interactive() ? 'Editar ' + tile.label : null"
+          (click)="pick(tile.id)"
+          (keydown.enter)="pick(tile.id)"
+          (keydown.space)="pick(tile.id); $event.preventDefault()"
+        >
           <span class="tiles__label">{{ tile.label }}</span>
           <span class="tiles__value"
             >{{ tile.value }} <small>{{ tile.unit }}</small></span
@@ -36,6 +56,9 @@ export class NutritionalFunctionalTilesComponent {
   readonly patientId = input.required<string>();
   /** Muda quando o editor salva: a avaliação é lida de novo. */
   readonly refreshKey = input(0);
+  /** Com permissão de edição, o card inteiro é clicável e abre o editor naquele campo. */
+  readonly interactive = input(false);
+  readonly tileClick = output<AssessmentFieldId>();
 
   protected readonly assessment = signal<NutritionFunctionalAssessment | null>(null);
   protected readonly tiles = computed<readonly Tile[]>(() => {
@@ -65,6 +88,12 @@ export class NutritionalFunctionalTilesComponent {
       this.refreshKey();
       untracked(() => void this.load(id));
     });
+  }
+
+  protected pick(id: AssessmentFieldId): void {
+    if (this.interactive()) {
+      this.tileClick.emit(id);
+    }
   }
 
   private async load(patientId: string): Promise<void> {

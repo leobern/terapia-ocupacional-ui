@@ -124,6 +124,14 @@ describe('NutritionalFunctionalEditorComponent', () => {
     expect(text()).toContain('Anterior: 12 kgf em 20/05.');
   });
 
+  it('aberto pelo card tocado, já põe o cursor naquele campo', async () => {
+    fixture.componentRef.setInput('focusField', 'handgrip');
+    await settle();
+    await new Promise(resolve => setTimeout(resolve));
+
+    expect(document.activeElement?.id).toBe('nf-handgrip');
+  });
+
   it('membro aferido: dois botões, nenhum ativo no início; depois só se troca de um para o outro', async () => {
     const pressed = (): string[] =>
       sideButtons()
