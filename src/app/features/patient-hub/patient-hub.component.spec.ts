@@ -1034,6 +1034,17 @@ describe('PatientHubComponent', () => {
       expect(link?.getAttribute('href')).toBe('https://wa.me/5511999998888');
     });
 
+    it('no lugar da seta, o botão do WhatsApp abre a conversa com o médico', async () => {
+      spyOn(window, 'open');
+      const f = await setup(new FakeSource());
+      const button = el(f).querySelector<HTMLElement>('.hub__team app-icon-button');
+
+      expect(el(f).querySelector('.hub__team ph-icon[name="caret-right"]')).toBeNull();
+      button?.click();
+
+      expect(window.open).toHaveBeenCalledWith('https://wa.me/5511999998888', '_blank', 'noopener');
+    });
+
     it('sem especialidade mostra "Médico responsável" e sem telefone não mostra o contato', async () => {
       const source = new FakeSource();
 
