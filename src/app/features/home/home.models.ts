@@ -27,7 +27,8 @@ export interface ProfessionalRef {
 
 export interface HomeNotification {
   id: number;
-  author: ProfessionalRef;
+  /** Ausente nos avisos do sistema (ex.: tarefas do paciente). */
+  author: ProfessionalRef | null;
   description: string;
   createdAt: string;
   read: boolean;

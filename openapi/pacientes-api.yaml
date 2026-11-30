@@ -757,6 +757,19 @@ components:
           type: string
           format: date
           nullable: true
+        adequacy:
+          type: object
+          nullable: true
+          description: >
+            Quanto da meta o aporte da prescrição vigente cobre, em % (aporte ÷ meta do plano). Nulo sem prescrição
+            ou sem plano; cada valor é nulo se o plano não tem a meta daquele nutriente.
+          properties:
+            caloric:
+              type: integer
+              nullable: true
+            protein:
+              type: integer
+              nullable: true
     PacienteDetalhe:
       type: object
       required: [id, hospitalId, fullName, birthDate, sex, createdAt]

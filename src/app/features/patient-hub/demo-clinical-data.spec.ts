@@ -62,7 +62,12 @@ describe('demo-clinical-data', () => {
 
   it('a evolução só existe entre a internação e hoje', () => {
     env.devBackend = true;
-    const day = (ago: number): string => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+    // Dia local (a fonte de demonstração usa o calendário local; UTC trocava de dia às 21h no Brasil).
+    const day = (ago: number): string => {
+      const d = new Date(Date.now() - ago * 86_400_000);
+
+      return `${String(d.getFullYear())}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
 
     expect(demoEvolution('7', day(1))?.text).toBeTruthy();
     expect(demoEvolution('7', day(30))).toBeUndefined();

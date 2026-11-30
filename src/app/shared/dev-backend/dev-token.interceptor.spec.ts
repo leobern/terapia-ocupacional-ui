@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 
 import { devTokenInterceptor } from './dev-token.interceptor';
+import { DevTokenService } from './dev-token.service';
 
 describe('devTokenInterceptor + DevTokenService', () => {
   let http: HttpClient;
@@ -47,5 +48,42 @@ describe('devTokenInterceptor + DevTokenService', () => {
 
     expect(request.request.headers.get('Authorization')).toBe('Bearer real');
     request.flush({});
+  });
+
+  describe('usuário de desenvolvimento (?usuario=)', () => {
+    const key = DevTokenService.storageKey;
+
+    afterEach(() => {
+      localStorage.removeItem(key);
+      window.history.replaceState(null, '', window.location.pathname);
+    });
+
+    it('sem escolha usa a Almira; ?usuario=gestor guarda o gestor (menus de Farmácia e Equipe) e vale depois', () => {
+      localStorage.removeItem(key);
+
+      expect(DevTokenService.currentEmail()).toBe('almira@conductia.com');
+      window.history.replaceState(null, '', `${window.location.pathname}?usuario=gestor`);
+
+      expect(DevTokenService.currentEmail()).toBe('gestor@conductia.com');
+      window.history.replaceState(null, '', window.location.pathname);
+
+      expect(DevTokenService.currentEmail()).toBe('gestor@conductia.com');
+    });
+
+    it('?usuario=almira volta ao padrão e nome desconhecido é ignorado', () => {
+      localStorage.setItem(key, 'gestor@conductia.com');
+      window.history.replaceState(null, '', `${window.location.pathname}?usuario=desconhecido`);
+
+      expect(DevTokenService.currentEmail()).toBe('gestor@conductia.com');
+      window.history.replaceState(null, '', `${window.location.pathname}?usuario=almira`);
+
+      expect(DevTokenService.currentEmail()).toBe('almira@conductia.com');
+    });
+
+    it('sem acesso ao armazenamento cai na Almira', () => {
+      spyOn(Storage.prototype, 'getItem').and.throwError('bloqueado');
+
+      expect(DevTokenService.currentEmail()).toBe('almira@conductia.com');
+    });
   });
 });

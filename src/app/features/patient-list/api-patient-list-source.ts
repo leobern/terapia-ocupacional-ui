@@ -17,6 +17,8 @@ export interface CensoPacienteDto {
   readonly unit?: string | null;
   readonly bedNumber?: string | null;
   readonly nutritionalTherapyStartDate?: string | null;
+  /** Aporte da prescrição ÷ meta do plano, em %; nulo sem prescrição ou sem plano. */
+  readonly adequacy?: { readonly caloric?: number | null; readonly protein?: number | null } | null;
 }
 
 interface CensoHospitalDto {
@@ -56,6 +58,9 @@ export function toCensusPatient(dto: CensoPacienteDto, hospitalId: number, provi
     id: String(dto.id),
     name: dto.fullName,
     therapyStartDate: dto.nutritionalTherapyStartDate ?? null,
+    ...(dto.adequacy
+      ? { adequacy: { caloric: dto.adequacy.caloric ?? null, protein: dto.adequacy.protein ?? null } }
+      : {}),
     ward: filled(dto.ward) ?? filled(dto.unit) ?? '',
   };
 
@@ -64,8 +69,9 @@ export function toCensusPatient(dto: CensoPacienteDto, hospitalId: number, provi
   }
 
   return {
-    ...real,
+    // Sem prescrição ou plano a adequação vem nula; com eles, `real` traz os percentuais do servidor.
     adequacy: null,
+    ...real,
     admissionStatus: 'ADMITTED_BY_EMTN',
     completedCycles: null,
     registeredInConductia: true,
