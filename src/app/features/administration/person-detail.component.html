@@ -8,13 +8,7 @@
         (backClick)="back()"
       >
         <div pageHeaderActions class="person__actions">
-          @if (isSelf) {
-            <app-button
-              size="md"
-              label="Editar perfil"
-              (click)="openProfileEditor()"
-            />
-          } @else {
+          @if (!isSelf) {
             @if (isAdmin) {
               <app-button
                 size="md"
@@ -47,15 +41,36 @@
       }
 
       <div class="person__identity">
-        <app-user-avatar
-          size="big"
-          [userId]="view.id"
-          [name]="view.name"
-          [hasPhoto]="view.hasPhoto"
-        />
-        <span class="person__status" [attr.data-status]="view.status">{{
-          statusLabels[view.status]
-        }}</span>
+        @if (isSelf) {
+          <!-- Tocar na foto pergunta se quer tirar uma foto ou escolher da galeria. -->
+          <button
+            type="button"
+            class="person__avatar-button"
+            aria-label="Alterar a foto do perfil"
+            data-testid="avatar-button"
+            (click)="photoSheetOpen.set(true)"
+          >
+            <app-user-avatar
+              size="big"
+              [userId]="view.id"
+              [name]="view.name"
+              [hasPhoto]="view.hasPhoto"
+            />
+          </button>
+          <app-button
+            class="person__edit-profile"
+            size="md"
+            label="Editar perfil"
+            (click)="openProfileEditor()"
+          />
+        } @else {
+          <app-user-avatar
+            size="big"
+            [userId]="view.id"
+            [name]="view.name"
+            [hasPhoto]="view.hasPhoto"
+          />
+        }
       </div>
 
       <div class="person__body">
@@ -77,7 +92,13 @@
               </div>
               <div>
                 <dt>Situação</dt>
-                <dd>{{ statusLabels[view.status] }}</dd>
+                <dd>
+                  <span
+                    class="person__status"
+                    [attr.data-status]="view.status"
+                    >{{ statusLabels[view.status] }}</span
+                  >
+                </dd>
               </div>
               @if (view.invitedBy) {
                 <div>
@@ -226,4 +247,12 @@
   [confirmLabel]="confirm()?.kind === 'unlink' ? 'Remover' : 'Desativar'"
   (confirmed)="confirmed()"
   (cancelled)="confirm.set(null)"
+/>
+
+<app-photo-source-sheet
+  [open]="photoSheetOpen()"
+  [hasPhoto]="person()?.hasPhoto ?? false"
+  (picked)="onPhotoPicked($event)"
+  (removed)="onPhotoRemoved()"
+  (closed)="photoSheetOpen.set(false)"
 />

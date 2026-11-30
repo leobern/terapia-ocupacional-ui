@@ -281,6 +281,35 @@ describe('PersonDetailComponent', () => {
       expect(api.myProfile).toHaveBeenCalledWith();
     });
 
+    it('o botão Editar perfil fica ao lado da foto (não no cabeçalho) e a situação vira tag no card de dados', () => {
+      expect(el.querySelector('app-page-header [pageHeaderActions] app-button')).toBeNull();
+      expect(el.querySelector('.person__identity .person__edit-profile')).not.toBeNull();
+      expect(el.querySelector('.person__identity .person__status')).toBeNull();
+      expect(el.querySelector('.person__fields .person__status')).not.toBeNull();
+    });
+
+    it('tocar na foto abre a folha; foto válida é enviada e a pessoa recarregada; inválida mostra o erro', async () => {
+      photos.upload = jasmine.createSpy('upload').and.resolveTo();
+      photos.remove = jasmine.createSpy('remove').and.resolveTo();
+      photos.validate = jasmine.createSpy('validate').and.returnValues(null, 'A foto deve ter até 2 MB.');
+      (el.querySelector('[data-testid="avatar-button"]') as HTMLElement).click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.photoSheetOpen()).toBeTrue();
+      api.myProfile.calls.reset();
+      await fixture.componentInstance.onPhotoPicked(new File(['x'], 'a.png', { type: 'image/png' }));
+
+      expect(photos.upload).toHaveBeenCalledWith(jasmine.any(File));
+      expect(api.myProfile).toHaveBeenCalledWith();
+      expect(fixture.componentInstance.photoSheetOpen()).toBeFalse();
+      await fixture.componentInstance.onPhotoPicked(new File(['x'], 'b.png', { type: 'image/png' }));
+
+      expect(fixture.componentInstance.error()).toBe('A foto deve ter até 2 MB.');
+      await fixture.componentInstance.onPhotoRemoved();
+
+      expect(photos.remove).toHaveBeenCalledWith();
+    });
+
     it('volta para a Home', () => {
       fixture.componentInstance.back();
 

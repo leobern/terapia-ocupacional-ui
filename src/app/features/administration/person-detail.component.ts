@@ -27,6 +27,7 @@ import {
 } from './administration.models';
 import { AdministrationApi } from './administration-api';
 import { LinkEditorComponent } from './link-editor.component';
+import { PhotoSourceSheetComponent } from './photo-source-sheet.component';
 import { ProfileEditorComponent } from './profile-editor.component';
 import { RoleEditorComponent } from './role-editor.component';
 
@@ -97,6 +98,7 @@ type Confirm = { readonly kind: 'unlink'; readonly link: LinkView } | { readonly
     ConfirmDialogComponent,
     PageContainerComponent,
     PageHeaderComponent,
+    PhotoSourceSheetComponent,
     StateMessageComponent,
     UserAvatarComponent,
   ],
@@ -109,6 +111,8 @@ export class PersonDetailComponent implements OnInit {
   readonly person = signal<PersonView | null>(null);
   readonly interactions = signal<readonly Interaction[]>([]);
   readonly photoUrl = signal<string | null>(null);
+  /** Folha "tirar foto ou escolher da galeria", aberta ao tocar na própria foto. */
+  readonly photoSheetOpen = signal(false);
   readonly confirm = signal<Confirm>(null);
   readonly error = signal<string | null>(null);
   /** Tipo do erro de tela da carga, decidido pelo status da falha. */
@@ -282,6 +286,24 @@ export class PersonDetailComponent implements OnInit {
   openRoleEditor(): void {
     this.error.set(null);
     this.assistant.openAction(this.roleAction());
+  }
+
+  /** Foto escolhida na folha: valida, envia e recarrega a pessoa (o avatar se atualiza sozinho). */
+  async onPhotoPicked(file: File): Promise<void> {
+    const problem = this.photos.validate(file);
+
+    this.photoSheetOpen.set(false);
+    if (problem) {
+      this.error.set(problem);
+
+      return;
+    }
+    await this.run(() => this.photos.upload(file));
+  }
+
+  async onPhotoRemoved(): Promise<void> {
+    this.photoSheetOpen.set(false);
+    await this.run(() => this.photos.remove());
   }
 
   openProfileEditor(): void {

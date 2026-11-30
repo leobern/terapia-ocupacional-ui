@@ -17,10 +17,24 @@
   gap: tokens.$space-8;
 }
 
+// Foto à esquerda e "Editar perfil" na extremidade direita, alinhado à base da foto.
 .person__identity {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
+  justify-content: space-between;
   gap: tokens.$space-12;
+}
+
+.person__avatar-button {
+  padding: 0;
+  border: 0;
+  border-radius: tokens.$radius-pill;
+  background: transparent;
+  cursor: pointer;
+}
+
+.person__edit-profile {
+  margin-inline-start: auto;
 }
 
 .person__status {

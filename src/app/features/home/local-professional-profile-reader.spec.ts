@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
+import { DevTokenService } from '../../shared/dev-backend/dev-token.service';
 import { LocalSessionStore } from '../auth/local-session-store';
 import { LocalProfessionalProfileReader } from './local-professional-profile-reader';
 
@@ -31,6 +32,14 @@ describe('LocalProfessionalProfileReader', () => {
     store.open({ accessToken: 'h.' + payload + '.s', refreshToken: 'r' });
 
     expect(reader.read()).toEqual({ id: 42, name: 'Ana', role: 'doctor' });
+  });
+
+  it('sem sessão de login, usa o token de teste do modo dev (o menu e o perfil mostram a mesma pessoa)', () => {
+    const payload = btoa(JSON.stringify({ nomeCompleto: 'Almira Exemplo', usuarioId: 9 }));
+
+    TestBed.inject(DevTokenService).current.set('h.' + payload + '.s');
+
+    expect(reader.read()).toEqual({ id: 9, name: 'Almira Exemplo', role: 'doctor' });
   });
 
   it('sem sessão ou sem nome no token mantém o perfil fixo do modo dev', () => {
