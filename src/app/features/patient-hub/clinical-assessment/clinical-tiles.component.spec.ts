@@ -61,6 +61,7 @@ describe('ClinicalTilesComponent', () => {
   };
 
   beforeEach(() => {
+    localStorage.clear();
     source = new FakeSource();
     TestBed.configureTestingModule({ providers: [{ provide: ClinicalAssessmentSource, useValue: source }] });
     fixture = TestBed.createComponent(ClinicalTilesComponent);
@@ -232,21 +233,20 @@ describe('ClinicalTilesComponent', () => {
       await settle();
     };
 
-    it('Peso e IMC nascem fechados (card com o valor) e abrem ao tocar, com o selo e o X', async () => {
+    it('o Peso abre sozinho (com o selo e o X) e o IMC nasce fechado, abrindo ao tocar', async () => {
       await settle();
       const root = fixture.nativeElement as HTMLElement;
-
-      expect(root.querySelectorAll('app-measure-chart').length).toBe(0);
-      await open('Peso');
 
       expect(root.querySelectorAll('app-measure-chart').length).toBe(1);
       expect(closeButton('Peso')).toBeDefined();
       expect(root.textContent).toContain('+2 kg');
+      await open('IMC');
+
+      expect(root.querySelectorAll('app-measure-chart').length).toBe(2);
     });
 
     it('o X fecha o gráfico (vira card com o valor) e tocar no card abre de novo', async () => {
       await settle();
-      await open('Peso');
       closeButton('Peso')?.click();
       await settle();
       const root = fixture.nativeElement as HTMLElement;
@@ -261,6 +261,47 @@ describe('ClinicalTilesComponent', () => {
       await settle();
 
       expect(root.querySelectorAll('app-measure-chart').length).toBe(1);
+    });
+
+    it('lembra os cards que o usuário deixou abertos neste paciente; o Peso abre sempre', async () => {
+      await settle();
+      await open('IMC');
+      closeButton('Peso')?.click();
+      await settle();
+      fixture.destroy();
+
+      // Volta à tela do mesmo paciente: o IMC continua aberto e o Peso abre de novo, mesmo tendo sido fechado.
+      fixture = TestBed.createComponent(ClinicalTilesComponent);
+      fixture.componentRef.setInput('patientId', 'p1');
+      fixture.componentRef.setInput('weight', chart(51, '+2 kg'));
+      fixture.componentRef.setInput('bmi', chart(19.2, 'Na faixa ideal'));
+      await settle();
+      const titles = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('app-measure-chart')).map(c =>
+        c.querySelector('.trend__title')?.textContent?.trim(),
+      );
+
+      expect(titles).toEqual(['Peso', 'IMC']);
+      closeButton('IMC')?.click();
+      await settle();
+      fixture.destroy();
+
+      // Fechar também é lembrado; e outro paciente não herda nada.
+      fixture = TestBed.createComponent(ClinicalTilesComponent);
+      fixture.componentRef.setInput('patientId', 'p1');
+      fixture.componentRef.setInput('weight', chart(51, '+2 kg'));
+      fixture.componentRef.setInput('bmi', chart(19.2, 'Na faixa ideal'));
+      await settle();
+
+      expect((fixture.nativeElement as HTMLElement).querySelectorAll('app-measure-chart').length).toBe(1);
+    });
+
+    it('sem acesso ao armazenamento do navegador funciona sem lembrar', async () => {
+      spyOn(Storage.prototype, 'getItem').and.throwError('bloqueado');
+      spyOn(Storage.prototype, 'setItem').and.throwError('bloqueado');
+      await settle();
+      await open('IMC');
+
+      expect((fixture.nativeElement as HTMLElement).querySelectorAll('app-measure-chart').length).toBe(2);
     });
 
     it('sem dados de Peso/IMC os cards não aparecem', async () => {
@@ -280,7 +321,7 @@ describe('ClinicalTilesComponent', () => {
 
       face?.click();
       await settle();
-      const section = (fixture.nativeElement as HTMLElement).querySelectorAll('app-measure-chart .trend')[0];
+      const section = (fixture.nativeElement as HTMLElement).querySelectorAll('app-measure-chart .trend')[1];
       const last = section.lastElementChild as HTMLElement;
 
       expect(last.className).toContain('tiles__status');
