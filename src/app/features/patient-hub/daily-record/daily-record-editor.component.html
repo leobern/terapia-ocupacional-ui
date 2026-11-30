@@ -1,4 +1,12 @@
 <div class="dre">
+  <!-- Novas inserções (parâmetros, exames) entram abaixo do card de evolução (Thiago, 2026-11-29). -->
+  <app-prescription-guidance [open]="true" [patientId]="patientId()" />
+  <app-daily-evolution
+    [open]="true"
+    [embedded]="true"
+    [patientId]="patientId()"
+  />
+
   @if (showParameters()) {
     @for (parameter of parameters; track parameter.id) {
       <app-field-card
@@ -40,13 +48,6 @@
       (valueChange)="editLab(lab.id, 'unit', $event)"
     />
   }
-
-  <app-prescription-guidance [open]="true" [patientId]="patientId()" />
-  <app-daily-evolution
-    [open]="true"
-    [embedded]="true"
-    [patientId]="patientId()"
-  />
 
   @if (busy()) {
     <p class="dre__status" role="status">Salvando…</p>
