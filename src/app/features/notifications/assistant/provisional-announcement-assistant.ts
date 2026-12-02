@@ -11,7 +11,7 @@ const HINTS: readonly (readonly [RegExp, string])[] = [
   [/\b(curativo|sonda|enferm\w*)\b/u, 'enfermeiros'],
 ];
 
-/** Provisória: sugestão por palavras-chave; a transcrição ainda não existe e sempre falha (digitação manual). */
+/** Provisória: sugestão por palavras-chave. */
 @Injectable()
 export class ProvisionalAnnouncementAssistant extends AnnouncementAssistant {
   private readonly directory = inject(UserDirectory);
@@ -27,9 +27,5 @@ export class ProvisionalAnnouncementAssistant extends AnnouncementAssistant {
     );
 
     return groups;
-  }
-
-  transcribe(_: Blob): Promise<string> {
-    return Promise.reject(new Error('Transcrição indisponível'));
   }
 }

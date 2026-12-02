@@ -9,13 +9,9 @@ const RULES: readonly { readonly group: ProfessionalGroup; readonly pattern: Reg
   { group: 'doctors', pattern: /\b(prescri|dose|conduta)/i },
 ];
 
-/** Provisório: ainda não há serviço de IA; não transcreve e sugere grupos por palavras-chave simples. */
+/** Provisório: ainda não há serviço de IA; sugere grupos por palavras-chave simples. */
 @Injectable()
 export class ProvisionalMessageAiAssistant extends MessageAiAssistant {
-  transcribe(): Promise<string> {
-    return Promise.resolve('');
-  }
-
   suggestGroups(content: string): Promise<readonly ProfessionalGroup[]> {
     return Promise.resolve(RULES.filter(rule => rule.pattern.test(content)).map(rule => rule.group));
   }

@@ -90,10 +90,12 @@ export class CardNotifyComponent {
   readonly draftAuthorPhotoUrl = input<string | null>(null);
   /** Placeholder do campo de resposta (State=write). */
   readonly answerPlaceholder = input<string>('Escreva a sua mensagem');
-  /** Bloqueia o campo enquanto a resposta é enviada ou o áudio é transcrito. */
+  /** Bloqueia o campo enquanto a resposta é enviada. */
   readonly answerBusy = input<boolean>(false);
   /** Erro do último envio/transcrição, mostrado dentro do bloco de resposta. */
   readonly answerError = input<string | null>(null);
+  /** Aviso de andamento (ex.: "Transcrevendo…"), sem bloquear o campo. */
+  readonly answerStatus = input<string | null>(null);
 
   // `cardClick`: em `resume`, área de toque estendida do card inteiro
   // (2026-07-26). Em `detail`/`answer-open` (2026-08-17, specs/004-notificacoes

@@ -23,8 +23,4 @@ describe('ProvisionalAnnouncementAssistant', () => {
   it('não sugere nada quando o conteúdo não indica perfil', async () => {
     expect(await assistant.suggestRecipients('Bom dia a todos')).toEqual([]);
   });
-
-  it('a transcrição ainda não existe: rejeita para cair na digitação manual', async () => {
-    await expectAsync(assistant.transcribe(new Blob(['x']))).toBeRejected();
-  });
 });

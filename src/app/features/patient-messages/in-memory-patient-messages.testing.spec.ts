@@ -1,5 +1,4 @@
 import { InMemoryPatientMessages } from './in-memory-patient-messages.testing';
-import { ProvisionalReplyTranscriber } from './provisional-reply-transcriber';
 
 describe('InMemoryPatientMessages', () => {
   const req = {
@@ -70,9 +69,5 @@ describe('InMemoryPatientMessages', () => {
 
   it('rejeita thread inexistente', async () => {
     await expectAsync(new InMemoryPatientMessages().reply({ ...req, threadId: 'nada' })).toBeRejected();
-  });
-
-  it('transcritor provisório não reconhece texto', async () => {
-    expect(await new ProvisionalReplyTranscriber().transcribe()).toBe('');
   });
 });

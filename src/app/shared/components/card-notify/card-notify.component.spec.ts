@@ -381,6 +381,21 @@ describe('CardNotifyComponent', () => {
       expect(el().querySelector('.card-notify__reply--writing .card-notify__draft-label')).toBeNull();
     });
 
+    it('answering: andamento da transcrição aparece como status, sem bloquear o campo', async () => {
+      await create('answering', { answerStatus: 'Transcrevendo o áudio…', draftText: 'Oi' });
+      const status = el().querySelector('.card-notify__reply--writing [role="status"]');
+
+      expect(status?.textContent).toContain('Transcrevendo o áudio…');
+      expect(el().querySelector('.input-chat--disabled')).toBeNull();
+    });
+
+    it('answering: o erro tem prioridade sobre o andamento', async () => {
+      await create('answering', { answerError: 'Falhou', answerStatus: 'Transcrevendo o áudio…' });
+
+      expect(el().querySelector('.card-notify__draft-error')?.textContent).toContain('Falhou');
+      expect(el().querySelector('.card-notify__reply--writing [role="status"]')).toBeNull();
+    });
+
     it('answering sem texto não mostra o aviso de rascunho', async () => {
       await create('answering');
 

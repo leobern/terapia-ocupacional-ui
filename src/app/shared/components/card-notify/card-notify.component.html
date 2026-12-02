@@ -163,6 +163,10 @@
           <span class="card-notify__draft-error" role="alert">{{
             message
           }}</span>
+        } @else if (answerStatus(); as status) {
+          <span class="card-notify__draft-label" role="status">{{
+            status
+          }}</span>
         } @else if (draftText().trim()) {
           <span class="card-notify__draft-label">Rascunho · não enviado</span>
         }

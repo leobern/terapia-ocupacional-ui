@@ -140,13 +140,8 @@ import { ApiPatientListSource } from './features/patient-list/api-patient-list-s
 import { PatientListAiCommandPort } from './features/patient-list/patient-list-ai-command';
 import { PatientListSource } from './features/patient-list/patient-list-source';
 import { ProvisionalPatientListAiCommand } from './features/patient-list/provisional-patient-list-ai-command';
-import {
-  PatientMessagesSource,
-  PatientMessagesWriter,
-  ReplyTranscriber,
-} from './features/patient-messages/patient-messages-source';
+import { PatientMessagesSource, PatientMessagesWriter } from './features/patient-messages/patient-messages-source';
 import { PatientThreadsApiService } from './features/patient-messages/patient-threads-api.service';
-import { ProvisionalReplyTranscriber } from './features/patient-messages/provisional-reply-transcriber';
 import { DoctorContactPort } from './features/patient-registration/doctor-contact.port';
 import { DoctorContactApiService } from './features/patient-registration/doctor-contact-api.service';
 import { InternacaoCreationPort } from './features/patient-registration/internacao-creation.port';
@@ -173,8 +168,8 @@ import { devTokenInterceptor } from './shared/dev-backend/dev-token.interceptor'
 import { ASSISTANT_QUERY_RESOLVERS } from './shared/services/assistant-query-resolver';
 import { AudioTranscriber } from './shared/services/audio-transcriber';
 import { FormAssistant } from './shared/services/form-assistant';
+import { HttpAudioTranscriber } from './shared/services/http-audio-transcriber';
 import { PrivacyOverlayService } from './shared/services/privacy-overlay.service';
-import { ProvisionalAudioTranscriber } from './shared/services/provisional-audio-transcriber';
 import { ProvisionalFormAssistant } from './shared/services/provisional-form-assistant';
 import { ProvisionalUserDirectory } from './shared/services/provisional-user-directory';
 import { UserDirectory } from './shared/services/user-directory';
@@ -216,7 +211,6 @@ export const appConfig: ApplicationConfig = {
     PatientThreadsApiService,
     { provide: PatientMessagesSource, useExisting: PatientThreadsApiService },
     { provide: PatientMessagesWriter, useExisting: PatientThreadsApiService },
-    { provide: ReplyTranscriber, useClass: ProvisionalReplyTranscriber },
     ProvisionalFollowUpClosureSource,
     { provide: FollowUpClosureSource, useExisting: ProvisionalFollowUpClosureSource },
     { provide: FollowUpClosureWriter, useExisting: ProvisionalFollowUpClosureSource },
@@ -259,7 +253,7 @@ export const appConfig: ApplicationConfig = {
     { provide: RefeedingRiskSource, useClass: ProvisionalRefeedingRiskSource },
     { provide: InfusedIntakeSource, useClass: PrescribedIntakeSource },
     { provide: FoodRecallSource, useClass: ProvisionalFoodRecallSource },
-    { provide: AudioTranscriber, useClass: ProvisionalAudioTranscriber },
+    { provide: AudioTranscriber, useClass: HttpAudioTranscriber },
     { provide: FormAssistant, useClass: ProvisionalFormAssistant },
     { provide: PriorStaysSource, useClass: ProvisionalPriorStaysSource },
     { provide: PriorStaysSynthesizer, useClass: ProvisionalPriorStaysSynthesizer },

@@ -1,0 +1,122 @@
+openapi: 3.0.3
+info:
+  title: Transcrição de Áudio API
+  version: 1.0.0
+  description: >
+    Spec 001-transcricao-audio-whisper. Transcreve a fala gravada no campo de mensagem em
+    TEXTO, para o profissional rever e editar antes de enviar. O servidor NÃO guarda o áudio
+    nem o texto, e não registra conteúdo em log. O áudio nunca é enviado a um recurso de
+    domínio: os demais contratos (mensagens, comunicados, notificações) continuam recebendo
+    somente o texto já confirmado. Falha ou indisponibilidade (503) = o cliente mantém a
+    digitação manual. A primeira transcrição após um período parado pode demorar mais
+    (partida a frio do serviço de transcrição).
+servers:
+  - url: /
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/transcricoes:
+    post:
+      operationId: transcreverAudio
+      x-implemented: true
+      summary: Transcreve um áudio gravado (mono, webm/opus, mp4/aac, wav...) em texto
+      description: >
+        Corpo = bytes do áudio, com o Content-Type do próprio gravador (audio/webm,
+        audio/mp4...). Pedidos acima do limite de tamanho ou duração são recusados antes de
+        transcrever. Os pedidos esperam numa fila limitada; se a espera, o limite de
+        instâncias ou o timeout forem excedidos, responde 503 com Retry-After.
+      requestBody:
+        required: true
+        content:
+          audio/*:
+            schema:
+              type: string
+              format: binary
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: >
+            Texto reconhecido. Com semFala=true (áudio vazio ou só silêncio) o texto é vazio e
+            o cliente mostra a dica de "não entendi", sem rejeitar.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TranscricaoResponse"
+        "400":
+          description: Corpo vazio
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "413":
+          description: Áudio acima do tamanho máximo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "415":
+          description: Content-Type que não é de áudio
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Áudio ilegível (formato não suportado) ou acima da duração máxima
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Transcrição indisponível, fila cheia ou tempo esgotado (digitar manualmente)
+          headers:
+            Retry-After:
+              description: Segundos sugeridos antes de tentar de novo
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    Error:
+      description: Erro
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [message, timestamp]
+      properties:
+        message:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+    TranscricaoResponse:
+      type: object
+      required: [text, semFala]
+      properties:
+        text:
+          type: string
+          description: Texto para revisão ('' quando semFala)
+        semFala:
+          type: boolean
+        duracaoSegundos:
+          type: number
+          format: double
+          description: Duração do áudio, quando informada pelo serviço de transcrição
