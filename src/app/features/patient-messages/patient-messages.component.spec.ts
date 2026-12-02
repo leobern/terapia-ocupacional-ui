@@ -2,12 +2,13 @@ import { signal, type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { InputChatComponent } from '../../shared/components/input-chat/input-chat.component';
+import { AudioTranscriber } from '../../shared/services/audio-transcriber';
 import { ConnectivityService } from '../../shared/services/connectivity.service';
 import { NOW, ProfessionalProfileReader } from '../home/professional-profile';
 import { InMemoryPatientMessages } from './in-memory-patient-messages.testing';
 import { PatientThreadsComponent } from './patient-messages.component';
 import { MessageThread, ThreadReplyRequest, ThreadResolveRequest } from './patient-messages.models';
-import { PatientMessagesSource, PatientMessagesWriter, ReplyTranscriber } from './patient-messages-source';
+import { PatientMessagesSource, PatientMessagesWriter } from './patient-messages-source';
 
 describe('PatientThreadsComponent', () => {
   const NOW_DATE = new Date('2026-11-22T12:00:00.000Z');
@@ -93,7 +94,7 @@ describe('PatientThreadsComponent', () => {
           },
         },
         {
-          provide: ReplyTranscriber,
+          provide: AudioTranscriber,
           useValue: {
             transcribe: (): Promise<string> =>
               transcript instanceof Error ? Promise.reject(transcript) : Promise.resolve(transcript as string),

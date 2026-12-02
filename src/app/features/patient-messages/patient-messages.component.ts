@@ -17,6 +17,7 @@ import {
 } from '../../shared/components/card-notify/card-notify.component';
 import { type StateKind, stateKindOfError } from '../../shared/components/state-message/state-kind';
 import { StateMessageComponent } from '../../shared/components/state-message/state-message.component';
+import { AudioTranscriber } from '../../shared/services/audio-transcriber';
 import { ConnectivityService } from '../../shared/services/connectivity.service';
 import { NOW, ProfessionalProfileReader } from '../home/professional-profile';
 import {
@@ -30,7 +31,7 @@ import {
   THREADS_EMPTY_TEXT,
   THREADS_LOAD_FAILED_HINT,
 } from './patient-messages.models';
-import { PatientMessagesSource, PatientMessagesWriter, ReplyTranscriber } from './patient-messages-source';
+import { PatientMessagesSource, PatientMessagesWriter } from './patient-messages-source';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
@@ -76,7 +77,7 @@ export class PatientThreadsComponent {
 
   private readonly source = inject(PatientMessagesSource);
   private readonly writer = inject(PatientMessagesWriter);
-  private readonly transcriber = inject(ReplyTranscriber);
+  private readonly transcriber = inject(AudioTranscriber);
   private readonly profile = inject(ProfessionalProfileReader);
   private readonly now = inject(NOW);
 

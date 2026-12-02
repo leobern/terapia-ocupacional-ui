@@ -8,6 +8,7 @@ import { of } from 'rxjs';
 import { DateStripComponent } from '../../shared/components/date-strip/date-strip.component';
 import { AiAssistantService } from '../../shared/services/ai-assistant.service';
 import { AssistantEditorController } from '../../shared/services/assistant-editor-controller.service';
+import { AudioTranscriber } from '../../shared/services/audio-transcriber';
 import { ConnectivityService } from '../../shared/services/connectivity.service';
 import { ScreenAction, ScreenActionsService } from '../../shared/services/screen-actions.service';
 import { ViewportBreakpointService } from '../../shared/services/viewport-breakpoint.service';
@@ -23,12 +24,7 @@ import { LinkedHospitalsReader } from '../home/linked-hospitals';
 import { NOW, ProfessionalProfileReader } from '../home/professional-profile';
 import { UnreadNotificationsReader } from '../home/unread-notifications-reader';
 import { InMemoryPatientMessages } from '../patient-messages/in-memory-patient-messages.testing';
-import {
-  PatientMessagesSource,
-  PatientMessagesWriter,
-  ReplyTranscriber,
-} from '../patient-messages/patient-messages-source';
-import { ProvisionalReplyTranscriber } from '../patient-messages/provisional-reply-transcriber';
+import { PatientMessagesSource, PatientMessagesWriter } from '../patient-messages/patient-messages-source';
 import { FormulasApi } from '../pharmacy/formulas-api';
 import { AssessmentAiStructurer } from './assessment/assessment-ai-structurer';
 import { AssessmentSource } from './assessment/assessment-source';
@@ -313,7 +309,7 @@ async function setup(
         },
       },
       { provide: PatientMessagesWriter, useExisting: InMemoryPatientMessages },
-      { provide: ReplyTranscriber, useClass: ProvisionalReplyTranscriber },
+      { provide: AudioTranscriber, useValue: { transcribe: (): Promise<string> => Promise.resolve('') } },
       ProvisionalFollowUpClosureSource,
       { provide: FollowUpClosureSource, useExisting: ProvisionalFollowUpClosureSource },
       { provide: FollowUpClosureWriter, useExisting: ProvisionalFollowUpClosureSource },

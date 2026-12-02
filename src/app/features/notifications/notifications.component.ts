@@ -99,6 +99,9 @@ const TASK_LABELS: Record<NotificationTask, string> = {
   prescription: 'Prescrição',
 };
 
+const TRANSCRIBING_STATUS = 'Transcrevendo o áudio… você pode continuar digitando.';
+const AUDIO_EMPTY_HINT = 'Não entendi o áudio. Grave de novo ou escreva a mensagem.';
+
 /**
  * Tela "Notificações" (specs/004-notificacoes) — cabeçalho (sino + contagem, sem botão
  * de voltar — FR-002, saída só via Menu, guardada por `canDeactivateNotifications`),
@@ -151,7 +154,7 @@ export class NotificationsComponent implements OnDestroy {
   protected readonly answeringId = toSignal(this.store.select(selectAnsweringId), { initialValue: null });
   protected readonly draftText = toSignal(this.store.select(selectDraftText), { initialValue: '' });
   protected readonly drafts = toSignal(this.store.select(selectDrafts), { initialValue: NO_DRAFTS });
-  protected readonly transcribing = signal(false);
+  protected readonly transcribing = computed(() => this.pendingTranscriptions() > 0);
   protected readonly transcribeError = signal<string | null>(null);
   protected readonly submitting = toSignal(this.store.select(selectSubmitting), { initialValue: false });
   protected readonly answerErrorMessage = toSignal(this.store.select(selectAnswerErrorMessage), {
@@ -227,6 +230,8 @@ export class NotificationsComponent implements OnDestroy {
   // viewRepliesClick/collapseClick, local ao componente porque não sobrevive
   // navegação nem precisa ser compartilhado.
   private readonly transcriber = inject(AudioTranscriber);
+  /** Gravações em transcrição (o campo segue editável: a primeira após parado pode demorar). */
+  private readonly pendingTranscriptions = signal(0);
   private readonly expandedIds = signal<ReadonlySet<number>>(new Set());
   /** Notificação a abrir ao chegar (`?abrir=<id>`, vindo da Home ou de um atalho); vira `null` depois de aberta. */
   private pendingOpenId: number | null = Number(this.route.snapshot.queryParamMap.get('abrir')) || null;
@@ -450,12 +455,14 @@ export class NotificationsComponent implements OnDestroy {
     if (id === null) {
       return;
     }
-    this.transcribing.set(true);
+    this.pendingTranscriptions.update(n => n + 1);
     this.transcribeError.set(null);
     try {
       const text = (await this.transcriber.transcribe(audio)).trim();
 
-      if (text !== '' && this.answeringId() === id) {
+      if (text === '' && this.answeringId() === id) {
+        this.transcribeError.set(AUDIO_EMPTY_HINT);
+      } else if (this.answeringId() === id) {
         const current = this.draftText().trim();
 
         this.onDraftInput(current === '' ? text : current + ' ' + text);
@@ -463,13 +470,18 @@ export class NotificationsComponent implements OnDestroy {
     } catch {
       this.transcribeError.set('Não foi possível transcrever o áudio agora. Escreva a mensagem.');
     } finally {
-      this.transcribing.set(false);
+      this.pendingTranscriptions.update(n => n - 1);
     }
   }
 
   /** Erro mostrado no campo em edição: envio com falha ou transcrição indisponível. */
   cardAnswerError(id: number): string | null {
     return this.answeringId() === id ? (this.answerErrorMessage() ?? this.transcribeError()) : null;
+  }
+
+  /** Aviso de andamento no campo em edição, sem bloquear a digitação. */
+  cardAnswerStatus(id: number): string | null {
+    return this.answeringId() === id && this.transcribing() ? TRANSCRIBING_STATUS : null;
   }
 
   /** Nome exibido no cabeçalho do card: o hospital, nas mudanças de vínculo (RN02); senão o autor. */
@@ -631,7 +643,7 @@ export class NotificationsComponent implements OnDestroy {
       content = command.text;
     } else {
       try {
-        content = await this.announcementAssistant.transcribe(command.audio);
+        content = await this.transcriber.transcribe(command.audio);
       } catch {
         content = '';
         notice = 'Não foi possível transcrever o áudio. Digite o comunicado manualmente.';

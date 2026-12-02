@@ -18,8 +18,3 @@ export abstract class PatientMessagesWriter {
    */
   abstract resolve(request: ThreadResolveRequest): Promise<MessageThread>;
 }
-
-/** Porta de transcrição do áudio da resposta (IA fora de escopo). Devolve '' se nada foi reconhecido; rejeita se falhar. */
-export abstract class ReplyTranscriber {
-  abstract transcribe(audio: Blob): Promise<string>;
-}

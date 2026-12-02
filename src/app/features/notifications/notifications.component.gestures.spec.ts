@@ -21,6 +21,7 @@ interface Internals {
   onAudio(audio: Blob): Promise<void>;
   transcribeError(): string | null;
   cardAnswerError(id: number): string | null;
+  cardAnswerStatus(id: number): string | null;
   onRetry(): void;
   onDraftInput(text: string): void;
   onConfirmDiscard(): void;
@@ -209,6 +210,52 @@ describe('NotificationsComponent — rolagem, rascunho e gestos', () => {
       await internals().onAudio(new Blob(['a']));
 
       expect(draftedSince(before)).toBeFalse();
+    });
+
+    it('áudio só com silêncio avisa que não entendeu, sem alterar o campo', async () => {
+      await create({ answeringId: 5, pendingItems: [notification(5)], status: 'success' });
+      transcriber.result = '';
+      await internals().onAudio(new Blob(['a']));
+
+      expect(internals().cardAnswerError(5)).toContain('Não entendi');
+    });
+
+    it('enquanto transcreve mostra o andamento no campo, que segue liberado para digitar', async () => {
+      await create({ answeringId: 5, pendingItems: [notification(5)], status: 'success' });
+      const finishers: ((text: string) => void)[] = [];
+
+      spyOn(transcriber, 'transcribe').and.callFake(() => new Promise<string>(resolve => finishers.push(resolve)));
+      const pending = internals().onAudio(new Blob(['a']));
+
+      expect(internals().cardAnswerStatus(5)).toContain('Transcrevendo');
+      expect(internals().cardAnswerStatus(6)).toBeNull();
+      fixture.detectChanges();
+      const card = fixture.nativeElement.querySelector('app-card-notify') as HTMLElement;
+
+      expect(card.querySelector('[role="status"]')?.textContent).toContain('continuar digitando');
+      expect(card.querySelector('app-input-chat .input-chat--disabled')).toBeNull();
+      finishers[0]('ok');
+      await pending;
+
+      expect(internals().cardAnswerStatus(5)).toBeNull();
+    });
+
+    it('duas gravações seguidas: o andamento só some quando a última termina', async () => {
+      await create({ answeringId: 5, pendingItems: [notification(5)], status: 'success' });
+      const finishers: ((text: string) => void)[] = [];
+
+      spyOn(transcriber, 'transcribe').and.callFake(() => new Promise<string>(resolve => finishers.push(resolve)));
+      const first = internals().onAudio(new Blob(['a']));
+      const second = internals().onAudio(new Blob(['b']));
+
+      finishers[0]('um');
+      await first;
+
+      expect(internals().cardAnswerStatus(5)).toContain('Transcrevendo');
+      finishers[1]('dois');
+      await second;
+
+      expect(internals().cardAnswerStatus(5)).toBeNull();
     });
 
     it('sem transcrição disponível: aviso no campo em edição, e o usuário segue digitando', async () => {

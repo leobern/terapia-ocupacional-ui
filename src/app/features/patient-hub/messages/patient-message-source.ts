@@ -21,8 +21,6 @@ export abstract class PatientTeamSource {
  * nada do que ele devolve é enviado sem confirmação explícita do profissional.
  */
 export abstract class MessageAiAssistant {
-  /** Texto transcrito do áudio ('' quando nada foi reconhecido). */
-  abstract transcribe(audio: Blob): Promise<string>;
   /** Grupos prováveis a partir do conteúdo relatado, quando nenhum destinatário foi mencionado. */
   abstract suggestGroups(content: string): Promise<readonly ProfessionalGroup[]>;
 }

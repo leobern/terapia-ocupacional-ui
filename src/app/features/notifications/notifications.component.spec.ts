@@ -328,7 +328,7 @@ describe('NotificationsComponent', () => {
       const open = async (command: ScreenCommand, transcript: string | Error): Promise<ScreenAction> => {
         await configureStore({ status: 'success' });
         createComponent();
-        spyOn(TestBed.inject(AnnouncementAssistant), 'transcribe').and.callFake(() =>
+        spyOn(TestBed.inject(AudioTranscriber), 'transcribe').and.callFake(() =>
           transcript instanceof Error ? Promise.reject(transcript) : Promise.resolve(transcript),
         );
         const assistant = TestBed.inject(AiAssistantService);
