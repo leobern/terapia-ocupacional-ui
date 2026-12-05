@@ -32,8 +32,11 @@ describe('formula-matcher', () => {
     expect(splitFormulaNames('Diben 1,5\nFresubin, Diben 1,5; ;Nutren')).toEqual(['Diben 1,5', 'Fresubin', 'Nutren']);
   });
 
-  it('nome idêntico (sem ®, acento ou maiúscula) devolve só ele', () => {
-    expect(ids('diben')).toEqual([['1']]);
+  it('nome idêntico (sem ®, acento ou maiúscula) vem primeiro, seguido das variantes', () => {
+    expect(ids('diben')).toEqual([['1', '2']]);
+    const reversed = matchFormulas('diben', [...catalog].reverse());
+
+    expect(reversed[0].candidates.map(c => c.id)).toEqual(['1', '2']);
     expect(ids('nutricao enteral 1,0')).toEqual([['4']]);
   });
 
