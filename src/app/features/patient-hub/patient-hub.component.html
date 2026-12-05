@@ -62,7 +62,7 @@
               />
             </div>
 
-            <div class="hub__group hub__o-2">
+            <div class="hub__group hub__o-5">
               <app-section-header
                 title="Diagnóstico"
                 headingId="hypothesis-title"
@@ -142,107 +142,10 @@
               }
             </div>
 
-            @if (showRest() && profile(); as p) {
-              @if (targetTiles(); as tiles) {
-                <div class="hub__group hub__o-5">
-                  <app-section-header
-                    title="Metas nutricionais"
-                    actionLabel="Editar metas nutricionais"
-                    [actionIcon]="readOnly() ? null : 'pencil-simple-line'"
-                    (actionClick)="editNutritionReview()"
-                  />
-                  <ul class="hub__tiles">
-                    @for (tile of tiles; track tile.label) {
-                      <li
-                        class="hub__tile"
-                        [class.hub__tile--action]="canEditTargets()"
-                        [attr.role]="canEditTargets() ? 'button' : null"
-                        [attr.tabindex]="canEditTargets() ? 0 : null"
-                        [attr.aria-label]="
-                          canEditTargets() ? 'Editar ' + tile.label : null
-                        "
-                        (click)="canEditTargets() && editNutritionReview()"
-                        (keydown.enter)="
-                          canEditTargets() && editNutritionReview()
-                        "
-                      >
-                        <span class="hub__tile-head">
-                          <span class="hub__tile-label">{{ tile.label }}</span>
-                          @if (tile.bar; as bar) {
-                            <span
-                              class="hub__tile-bar"
-                              aria-hidden="true"
-                              [attr.data-nutrient]="bar"
-                            ></span>
-                          }
-                        </span>
-                        <span class="hub__tile-value"
-                          >{{ tile.value }} <small>{{ tile.unit }}</small></span
-                        >
-                      </li>
-                    }
-                  </ul>
-                </div>
-              } @else {
-                <div class="hub__group hub__o-5">
-                  <app-section-header title="Metas nutricionais" />
-                  <app-empty-card
-                    illustration="targets"
-                    [text]="
-                      readOnly()
-                        ? noRecordText
-                        : 'Toque aqui e insira as metas nutricionais.'
-                    "
-                    [disabled]="readOnly()"
-                    (activate)="editNutritionReview()"
-                  />
-                </div>
-              }
-              <!-- Figma 4620:16162: Prescrição ativa = prescrição vigente + aporte do dia no mesmo card. -->
-              @if (prescription().length > 0 || adequacy()) {
-                <div class="hub__group hub__o-6">
-                  <app-section-header
-                    title="Prescrição ativa"
-                    actionLabel="Ajustar a prescrição"
-                    [actionIcon]="readOnly() ? null : 'pencil-simple-line'"
-                    (actionClick)="editPrescription()"
-                  />
-                  <div class="hub__rx">
-                    <app-prescription-summary
-                      title=""
-                      [showAuthor]="true"
-                      [prescriptions]="prescription()"
-                    />
-                    @if (adequacy(); as a) {
-                      <app-adequacy-summary
-                        [adequacy]="a"
-                        [showTitle]="false"
-                      />
-                    }
-                  </div>
-                </div>
-              } @else {
-                <div class="hub__group hub__o-6">
-                  <app-section-header title="Prescrição ativa" />
-                  <app-empty-card
-                    illustration="prescription"
-                    [text]="
-                      readOnly()
-                        ? noRecordText
-                        : 'Toque aqui e insira a prescrição.'
-                    "
-                    [disabled]="readOnly()"
-                    (activate)="editPrescription()"
-                  />
-                </div>
-              }
-            }
-          </div>
-          <div class="hub__col">
             @if (showClinical() && profile(); as p) {
               <!-- Figma 4608:4941: Avaliação clínica = gráficos de Peso e IMC + cards de avaliação em um só card. -->
               <div
-                class="hub__group hub__o-3"
+                class="hub__group hub__o-6"
                 [class.hub__group--fill]="!clinicalFilled()"
               >
                 @if (clinicalFilled()) {
@@ -287,7 +190,7 @@
             }
             @if (showNutritional() && profile(); as p) {
               <!-- Avaliação nutricional e funcional: itens fixos, mesmo padrão da Avaliação clínica. -->
-              <div class="hub__group hub__o-4">
+              <div class="hub__group hub__o-7">
                 @if (nutritionalFilled()) {
                   <app-section-header
                     title="Avaliação nutricional e funcional"
@@ -356,10 +259,116 @@
               />
             }
           </div>
+          <div class="hub__col">
+            @if (showRest() && profile(); as p) {
+              @if (targetTiles(); as tiles) {
+                <div class="hub__group hub__o-2">
+                  <app-section-header
+                    title="Metas nutricionais"
+                    actionLabel="Editar metas nutricionais"
+                    [actionIcon]="readOnly() ? null : 'pencil-simple-line'"
+                    (actionClick)="editNutritionReview()"
+                  />
+                  <ul class="hub__tiles">
+                    @for (tile of tiles; track tile.label) {
+                      <li
+                        class="hub__tile"
+                        [class.hub__tile--action]="canEditTargets()"
+                        [attr.role]="canEditTargets() ? 'button' : null"
+                        [attr.tabindex]="canEditTargets() ? 0 : null"
+                        [attr.aria-label]="
+                          canEditTargets() ? 'Editar ' + tile.label : null
+                        "
+                        (click)="canEditTargets() && editNutritionReview()"
+                        (keydown.enter)="
+                          canEditTargets() && editNutritionReview()
+                        "
+                      >
+                        <span class="hub__tile-head">
+                          <span class="hub__tile-label">{{ tile.label }}</span>
+                          @if (tile.bar; as bar) {
+                            <span
+                              class="hub__tile-bar"
+                              aria-hidden="true"
+                              [attr.data-nutrient]="bar"
+                            ></span>
+                          }
+                        </span>
+                        <span class="hub__tile-value"
+                          >{{ tile.value }} <small>{{ tile.unit }}</small></span
+                        >
+                      </li>
+                    }
+                  </ul>
+                </div>
+              } @else {
+                <div class="hub__group hub__o-2">
+                  <app-section-header title="Metas nutricionais" />
+                  <app-empty-card
+                    illustration="targets"
+                    [text]="
+                      readOnly()
+                        ? noRecordText
+                        : 'Toque aqui e insira as metas nutricionais.'
+                    "
+                    [disabled]="readOnly()"
+                    (activate)="editNutritionReview()"
+                  />
+                </div>
+              }
+              <app-monitoring-panel
+                class="hub__o-2"
+                [patientId]="p.id"
+                [day]="day()"
+                [readOnly]="readOnly()"
+                [refreshKey]="monitoringVersion()"
+                (register)="editMonitoring()"
+                (assess)="assessDevice($event)"
+              />
+              <!-- Figma 4620:16162: Prescrição ativa = prescrição vigente + aporte do dia no mesmo card. -->
+              @if (prescription().length > 0 || adequacy()) {
+                <div class="hub__group hub__o-2">
+                  <app-section-header
+                    title="Prescrição ativa"
+                    actionLabel="Ajustar a prescrição"
+                    [actionIcon]="readOnly() ? null : 'pencil-simple-line'"
+                    (actionClick)="editPrescription()"
+                  />
+                  <div class="hub__rx">
+                    <app-prescription-summary
+                      title=""
+                      [showAuthor]="true"
+                      [prescriptions]="prescription()"
+                    />
+                    @if (adequacy(); as a) {
+                      <app-adequacy-summary
+                        [adequacy]="a"
+                        [showTitle]="false"
+                      />
+                    }
+                  </div>
+                </div>
+              } @else {
+                <div class="hub__group hub__o-2">
+                  <app-section-header title="Prescrição ativa" />
+                  <app-empty-card
+                    illustration="prescription"
+                    [text]="
+                      readOnly()
+                        ? noRecordText
+                        : 'Toque aqui e insira a prescrição.'
+                    "
+                    [disabled]="readOnly()"
+                    (activate)="editPrescription()"
+                  />
+                </div>
+              }
+            }
+          </div>
           <div class="hub__col hub__col--evolutions">
             @if (showRest() && profile(); as p) {
               <!-- Figma 4781:31588: o CTA fica ao lado do título (40px); a lista rola à parte e acompanha a faixa de datas. -->
-              <div class="hub__group hub__o-7">
+              <div class="hub__group hub__o-3">
                 <app-section-header title="Evoluções">
                   @if (!readOnly()) {
                     <app-button
@@ -379,7 +388,7 @@
                 />
               </div>
               <!-- Mensagens do paciente: abaixo das Evoluções, com rolagem própria; "+" abre o cadastro na sidebar conversacional. -->
-              <div class="hub__group hub__o-8">
+              <div class="hub__group hub__o-4">
                 <app-section-header
                   headingId="messages-title"
                   actionLabel="Nova mensagem"

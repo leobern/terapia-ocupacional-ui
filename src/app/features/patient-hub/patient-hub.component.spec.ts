@@ -47,6 +47,9 @@ import { MeasuresSource } from './measures-source';
 import { ObservationFollowUpPort } from './messages/observation-follow-up.port';
 import { PatientRecordRequest } from './messages/patient-message.models';
 import { MessageAiAssistant, PatientMessageSource, PatientTeamSource } from './messages/patient-message-source';
+import { MonitoringPanelComponent } from './monitoring/monitoring-panel.component';
+import { MonitoringSource } from './monitoring/monitoring-source';
+import { ProvisionalMonitoringSource } from './monitoring/provisional-monitoring-source';
 import { BedMovementPort, BedOccupancyPort } from './move-bed/bed-movement.port';
 import { BedNumberExtractor } from './move-bed/bed-number-extractor';
 import {
@@ -301,6 +304,7 @@ async function setup(
       { provide: AssessmentAiStructurer, useValue: { structure: (): Promise<object> => Promise.resolve({}) } },
       { provide: AssessmentWriter, useValue: { save: (): Promise<void> => Promise.resolve() } },
       { provide: DailyRecordSource, useValue: { loadEntries: (): Promise<[]> => Promise.resolve([]) } },
+      { provide: MonitoringSource, useClass: ProvisionalMonitoringSource },
       { provide: DailyRecordWriter, useValue: { record: (): Promise<[]> => Promise.resolve([]) } },
       { provide: FormulasApi, useValue: { listStandardizedForPatient: (): Promise<[]> => Promise.resolve([]) } },
       { provide: NutritionTargetsReader, useValue: { current: (): Promise<null> => Promise.resolve(null) } },
@@ -458,6 +462,30 @@ describe('PatientHubComponent', () => {
     });
   });
 
+  describe('acompanhamento na coluna de decisão (em teste)', () => {
+    it('o atalho, o lápis e o dispositivo abrem os cadastros; salvar relê o painel', async () => {
+      const f = await setup(new FakeSource());
+      const assistant = TestBed.inject(AiAssistantService);
+      const open = spyOn(assistant, 'openAction').and.callThrough();
+      const panel = f.debugElement.query(By.directive(MonitoringPanelComponent))
+        .componentInstance as MonitoringPanelComponent;
+      const lastSaved = (): (() => void) => open.calls.mostRecent().args[0].editor?.inputs?.['saved'] as () => void;
+      const before = panel.refreshKey();
+
+      panel.register.emit();
+
+      expect(open.calls.mostRecent().args[0].id).toBe('monitoring-record');
+      lastSaved()();
+      panel.assess.emit({ id: 'sne', insertedAt: '', kind: 'SNE', sites: ['Narina direita'] });
+
+      expect(open.calls.mostRecent().args[0].label).toBe('Avaliação SNE');
+      lastSaved()();
+      f.detectChanges();
+
+      expect(panel.refreshKey()).toBe(before + 2);
+    });
+  });
+
   describe('Registro diário', () => {
     it('registra a ação "Evoluir paciente" nos atalhos e abre a evolução no painel lateral', async () => {
       const f = await setup(new FakeSource());
@@ -469,6 +497,7 @@ describe('PatientHubComponent', () => {
         'Registrar diagnóstico',
         'Avaliação clínica',
         'Avaliação nutricional e funcional',
+        'Registrar parâmetros e intercorrências',
         'Nova mensagem',
         'Movimentar leito',
         'Alterar unidade/ala',
@@ -578,6 +607,7 @@ describe('PatientHubComponent', () => {
         'Registrar diagnóstico',
         'Avaliação clínica',
         'Avaliação nutricional e funcional',
+        'Registrar parâmetros e intercorrências',
         'Nova mensagem',
         'Movimentar leito',
         'Alterar unidade/ala',
@@ -1103,16 +1133,18 @@ describe('PatientHubComponent', () => {
       f = await setup(new FakeSource());
     });
 
-    it('mostra as seções na ordem do Figma: Diagnóstico, Prescrição, Avaliação clínica, nutricional e funcional, Evoluções e Mensagens', () => {
+    it('mostra as seções em três colunas: avaliações, decisão e Evoluções com Mensagens', () => {
       const titles = Array.from(el().querySelectorAll('app-section-header h2')).map(h => h.textContent.trim());
 
-      // "Metas nutricionais" só aparece quando há aporte calculado (sem meta, não há o que mostrar).
+      // Em teste: a coluna 2 reúne o que decide a conduta (metas, tolerância, dispositivos, exames e prescrição).
       expect(titles).toEqual([
         'Diagnóstico',
-        'Metas nutricionais',
-        'Prescrição ativa',
         'Avaliação clínica',
         'Avaliação nutricional e funcional',
+        'Metas nutricionais',
+        'Tolerância e parâmetros',
+        'Exames recentes',
+        'Prescrição ativa',
         'Evoluções',
         'Mensagens',
       ]);
