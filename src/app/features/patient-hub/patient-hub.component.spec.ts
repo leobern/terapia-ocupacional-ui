@@ -486,6 +486,33 @@ describe('PatientHubComponent', () => {
     });
   });
 
+  describe('acompanhamento: bordas', () => {
+    it('o atalho da tela abre o cadastro; sem o paciente carregado, nada abre', async () => {
+      const f = await setup(new FakeSource());
+      const assistant = TestBed.inject(AiAssistantService);
+
+      spyOn(assistant, 'openAction');
+      const hub = f.componentInstance as unknown as {
+        profile: { set(v: null): void };
+        assessDevice(device: object): void;
+        editMonitoring(): void;
+      };
+
+      TestBed.inject(ScreenActionsService)
+        .actions()
+        .find(a => a.id === 'monitoring-record')
+        ?.navigate?.();
+
+      expect(assistant.openAction).toHaveBeenCalledTimes(1);
+
+      hub.profile.set(null);
+      hub.editMonitoring();
+      hub.assessDevice({ kind: 'SNE' });
+
+      expect(assistant.openAction).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('Registro diário', () => {
     it('registra a ação "Evoluir paciente" nos atalhos e abre a evolução no painel lateral', async () => {
       const f = await setup(new FakeSource());

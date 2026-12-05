@@ -274,6 +274,16 @@ describe('Acompanhamento do paciente', () => {
       expect(saved).not.toHaveBeenCalled();
     });
 
+    it('um segundo toque em Salvar não grava de novo, mesmo sem quem ouça o salvamento', async () => {
+      await create(MonitoringRecordEditorComponent, { patientId: 'p2' });
+      await run('values');
+      await fill('mon-diuresis', '100');
+      controller().run('save');
+      await run('save');
+
+      expect(recorded.length).toBe(1);
+    });
+
     it('sem a via, oferece todos os grupos', async () => {
       fail = true;
       await open();
@@ -316,6 +326,15 @@ describe('Acompanhamento do paciente', () => {
       expect(await last()).toEqual(
         jasmine.objectContaining({ findings: { hyperemia: 'Discreta' }, grade: 2, note: 'reavaliar' }),
       );
+    });
+
+    it('um segundo toque em Salvar não grava duas avaliações', async () => {
+      await create(DeviceAssessmentEditorComponent, { device: gtt, patientId: 'p2' });
+      await fill('dev-skin', 'Pele íntegra');
+      controller().run('save');
+      await run('save');
+
+      expect((await source.load('p2')).assessments.length).toBe(1);
     });
 
     it('não grava sem conexão e avisa quando a gravação falha', async () => {
