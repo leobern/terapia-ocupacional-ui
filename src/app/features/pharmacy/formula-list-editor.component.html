@@ -38,7 +38,7 @@
             >
               <span class="flist__option-name">{{ formula.name }}</span>
               <span class="flist__option-detail">
-                {{ formula.manufacturer ?? 'Fabricante não informado' }}
+                {{ detail(formula) }}
                 @if (formula.standardized) {
                   · já padronizada
                 }

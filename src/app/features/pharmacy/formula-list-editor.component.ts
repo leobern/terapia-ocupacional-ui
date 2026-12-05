@@ -23,7 +23,7 @@ import {
 } from '../../shared/services/assistant-editor-controller.service';
 import { scrollToTop } from '../../shared/utils/scroll-to-top';
 import { FormulaMatch, matchFormulas, splitFormulaNames } from './formula-matcher';
-import { Formula } from './formulas.models';
+import { Formula, FORMULA_CATEGORIES } from './formulas.models';
 
 export const REQUEST_MAX_LENGTH = 2000;
 /** Quantas fórmulas do catálogo viram chip de sugestão enquanto o campo está vazio. */
@@ -160,6 +160,13 @@ export class FormulaListEditorComponent implements OnInit {
 
   protected isChecked(formula: Formula): boolean {
     return formula.standardized || this.selected().has(formula.id);
+  }
+
+  /** "Nestlé · Enterais · Fechado": o que separa variantes de nome quase igual. */
+  protected detail(formula: Formula): string {
+    const category = FORMULA_CATEGORIES.find(item => item.key === formula.category)?.label;
+
+    return [formula.manufacturer ?? 'Fabricante não informado', category, formula.route].filter(Boolean).join(' · ');
   }
 
   protected toggle(formula: Formula): void {

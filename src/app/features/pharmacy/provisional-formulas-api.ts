@@ -53,17 +53,6 @@ const CATALOG: readonly CatalogItem[] = [
   },
   {
     ...base,
-    category: 'suplemento-oral',
-    id: 'suplemento-1',
-    kcalPerMl: 1.5,
-    lactose: true,
-    name: 'Suplemento oral hiperproteico',
-    proteinPerMl: 0.1,
-    route: 'Oral',
-    sucrose: true,
-  },
-  {
-    ...base,
     category: 'espessante',
     id: 'espessante-1',
     kcalPerMl: null,

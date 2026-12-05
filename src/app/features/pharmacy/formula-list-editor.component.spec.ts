@@ -82,6 +82,19 @@ describe('FormulaListEditorComponent', () => {
     expect(text()).toContain('2 fórmula(s) padronizada(s)');
   });
 
+  it('com variantes, mostra a família com categoria e via, sem marcar nenhuma', async () => {
+    catalog.set([
+      { ...formula('1', 'Impact'), category: 'suplemento-oral', manufacturer: 'Nestlé', route: 'Oral/Sonda' },
+      { ...formula('2', 'Impact 1.5'), manufacturer: 'Nestlé', route: 'Fechado' },
+    ]);
+    await create('impact');
+
+    expect(checks().map(c => c.getAttribute('aria-checked'))).toEqual(['false', 'false']);
+    expect(text()).toContain('Nestlé · Suplementos orais · Oral/Sonda');
+    expect(text()).toContain('Nestlé · Enterais · Fechado');
+    expect(chips()).toEqual([]);
+  });
+
   it('uma fórmula já padronizada não sai da seleção ao clicar', async () => {
     await create('Fresubin Original');
 

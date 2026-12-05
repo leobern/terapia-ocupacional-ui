@@ -65,14 +65,18 @@ function hasAllWords(formula: Formula, wanted: readonly string[]): boolean {
 }
 
 /**
- * Procura cada nome no catálogo. Não é IA: compara o texto do nome e do fabricante. Nome idêntico devolve só ele;
- * senão, todas as fórmulas que têm todas as palavras informadas, para o gestor escolher.
+ * Procura cada nome no catálogo. Não é IA: compara o texto do nome e do fabricante. Devolve todas as fórmulas que
+ * têm todas as palavras informadas (a família inteira: "Impact" traz também o "Impact 1.5"), com o nome idêntico
+ * primeiro, para o gestor escolher.
  */
 export function matchFormulas(text: string, formulas: readonly Formula[]): FormulaMatch[] {
   return splitFormulaNames(text).map(query => {
     const wanted = words(query);
-    const exact = formulas.filter(formula => words(formula.name).join(' ') === wanted.join(' '));
-    const candidates = exact.length > 0 ? exact : formulas.filter(formula => hasAllWords(formula, wanted));
+    const isExact = (formula: Formula): boolean => words(formula.name).join(' ') === wanted.join(' ');
+    // O nome idêntico entra mesmo que alguma palavra dele não passe no filtro; a ordenação é estável.
+    const candidates = formulas
+      .filter(formula => isExact(formula) || hasAllWords(formula, wanted))
+      .sort((a, b) => Number(isExact(b)) - Number(isExact(a)));
 
     return { candidates, query };
   });
