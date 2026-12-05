@@ -31,19 +31,29 @@ interface ItemDto {
   readonly modality: AdministrationModality;
   readonly startTime: string;
   readonly pauseTimes: readonly string[];
+  readonly endTime?: string | null;
+  readonly rateMlPerHour?: number | null;
+  readonly stageVolumeMl?: number | null;
+  readonly stageCount?: number | null;
+  readonly stageMinutes?: number | null;
+  readonly intervalHours?: number | null;
   readonly nursingNotes: string;
   readonly at: string;
   readonly author: string;
 }
 
-/** `PrescricaoItemRequest`: sem nome, densidades, autor nem data/hora (o servidor grava o snapshot). */
+/** `PrescricaoItemRequest`: sem nome, densidades, volume diário, autor nem data/hora (o servidor grava e calcula). */
 interface ItemRequestDto {
   readonly route: NutritionRoute;
   readonly formulaId: number;
-  readonly volumeMl: number;
   readonly modality: AdministrationModality;
   readonly startTime: string;
-  readonly pauseTimes: readonly string[];
+  readonly endTime?: string | null;
+  readonly rateMlPerHour?: number | null;
+  readonly stageVolumeMl?: number | null;
+  readonly stageCount?: number | null;
+  readonly stageMinutes?: number | null;
+  readonly intervalHours?: number | null;
   readonly nursingNotes: string;
 }
 
@@ -57,13 +67,17 @@ function toItemRequest(prescription: Prescription): ItemRequestDto {
   }
 
   return {
+    endTime: prescription.endTime,
     formulaId: Number(prescription.formulaId),
+    intervalHours: prescription.intervalHours,
     modality: prescription.modality,
     nursingNotes: prescription.nursingNotes,
-    pauseTimes: prescription.pauseTimes,
+    rateMlPerHour: prescription.rateMlPerHour,
     route: prescription.route,
+    stageCount: prescription.stageCount,
+    stageMinutes: prescription.stageMinutes,
+    stageVolumeMl: prescription.stageVolumeMl,
     startTime: prescription.startTime,
-    volumeMl: prescription.volumeMl,
   };
 }
 

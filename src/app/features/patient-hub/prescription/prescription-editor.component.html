@@ -1,5 +1,13 @@
 <div class="rx">
   <app-field-card
+    label="Via"
+    inputId="rx-route"
+    [options]="routeLabels"
+    [value]="routeLabel()"
+    (valueChange)="selectRoute($event)"
+  />
+
+  <app-field-card
     label="Fórmula"
     inputId="rx-formula"
     placeholder="Escolha uma fórmula"
@@ -16,52 +24,91 @@
   }
 
   <app-field-card
-    label="Volume diário"
-    inputId="rx-volume"
-    unit="mL"
-    inputMode="decimal"
-    [value]="draft().volume"
-    [error]="touched() ? (evaluation().errors.volume ?? '') : ''"
-    (valueChange)="setVolume($event)"
-  />
-
-  <app-field-card
     label="Modalidade"
     inputId="rx-modality"
     [options]="modalityLabels"
     [value]="modalityLabel()"
-    [caption]="
-      continuous() ? 'Modalidade contínua: 24 h de administração.' : ''
-    "
+    [caption]="modalityCaption()"
     (valueChange)="setModality($event)"
   />
 
-  <app-field-card
-    label="Horário previsto de início"
-    inputId="rx-start"
-    placeholder="hh:mm"
-    [value]="draft().startTime"
-    [error]="touched() ? (evaluation().errors.startTime ?? '') : ''"
-    (valueChange)="setStart($event)"
-  />
-
-  @for (pause of draft().pauseTimes; track $index) {
+  @if (draft().modality === 'intermittent') {
     <app-field-card
+      label="Volume por etapa"
+      inputId="rx-stage-volume"
+      unit="mL"
+      inputMode="decimal"
+      [value]="draft().stageVolume"
+      [error]="touched() ? (evaluation().errors.stageVolume ?? '') : ''"
+      (valueChange)="set('stageVolume', $event)"
+    />
+    <app-field-card
+      label="Número de etapas por dia"
+      inputId="rx-stage-count"
+      inputMode="decimal"
+      [value]="draft().stageCount"
+      [error]="touched() ? (evaluation().errors.stageCount ?? '') : ''"
+      (valueChange)="set('stageCount', $event)"
+    />
+    <app-field-card
+      label="Duração de cada etapa"
+      inputId="rx-stage-minutes"
+      unit="min"
+      inputMode="decimal"
+      [value]="draft().stageMinutes"
+      [error]="touched() ? (evaluation().errors.stageMinutes ?? '') : ''"
+      (valueChange)="set('stageMinutes', $event)"
+    />
+    <app-field-card
+      label="Horário da 1ª etapa"
+      inputId="rx-start"
       placeholder="hh:mm"
-      [label]="'Horário de pausa ' + ($index + 1)"
-      [inputId]="'rx-pause-' + $index"
-      [value]="pause"
-      [error]="evaluation().errors.pauseTimes ?? ''"
-      (valueChange)="setPause($index, $event)"
-    >
-      <app-button
-        size="md"
-        kind="primary"
-        appearance="outlined"
-        label="Remover horário"
-        (click)="removePause($index)"
+      [value]="draft().startTime"
+      [error]="touched() ? (evaluation().errors.startTime ?? '') : ''"
+      (valueChange)="set('startTime', $event)"
+    />
+    <app-field-card
+      label="Intervalo entre etapas"
+      inputId="rx-interval"
+      unit="h"
+      inputMode="decimal"
+      caption="Do início de uma etapa ao início da seguinte."
+      [value]="draft().intervalHours"
+      [error]="touched() ? (evaluation().errors.intervalHours ?? '') : ''"
+      (valueChange)="set('intervalHours', $event)"
+    />
+  } @else {
+    <app-field-card
+      label="Vazão"
+      inputId="rx-rate"
+      unit="mL/h"
+      inputMode="decimal"
+      [value]="draft().rate"
+      [error]="touched() ? (evaluation().errors.rate ?? '') : ''"
+      (valueChange)="set('rate', $event)"
+    />
+    <app-field-card
+      inputId="rx-start"
+      placeholder="hh:mm"
+      [label]="
+        draft().modality === 'cyclic'
+          ? 'Início do período'
+          : 'Horário previsto de início'
+      "
+      [value]="draft().startTime"
+      [error]="touched() ? (evaluation().errors.startTime ?? '') : ''"
+      (valueChange)="set('startTime', $event)"
+    />
+    @if (draft().modality === 'cyclic') {
+      <app-field-card
+        label="Fim do período"
+        inputId="rx-end"
+        placeholder="hh:mm"
+        [value]="draft().endTime"
+        [error]="touched() ? (evaluation().errors.endTime ?? '') : ''"
+        (valueChange)="set('endTime', $event)"
       />
-    </app-field-card>
+    }
   }
 
   <app-field-card
@@ -70,12 +117,15 @@
     placeholder="Opcional. Ficam visíveis na Evolução Diária."
     [rows]="3"
     [value]="draft().nursingNotes"
-    (valueChange)="setNotes($event)"
+    (valueChange)="set('nursingNotes', $event)"
   />
 
   <div class="rx__intake" aria-live="polite" data-testid="rx-intake">
     <span class="rx__label">Aporte previsto</span>
     @if (intakeLines(); as lines) {
+      <p class="rx__line" data-testid="rx-daily-volume">
+        Volume diário: {{ lines.volume }}
+      </p>
       <p class="rx__line">{{ lines.kcal }}</p>
       <p class="rx__line">{{ lines.protein }}</p>
       <p class="rx__help">{{ lines.rate }}</p>
@@ -84,7 +134,7 @@
       }
     } @else {
       <p class="rx__help">
-        Informe fórmula, volume e horários para calcular o aporte.
+        Informe fórmula e infusão para calcular o volume e o aporte.
       </p>
     }
   </div>

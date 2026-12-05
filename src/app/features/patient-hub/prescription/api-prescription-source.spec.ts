@@ -23,7 +23,8 @@ describe('ApiPrescriptionSource', () => {
     proteinPerMl: 0.06,
     route: 'NE',
     startTime: '08:00',
-    volumeMl: 1200,
+    rateMlPerHour: 50,
+    volumeMl: 1100,
   };
   const prescription: Prescription = {
     ...dto,
@@ -74,13 +75,17 @@ describe('ApiPrescriptionSource', () => {
     expect(req.request.body).toEqual({
       prescriptions: [
         {
+          endTime: undefined,
           formulaId: 7,
+          intervalHours: undefined,
+          stageCount: undefined,
+          stageMinutes: undefined,
+          stageVolumeMl: undefined,
           modality: 'continuous',
           nursingNotes: '',
-          pauseTimes: [],
+          rateMlPerHour: 50,
           route: 'NE',
           startTime: '08:00',
-          volumeMl: 1200,
         },
       ],
     });
@@ -108,7 +113,7 @@ describe('ApiPrescriptionSource', () => {
 
     http.expectOne(url).flush({ prescriptions: [dto] });
 
-    expect(await result).toEqual([jasmine.objectContaining({ formula: 'Fórmula X', kcal: 1800 })]);
+    expect(await result).toEqual([jasmine.objectContaining({ formula: 'Fórmula X', kcal: 1650 })]);
   });
 
   it('paciente de exemplo usa o provisório, inclusive a revisão diária', async () => {

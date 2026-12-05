@@ -14,12 +14,18 @@ import { NutritionTargetsReader } from '../plan/nutrition-targets-reader';
 import { formatNumber } from '../plan/plan-targets';
 import {
   AdministrationModality,
-  DEFAULT_PRESCRIPTION_ROUTES,
+  continuousHours,
+  DEFAULT_PRESCRIPTION_ROUTE,
+  EMPTY_DRAFT,
   evaluatePrescription,
+  InfusionRoute,
   IntakeTargets,
+  isLegacyPrescription,
   MODALITY_OPTIONS,
+  Prescription,
   PrescriptionDraft,
   PrescriptionFormula,
+  routeTitle,
   toPrescription,
 } from './prescription.models';
 import { PrescriptionSource } from './prescription-source';
@@ -33,19 +39,22 @@ export const NO_TARGET_HINT = 'Sem meta definida: a comparação com a meta est�
 export const EMPTY_CATALOG_HINT = 'Nenhuma fórmula padronizada para este hospital.';
 export const NO_LAST_PRESCRIPTION_HINT = 'Este paciente ainda não tem prescrição anterior.';
 
-const EMPTY: PrescriptionDraft = {
-  formula: null,
-  modality: 'continuous',
-  nursingNotes: '',
-  pauseTimes: [],
-  startTime: '',
-  volume: '',
-};
+export const legacyOtherRouteHint = (route: string): string =>
+  `A prescrição ${route} é anterior aos campos por modalidade. Salve a ${route} novamente antes desta.`;
+
+const ROUTE_OPTIONS = (['NE', 'NP'] as const).map(id => ({ id, label: routeTitle(id) }));
+
+/** Campos de texto do rascunho, editados direto pelo card. */
+type TextField = Exclude<keyof PrescriptionDraft, 'formula' | 'modality' | 'route'>;
+
+type CatalogFormula = PrescriptionFormula & { readonly category?: string };
+
+const typed = (value: number | null | undefined): string => (value ?? '').toString().replace('.', ',');
 
 /**
- * Prescrição no painel lateral conversacional (Thiago, 2026-11-25): fórmula, volume, modalidade, horários e orientações
- * em cards de um por linha, com o aporte calculado frente à meta. "Usar a última prescrição" e "Adicionar horário de
- * pausa" ficam como atalhos acima do campo de mensagem; a IA ainda não funciona. Substitui o antigo bottom sheet.
+ * Prescrição no painel lateral conversacional (Thiago, 2026-11-25): via, fórmula, modalidade (Contínua já selecionada),
+ * os campos da modalidade e orientações em cards de um por linha, com o volume diário e o aporte calculados. "Usar a
+ * última prescrição" fica como atalho acima do campo de mensagem; a IA ainda não funciona.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -62,9 +71,15 @@ export class PrescriptionEditorComponent {
 
   protected readonly online = inject(ConnectivityService).online;
   protected readonly modalityLabels = MODALITY_OPTIONS.map(o => o.label);
-  protected readonly formulas = signal<readonly PrescriptionFormula[]>([]);
+  protected readonly routeLabels = ROUTE_OPTIONS.map(o => o.label);
+  protected readonly catalogFormulas = signal<readonly CatalogFormula[]>([]);
+  protected readonly draft = signal<PrescriptionDraft>(EMPTY_DRAFT);
+  /** A via parenteral só aceita fórmulas parenterais, e elas só entram na parenteral. */
+  protected readonly formulas = computed(() =>
+    this.catalogFormulas().filter(f => (f.category === 'parenteral') === (this.draft().route === 'NP')),
+  );
   protected readonly formulaNames = computed(() => this.formulas().map(f => f.name));
-  protected readonly draft = signal<PrescriptionDraft>(EMPTY);
+  protected readonly routeLabel = computed(() => routeTitle(this.draft().route));
   protected readonly busy = signal(false);
   protected readonly hint = signal<string | null>(null);
   protected readonly touched = signal(false);
@@ -73,7 +88,17 @@ export class PrescriptionEditorComponent {
   protected readonly modalityLabel = computed(
     () => MODALITY_OPTIONS.find(o => o.id === this.draft().modality)?.label ?? '',
   );
-  protected readonly continuous = computed(() => this.draft().modality === 'continuous');
+  protected readonly modalityCaption = computed(() => {
+    const { modality, route } = this.draft();
+
+    if (modality === 'continuous') {
+      return `Contínua: ${continuousHours(route)} h de infusão por dia.`;
+    }
+
+    return modality === 'cyclic'
+      ? 'Cíclica: infusão concentrada em um período do dia.'
+      : 'Intermitente: etapas em períodos definidos, com intervalos.';
+  });
   protected readonly density = computed(() => {
     const f = this.draft().formula;
 
@@ -88,9 +113,10 @@ export class PrescriptionEditorComponent {
     const percent = (value: number | null): string => (value === null ? 'meta indisponível' : `${value}% da meta`);
 
     return {
+      volume: `${formatNumber(intake.volumeMl, 0, 1)} mL/dia`,
       kcal: `${formatNumber(intake.kcal)} kcal (${percent(intake.kcalPercent)})`,
       protein: `${formatNumber(intake.protein)} g de proteína (${percent(intake.proteinPercent)})`,
-      rate: `${formatNumber(intake.rateMlPerHour)} mL/h em ${formatNumber(intake.hours)} h de administração`,
+      rate: `${formatNumber(intake.rateMlPerHour, 0, 1)} mL/h em ${formatNumber(intake.hours, 0, 2)} h de infusão`,
     };
   });
   protected readonly emptyCatalogHint = EMPTY_CATALOG_HINT;
@@ -118,7 +144,6 @@ export class PrescriptionEditorComponent {
     effect(onCleanup => {
       const actions = computed<readonly EditorAction[]>(() => [
         { id: 'last', label: 'Usar a última prescrição' },
-        ...(this.continuous() ? [] : [{ id: 'pause', label: 'Adicionar horário de pausa' }]),
         { id: 'save', label: 'Salvar' },
       ]);
 
@@ -129,8 +154,6 @@ export class PrescriptionEditorComponent {
           run: (action): void => {
             if (action === 'last') {
               void this.useLast();
-            } else if (action === 'pause') {
-              this.patch({ pauseTimes: [...this.draft().pauseTimes, ''] });
             } else {
               void this.save();
             }
@@ -140,6 +163,14 @@ export class PrescriptionEditorComponent {
     });
   }
 
+  protected selectRoute(label: string): void {
+    const route: InfusionRoute = ROUTE_OPTIONS.find(o => o.label === label)?.id ?? DEFAULT_PRESCRIPTION_ROUTE;
+
+    if (route !== this.draft().route) {
+      this.patch({ formula: null, route });
+    }
+  }
+
   protected selectFormula(name: string): void {
     this.patch({ formula: this.formulas().find(f => f.name === name) ?? null });
   }
@@ -147,33 +178,17 @@ export class PrescriptionEditorComponent {
   protected setModality(label: string): void {
     const modality: AdministrationModality = MODALITY_OPTIONS.find(o => o.label === label)?.id ?? 'continuous';
 
-    this.patch({ modality, pauseTimes: modality === 'continuous' ? [] : this.draft().pauseTimes });
+    this.patch({ modality });
   }
 
-  protected setVolume(volume: string): void {
-    this.patch({ volume });
-  }
-
-  protected setStart(startTime: string): void {
-    this.patch({ startTime });
-  }
-
-  protected setNotes(nursingNotes: string): void {
-    this.patch({ nursingNotes });
-  }
-
-  protected setPause(index: number, value: string): void {
-    this.patch({ pauseTimes: this.draft().pauseTimes.map((p, i) => (i === index ? value : p)) });
-  }
-
-  protected removePause(index: number): void {
-    this.patch({ pauseTimes: this.draft().pauseTimes.filter((_, i) => i !== index) });
+  protected set(field: TextField, value: string): void {
+    this.patch({ [field]: value });
   }
 
   /** Preenche o formulário com a última prescrição da via, para ajustar só o que mudou. */
   protected async useLast(): Promise<void> {
     try {
-      const route = DEFAULT_PRESCRIPTION_ROUTES[0];
+      const route = this.draft().route;
       const last = (await this.prescriptions.load(this.patientId())).find(p => p.route === route);
 
       if (!last) {
@@ -181,14 +196,7 @@ export class PrescriptionEditorComponent {
 
         return;
       }
-      this.draft.set({
-        formula: this.formulas().find(f => f.id === last.formulaId) ?? null,
-        modality: last.modality,
-        nursingNotes: last.nursingNotes,
-        pauseTimes: last.pauseTimes,
-        startTime: last.startTime,
-        volume: String(last.volumeMl).replace('.', ','),
-      });
+      this.draft.set(this.toDraft(last));
       this.hint.set(null);
     } catch {
       this.hint.set(PRESCRIPTION_LOAD_FAILED_HINT);
@@ -206,11 +214,9 @@ export class PrescriptionEditorComponent {
 
       return;
     }
-    const route = DEFAULT_PRESCRIPTION_ROUTES[0];
     const prescription = toPrescription(this.draft(), {
       at: this.now().toISOString(),
       author: this.professional.read().name,
-      route,
     });
 
     if (prescription === null) {
@@ -219,7 +225,15 @@ export class PrescriptionEditorComponent {
     this.busy.set(true);
     try {
       // Substitui só a prescrição desta via; as demais vias ativas seguem como estavam.
-      const others = (await this.prescriptions.load(this.patientId())).filter(p => p.route !== route);
+      const others = (await this.prescriptions.load(this.patientId())).filter(p => p.route !== prescription.route);
+      const legacy = others.find(isLegacyPrescription);
+
+      // O servidor recalcula o volume de cada via: uma antiga, sem vazão, não pode ser reenviada.
+      if (legacy) {
+        this.hint.set(legacyOtherRouteHint(legacy.route));
+
+        return;
+      }
 
       await this.prescriptions.save({ patientId: this.patientId(), prescriptions: [...others, prescription] });
       this.saved()();
@@ -229,6 +243,22 @@ export class PrescriptionEditorComponent {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  private toDraft(last: Prescription): PrescriptionDraft {
+    return {
+      endTime: last.endTime ?? '',
+      formula: this.formulas().find(f => f.id === last.formulaId) ?? null,
+      intervalHours: typed(last.intervalHours),
+      modality: last.modality,
+      nursingNotes: last.nursingNotes,
+      rate: typed(last.rateMlPerHour),
+      route: this.draft().route,
+      stageCount: typed(last.stageCount),
+      stageMinutes: typed(last.stageMinutes),
+      stageVolume: typed(last.stageVolumeMl),
+      startTime: last.startTime,
+    };
   }
 
   private patch(change: Partial<PrescriptionDraft>): void {
@@ -244,7 +274,7 @@ export class PrescriptionEditorComponent {
       ]);
 
       // A prescrição é por volume (mL): pós e módulos medidos em gramas dariam um aporte errado.
-      this.formulas.set(catalog.filter(f => f.standardized && f.unit !== 'g'));
+      this.catalogFormulas.set(catalog.filter(f => f.standardized && f.unit !== 'g'));
       this.targets.set(targets);
     } catch {
       this.hint.set(PRESCRIPTION_LOAD_FAILED_HINT);
