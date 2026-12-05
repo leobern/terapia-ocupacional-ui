@@ -102,6 +102,8 @@ import {
   PatientTeamSource,
 } from './features/patient-hub/messages/patient-message-source';
 import { ProvisionalMessageAiAssistant } from './features/patient-hub/messages/provisional-patient-message';
+import { MonitoringSource } from './features/patient-hub/monitoring/monitoring-source';
+import { ProvisionalMonitoringSource } from './features/patient-hub/monitoring/provisional-monitoring-source';
 import { BedMovementPort, BedOccupancyPort } from './features/patient-hub/move-bed/bed-movement.port';
 import { BedMovementApiService } from './features/patient-hub/move-bed/bed-movement-api.service';
 import { BedNumberExtractor } from './features/patient-hub/move-bed/bed-number-extractor';
@@ -245,6 +247,7 @@ export const appConfig: ApplicationConfig = {
     { provide: DailyEvolutionSource, useClass: ApiDailyEvolutionSource },
     { provide: EvolutionAiStructurer, useClass: ProvisionalEvolutionAiStructurer },
     ProvisionalPrescriptionSource,
+    { provide: MonitoringSource, useClass: ProvisionalMonitoringSource },
     { provide: ParameterAiStructurer, useClass: ProvisionalParameterAiStructurer },
     { provide: PatientMessageSource, useClass: PatientMessageApiService },
     { provide: PatientTeamSource, useClass: PatientTeamApiService },

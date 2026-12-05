@@ -46,9 +46,9 @@ $hub-three-columns: 1100px;
   display: block;
 }
 
-// Grade responsiva pela largura do próprio Hub (Thiago, 2026-11-24): com a sidebar de atalhos fechada são 3 colunas
-// (Figma 4608:4845); com ela aberta, 2 colunas, e "Metas nutricionais" e "Prescrição ativa" descem para baixo da
-// "Avaliação clínica". No mobile (4608:4375), 1 coluna na ordem do Figma.
+// Grade responsiva pela largura do próprio Hub (Thiago, 2026-11-24): 3 colunas com a sidebar fechada, 2 com ela
+// aberta e 1 no mobile. Em teste (a validar pelo Thiago): a coluna 2 reúne o que decide a conduta (metas,
+// tolerância, dispositivos, exames e prescrição) e as avaliações ficam na coluna 1; a ordem no mobile segue `hub__o-*`.
 .hub__grid {
   display: flex;
   flex-direction: column;

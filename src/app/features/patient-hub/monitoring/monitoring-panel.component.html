@@ -1,0 +1,143 @@
+<section class="mon" aria-label="Tolerância e parâmetros">
+  <app-section-header
+    title="Tolerância e parâmetros"
+    actionLabel="Registrar parâmetros e intercorrências"
+    [actionIcon]="readOnly() ? null : 'plus'"
+    (actionClick)="register.emit()"
+  />
+  <div class="mon__card">
+    @if (failed()) {
+      <p class="mon__status" role="alert">{{ failedHint }}</p>
+    }
+    @for (alert of alerts(); track alert) {
+      <p class="mon__alert" data-testid="critical-event">
+        <ph-icon name="warning-diamond" [size]="16" />
+        {{ alert }}
+      </p>
+    }
+    <table class="mon__table" data-testid="signals">
+      <caption class="mon__sr">
+        Sinais dos últimos 3 dias
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Sinal</th>
+          @for (heading of headings(); track heading) {
+            <th scope="col">{{ heading }}</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.signal.id) {
+          <tr [attr.data-signal]="row.signal.id">
+            <th scope="row">
+              {{ row.signal.label }}
+              @if (row.signal.unit; as unit) {
+                <small>{{ unit }}</small>
+              }
+            </th>
+            @for (cell of row.cells; track $index) {
+              <td>
+                {{ cell }}
+                @if (cell === notRecorded) {
+                  <span class="mon__sr">não registrado</span>
+                }
+              </td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+    <p class="mon__note">{{ notRecorded }} não registrado</p>
+  </div>
+</section>
+
+@if (devices().length > 0) {
+  <section class="mon" aria-label="Dispositivos">
+    <app-section-header title="Dispositivos" />
+    @for (item of devices(); track item.device.id) {
+      <article class="mon__card" [attr.data-device]="item.device.id">
+        <h3 class="mon__title">{{ item.device.kind }}</h3>
+        <table class="mon__table">
+          <caption class="mon__sr">
+            Grau da pele por local nos últimos 3 dias
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Grau 0 a 4</th>
+              @for (heading of headings(); track heading) {
+                <th scope="col">{{ heading }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (site of item.sites; track site.site) {
+              <tr>
+                <th scope="row">
+                  {{ site.site }}
+                  @if (site.trend) {
+                    <small>{{ site.trend }}</small>
+                  }
+                </th>
+                @for (grade of site.grades; track $index) {
+                  <td>{{ grade }}</td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+        <p class="mon__note">{{ item.last }}</p>
+        @if (!readOnly()) {
+          <button
+            type="button"
+            class="mon__action"
+            (click)="assess.emit(item.device)"
+          >
+            Avaliar {{ item.device.kind }}
+          </button>
+        }
+      </article>
+    }
+  </section>
+}
+
+<section class="mon" aria-label="Exames recentes">
+  <app-section-header
+    title="Exames recentes"
+    actionLabel="Registrar exame"
+    [actionIcon]="readOnly() ? null : 'plus'"
+    (actionClick)="register.emit()"
+  />
+  <div class="mon__card">
+    @if (exams().length > 0) {
+      <table class="mon__table" data-testid="exams">
+        <caption class="mon__sr">
+          Último resultado de cada exame e o anterior
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Exame</th>
+            <th scope="col">Anterior</th>
+            <th scope="col">Último</th>
+            <th scope="col">Coleta</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (exam of exams(); track exam.name) {
+            <tr>
+              <th scope="row">
+                {{ exam.name }}
+                <small>{{ exam.unit }}</small>
+              </th>
+              <td>{{ exam.previous }}</td>
+              <td>{{ exam.latest }}</td>
+              <td>{{ exam.date }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else {
+      <p class="mon__status">Nenhum exame registrado.</p>
+    }
+  </div>
+</section>

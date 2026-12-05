@@ -1,0 +1,47 @@
+<div class="mon-editor">
+  @for (section of sections(); track section.id) {
+    @if (section.id === 'exam') {
+      <app-field-card
+        inputId="mon-exam-name"
+        label="Nome do exame"
+        placeholder="Ex.: Fósforo"
+        [value]="valueOf('exam-name')"
+        [error]="errors()['exam-name'] ?? ''"
+        (valueChange)="edit('exam-name', $event)"
+      />
+      <app-field-card
+        inputId="mon-exam-value"
+        inputMode="decimal"
+        label="Resultado"
+        [value]="valueOf('exam-value')"
+        [error]="errors()['exam-value'] ?? ''"
+        (valueChange)="edit('exam-value', $event)"
+      />
+      <app-field-card
+        inputId="mon-exam-unit"
+        label="Unidade"
+        placeholder="Ex.: mg/dL"
+        [value]="valueOf('exam-unit')"
+        (valueChange)="edit('exam-unit', $event)"
+      />
+    }
+    @for (item of section.signals; track item.id) {
+      <app-field-card
+        [inputId]="'mon-' + item.id"
+        [label]="item.label"
+        [unit]="item.unit ?? ''"
+        [inputMode]="item.type === 'event' ? 'text' : 'decimal'"
+        [options]="item.options ?? null"
+        [placeholder]="
+          item.type === 'event' ? 'Descreva o que ocorreu' : 'Informe'
+        "
+        [value]="valueOf(item.id)"
+        [error]="errors()[item.id] ?? ''"
+        (valueChange)="edit(item.id, $event)"
+      />
+    }
+  }
+  @if (hint(); as message) {
+    <p class="mon-editor__hint" role="alert">{{ message }}</p>
+  }
+</div>

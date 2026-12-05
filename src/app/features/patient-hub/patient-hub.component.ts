@@ -69,6 +69,10 @@ import { MeasuresSource } from './measures-source';
 import { buildMeasuresView, type MeasuresView } from './measures-view';
 import { PatientRecordRequest, RecipientSpec } from './messages/patient-message.models';
 import { PatientMessageSource } from './messages/patient-message-source';
+import { DeviceAssessmentEditorComponent } from './monitoring/device-assessment-editor.component';
+import { Device } from './monitoring/monitoring.models';
+import { MonitoringPanelComponent } from './monitoring/monitoring-panel.component';
+import { MonitoringRecordEditorComponent } from './monitoring/monitoring-record-editor.component';
 import { MoveBedAction } from './move-bed/move-bed.action';
 import { NutritionalFunctionalEditorComponent } from './nutritional-functional/nutritional-functional-editor.component';
 import { NutritionalFunctionalTilesComponent } from './nutritional-functional/nutritional-functional-tiles.component';
@@ -133,6 +137,7 @@ interface TargetTile {
     StateMessageComponent,
     AvatarComponent,
     ClinicalTilesComponent,
+    MonitoringPanelComponent,
     EmptyCardComponent,
     NutritionalFunctionalTilesComponent,
     DateStripComponent,
@@ -224,6 +229,8 @@ export class PatientHubComponent implements OnInit {
   protected readonly nutritionalActionIcon = computed(() => this.actionIcon(false, this.nutritionalEditing()));
   /** Muda quando o Registro diário fecha: a evolução do dia é lida de novo. */
   protected readonly evolutionsVersion = signal(0);
+  /** Muda quando um cadastro de acompanhamento grava: o painel é lido de novo. */
+  protected readonly monitoringVersion = signal(0);
   /** Muda quando o editor da Avaliação clínica salva: os cards são lidos de novo. */
   protected readonly clinicalVersion = signal(0);
   /** O editor da Avaliação clínica está aberto no painel: o card ganha destaque e o lápis vira o ✓ que salva. */
@@ -401,6 +408,11 @@ export class PatientHubComponent implements OnInit {
             id: 'nutritional-assessment',
             label: 'Avaliação nutricional e funcional',
             navigate: (): void => this.editNutritionalFunctional(),
+          },
+          {
+            id: 'monitoring-record',
+            label: 'Registrar parâmetros e intercorrências',
+            navigate: (): void => this.editMonitoring(),
           },
           this.messageAction(),
         ];
@@ -714,6 +726,48 @@ export class PatientHubComponent implements OnInit {
       },
       id: 'diagnosis',
       label: 'Diagnóstico',
+    });
+  }
+
+  /** "+" de Tolerância e de Exames: cadastro de parâmetros, intercorrências e exames. */
+  protected editMonitoring(): void {
+    const id = this.profile()?.id;
+
+    if (id === undefined) {
+      return;
+    }
+    this.aiAssistant.openAction({
+      editor: {
+        component: MonitoringRecordEditorComponent,
+        description: 'Registre os parâmetros, as inspeções, as intercorrências ou um exame do paciente.',
+        hint: 'Você também pode enviar via áudio.',
+        inputs: { patientId: id, saved: (): void => this.monitoringVersion.update(v => v + 1) },
+        title: 'Acompanhamento',
+      },
+      id: 'monitoring-record',
+      label: 'Acompanhamento',
+    });
+  }
+
+  /** Avaliação da pele e do dispositivo (SNE ou GTT). */
+  protected assessDevice(device: Device): void {
+    const id = this.profile()?.id;
+
+    if (id === undefined) {
+      return;
+    }
+    this.aiAssistant.openAction({
+      // Ação de um elemento da tela: abre em 480px.
+      compact: true,
+      editor: {
+        component: DeviceAssessmentEditorComponent,
+        description: `Avalie a pele e o dispositivo (${device.kind}).`,
+        hint: 'Você também pode enviar via áudio.',
+        inputs: { device, patientId: id, saved: (): void => this.monitoringVersion.update(v => v + 1) },
+        title: `Avaliação ${device.kind}`,
+      },
+      id: 'device-assessment',
+      label: `Avaliação ${device.kind}`,
     });
   }
 

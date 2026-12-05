@@ -1,0 +1,61 @@
+<div class="mon-editor">
+  @if (device().sites.length > 1) {
+    <app-field-card
+      inputId="dev-site"
+      label="Local"
+      placeholder="Selecione"
+      [options]="device().sites"
+      [value]="valueOf('site')"
+      (valueChange)="edit('site', $event)"
+    />
+  }
+  <app-field-card
+    inputId="dev-skin"
+    label="Pele"
+    placeholder="Selecione"
+    [options]="states"
+    [value]="valueOf('skin')"
+    (valueChange)="edit('skin', $event)"
+  />
+  @if (altered()) {
+    @for (field of skinFields; track field.id) {
+      <app-field-card
+        placeholder="Selecione"
+        [inputId]="'dev-' + field.id"
+        [label]="field.label"
+        [options]="field.options"
+        [value]="valueOf(field.id)"
+        (valueChange)="edit(field.id, $event)"
+      />
+    }
+    <app-field-card
+      inputId="dev-grade"
+      label="Classificação"
+      placeholder="Selecione o grau"
+      [caption]="valueOf('grade')"
+      [options]="grades()"
+      [value]="valueOf('grade')"
+      (valueChange)="edit('grade', $event)"
+    />
+  }
+  @for (field of deviceFields; track field.id) {
+    <app-field-card
+      placeholder="Não avaliado"
+      [inputId]="'dev-' + field.id"
+      [label]="field.label"
+      [options]="deviceOptions"
+      [value]="valueOf(field.id)"
+      (valueChange)="edit(field.id, $event)"
+    />
+  }
+  <app-field-card
+    inputId="dev-note"
+    label="Observação"
+    [rows]="2"
+    [value]="valueOf('note')"
+    (valueChange)="edit('note', $event)"
+  />
+  @if (hint(); as message) {
+    <p class="mon-editor__hint" role="alert">{{ message }}</p>
+  }
+</div>
