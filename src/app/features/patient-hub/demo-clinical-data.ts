@@ -171,7 +171,8 @@ export function demoPrescriptions(patientId: string): readonly Prescription[] | 
       proteinPerMl: formula.protein,
       route: pick<NutritionRoute>(['NE', 'NE', 'NE', 'NE'], slot),
       startTime: '08:00',
-      volumeMl: 600 + (slot % 7) * 100,
+      rateMlPerHour: 30 + (slot % 7) * 5,
+      volumeMl: (30 + (slot % 7) * 5) * 22,
     },
   ];
 }

@@ -9,6 +9,7 @@ import { FormulasApi } from '../../pharmacy/formulas-api';
 import { NutritionTargetsReader } from '../plan/nutrition-targets-reader';
 import { Prescription, PrescriptionSaveRequest } from './prescription.models';
 import {
+  legacyOtherRouteHint,
   NO_LAST_PRESCRIPTION_HINT,
   PRESCRIPTION_LOAD_FAILED_HINT,
   PRESCRIPTION_OFFLINE_HINT,
@@ -43,6 +44,8 @@ const LAST: Prescription = {
   startTime: '08:00',
   volumeMl: 1200.5,
 };
+
+const PARENTERAL = { ...FORMULA, category: 'parenteral', id: 'np1', name: 'Bolsa parenteral' } as Formula;
 
 const POWDER = { ...FORMULA, id: 'p1', name: 'Módulo em pó', unit: 'g' } as Formula;
 
@@ -110,7 +113,7 @@ describe('PrescriptionEditorComponent', () => {
   };
   const fillValid = async (): Promise<void> => {
     await fill('rx-formula', 'Fórmula A', 'change');
-    await fill('rx-volume', '1200');
+    await fill('rx-rate', '50');
     await fill('rx-start', '08:00');
   };
 
@@ -126,7 +129,7 @@ describe('PrescriptionEditorComponent', () => {
           provide: FormulasApi,
           useValue: {
             listStandardizedForPatient: (): Promise<readonly Formula[]> =>
-              catalogFails ? Promise.reject(new Error('x')) : Promise.resolve([FORMULA, POWDER]),
+              catalogFails ? Promise.reject(new Error('x')) : Promise.resolve([FORMULA, POWDER, PARENTERAL]),
           },
         },
         {
@@ -154,13 +157,35 @@ describe('PrescriptionEditorComponent', () => {
     await settle();
   };
 
-  it('mostra os cards e os atalhos "Usar a última prescrição" e "Salvar"', async () => {
+  it('abre com a modalidade Contínua selecionada e só os campos dela', async () => {
     await create();
 
-    expect(text()).toContain('Fórmula');
-    expect(text()).toContain('Volume diário');
-    expect(text()).toContain('Modalidade contínua: 24 h de administração.');
+    expect((root().querySelector('#rx-modality') as HTMLSelectElement).value).toBe('Contínua');
+    expect(text()).toContain('Contínua: 22 h de infusão por dia.');
+    expect(root().querySelector('#rx-rate')).not.toBeNull();
+    expect(root().querySelector('#rx-end')).toBeNull();
+    expect(root().querySelector('#rx-stage-volume')).toBeNull();
     expect(actionIds()).toEqual(['last', 'save']);
+  });
+
+  it('troca os campos conforme a modalidade e calcula o volume diário', async () => {
+    await create();
+    await fillValid();
+
+    expect(text()).toContain('Volume diário: 1.100 mL/dia');
+    await fill('rx-modality', 'Cíclica', 'change');
+    await fill('rx-end', '18:00');
+
+    expect(text()).toContain('Volume diário: 500 mL/dia');
+    await fill('rx-modality', 'Intermitente', 'change');
+
+    expect(root().querySelector('#rx-rate')).toBeNull();
+    await fill('rx-stage-volume', '300');
+    await fill('rx-stage-count', '4');
+    await fill('rx-stage-minutes', '60');
+    await fill('rx-interval', '6');
+
+    expect(text()).toContain('Volume diário: 1.200 mL/dia');
   });
 
   it('calcula o aporte ao preencher e salva a prescrição, fechando o painel', async () => {
@@ -170,12 +195,44 @@ describe('PrescriptionEditorComponent', () => {
     spyOn(assistant, 'closePanel');
     await fillValid();
 
-    expect(text()).toContain('1.200 kcal');
+    expect(text()).toContain('1.100 kcal');
     await run('save');
 
-    expect(source.saves[0].prescriptions[0].formulaName).toBe('Fórmula A');
+    expect(source.saves[0].prescriptions[0]).toEqual(
+      jasmine.objectContaining({ formulaName: 'Fórmula A', route: 'NE', volumeMl: 1100 }),
+    );
     expect(saved).toHaveBeenCalledWith();
     expect(assistant.closePanel).toHaveBeenCalledWith();
+  });
+
+  it('parenteral: só fórmulas parenterais, 24 h na contínua e preserva a via enteral', async () => {
+    source.stored = [{ ...LAST, rateMlPerHour: null, stageCount: 2 }];
+    await create();
+
+    expect(root().innerHTML).not.toContain('Bolsa parenteral');
+    await fill('rx-route', 'NP · Nutrição parenteral', 'change');
+
+    expect(text()).toContain('Contínua: 24 h de infusão por dia.');
+    await fill('rx-formula', 'Bolsa parenteral', 'change');
+    await fill('rx-rate', '40');
+    await fill('rx-start', '08:00');
+    await run('save');
+
+    expect(source.saves[0].prescriptions.map(p => p.route)).toEqual(['NE', 'NP']);
+    expect(source.saves[0].prescriptions[1].volumeMl).toBe(960);
+  });
+
+  it('não reenvia uma prescrição antiga de outra via; avisa', async () => {
+    source.stored = [LAST];
+    await create();
+    await fill('rx-route', 'NP · Nutrição parenteral', 'change');
+    await fill('rx-formula', 'Bolsa parenteral', 'change');
+    await fill('rx-rate', '40');
+    await fill('rx-start', '08:00');
+    await run('save');
+
+    expect(source.saves).toEqual([]);
+    expect(text()).toContain(legacyOtherRouteHint('NE'));
   });
 
   it('salvar incompleto mostra os erros e não grava', async () => {
@@ -186,23 +243,28 @@ describe('PrescriptionEditorComponent', () => {
     expect(text()).toContain('Escolha uma fórmula');
   });
 
-  it('modalidade intermitente permite horários de pausa, e voltar à contínua os remove', async () => {
+  it('"Usar a última" de uma prescrição antiga deixa os campos novos em branco', async () => {
+    source.stored = [LAST];
     await create();
-    await fill('rx-modality', 'Intermitente', 'change');
+    await run('last');
 
-    expect(actionIds()).toEqual(['last', 'pause', 'save']);
-    await run('pause');
-    await fill('rx-pause-0', '20:00');
+    expect((root().querySelector('#rx-stage-volume') as HTMLInputElement).value).toBe('');
+    expect((root().querySelector('#rx-interval') as HTMLInputElement).value).toBe('');
+    expect(text()).toContain('Intermitente: etapas em períodos definidos');
+  });
 
-    expect((root().querySelector('#rx-pause-0') as HTMLInputElement).value).toBe('20:00');
-    await run('pause');
-    (root().querySelector('app-field-card app-button button') as HTMLButtonElement).click();
+  it('via desconhecida volta à enteral; repetir a via mantém a fórmula', async () => {
+    await create();
+    await fillValid();
+    const editor = fixture.componentInstance as unknown as { selectRoute(label: string): void };
+
+    editor.selectRoute('Não existe');
     await settle();
 
-    expect(root().querySelectorAll('[id^="rx-pause-"]').length).toBe(1);
-    await fill('rx-modality', 'Contínua', 'change');
+    expect((root().querySelector('#rx-formula') as HTMLSelectElement).value).toBe('Fórmula A');
+    await fill('rx-modality', 'Cíclica', 'change');
 
-    expect(root().querySelectorAll('[id^="rx-pause-"]').length).toBe(0);
+    expect(text()).toContain('Cíclica: infusão concentrada');
   });
 
   it('as orientações de enfermagem entram na prescrição salva', async () => {
@@ -219,10 +281,10 @@ describe('PrescriptionEditorComponent', () => {
     await run('last');
 
     expect(text()).toContain(NO_LAST_PRESCRIPTION_HINT);
-    source.stored = [LAST];
+    source.stored = [{ ...LAST, stageCount: 4, stageMinutes: 60, stageVolumeMl: 300.5 }];
     await run('last');
 
-    expect((root().querySelector('#rx-volume') as HTMLInputElement).value).toBe('1200,5');
+    expect((root().querySelector('#rx-stage-volume') as HTMLInputElement).value).toBe('300,5');
     expect((root().querySelector('#rx-start') as HTMLInputElement).value).toBe('08:00');
     expect(text()).not.toContain(NO_LAST_PRESCRIPTION_HINT);
   });
@@ -247,7 +309,7 @@ describe('PrescriptionEditorComponent', () => {
     await run('save');
 
     expect(text()).toContain(PRESCRIPTION_SAVE_FAILED_HINT);
-    expect((root().querySelector('#rx-volume') as HTMLInputElement).value).toBe('1200');
+    expect((root().querySelector('#rx-rate') as HTMLInputElement).value).toBe('50');
   });
 
   it('não oferece fórmulas medidas em gramas (a prescrição é por volume)', async () => {
@@ -283,7 +345,7 @@ describe('PrescriptionEditorComponent', () => {
     editor.setModality('Não existe');
     await settle();
 
-    expect(text()).toContain('Modalidade contínua: 24 h de administração.');
+    expect(text()).toContain('Contínua: 22 h de infusão por dia.');
     expect((root().querySelector('#rx-formula') as HTMLSelectElement).value).toBe('');
   });
 });
