@@ -67,13 +67,14 @@ export class PatientThreadsComponent {
   protected readonly sendingId = signal<string | null>(null);
   protected readonly transcribingId = signal<string | null>(null);
   protected readonly connectivity = inject(ConnectivityService);
-  protected readonly authorName = inject(ProfessionalProfileReader).read().name;
+  protected readonly authorName = computed(() => this.reader.read().name);
   protected readonly loadFailedHint = THREADS_LOAD_FAILED_HINT;
   protected readonly emptyText = THREADS_EMPTY_TEXT;
   protected readonly ordered = computed(() =>
     [...this.threads()].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()),
   );
 
+  private readonly reader = inject(ProfessionalProfileReader);
   private readonly source = inject(PatientMessagesSource);
   private readonly writer = inject(PatientMessagesWriter);
   private readonly transcriber = inject(ReplyTranscriber);

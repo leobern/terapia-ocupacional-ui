@@ -6,6 +6,7 @@ import {
   AssistantEditorController,
   type EditorAction,
 } from '../../shared/services/assistant-editor-controller.service';
+import { ProfileNameService } from '../../shared/services/profile-name.service';
 import { UserPhotoService } from '../../shared/services/user-photo.service';
 import { AdministrationApi } from './administration-api';
 
@@ -45,6 +46,7 @@ export class ProfileEditorComponent {
 
   private readonly api = inject(AdministrationApi);
   private readonly photos = inject(UserPhotoService);
+  private readonly profileName = inject(ProfileNameService);
   private readonly assistant = inject(AiAssistantService);
   private readonly editor = inject(AssistantEditorController);
   private seeded = false;
@@ -143,6 +145,7 @@ export class ProfileEditorComponent {
         registroProfissional: this.registry(),
         telefone: this.phone(),
       });
+      this.profileName.name.set(this.name().trim());
       this.saved()?.();
       this.assistant.closePanel();
     } catch {

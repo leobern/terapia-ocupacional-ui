@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 
 import { readClaims } from '../../shared/auth/jwt-claims';
 import { DevTokenService } from '../../shared/dev-backend/dev-token.service';
+import { ProfileNameService } from '../../shared/services/profile-name.service';
 import { LocalSessionStore } from '../auth/local-session-store';
 import { ProfessionalProfile, ProfessionalProfileReader } from './professional-profile';
 
@@ -17,13 +18,15 @@ const FALLBACK_PROFILE: ProfessionalProfile = { name: 'Michelle Franklin', role:
 export class LocalProfessionalProfileReader extends ProfessionalProfileReader {
   private readonly session = inject(LocalSessionStore);
   private readonly devToken = inject(DevTokenService);
+  private readonly editedName = inject(ProfileNameService);
 
   read(): ProfessionalProfile {
     const { nomeCompleto, usuarioId } = readClaims(this.session.accessToken() ?? this.devToken.current());
     const id = typeof usuarioId === 'number' ? usuarioId : undefined;
+    const edited = this.editedName.name();
+    const tokenName = typeof nomeCompleto === 'string' ? nomeCompleto.trim() : '';
+    const name = edited ?? (tokenName === '' ? FALLBACK_PROFILE.name : tokenName);
 
-    return typeof nomeCompleto === 'string' && nomeCompleto.trim() !== ''
-      ? { ...FALLBACK_PROFILE, ...(id === undefined ? {} : { id }), name: nomeCompleto.trim() }
-      : FALLBACK_PROFILE;
+    return { ...FALLBACK_PROFILE, ...(id === undefined ? {} : { id }), name };
   }
 }

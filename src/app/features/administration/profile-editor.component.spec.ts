@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { AiAssistantService } from '../../shared/services/ai-assistant.service';
 import { AssistantEditorController } from '../../shared/services/assistant-editor-controller.service';
+import { ProfileNameService } from '../../shared/services/profile-name.service';
 import { UserPhotoService } from '../../shared/services/user-photo.service';
 import { ApiSpy, createApiSpy } from './administration.testing';
 import { AdministrationApi } from './administration-api';
@@ -97,6 +98,7 @@ describe('ProfileEditorComponent', () => {
 
     expect(saved).toHaveBeenCalledWith();
     expect(closePanel).toHaveBeenCalledWith();
+    expect(TestBed.inject(ProfileNameService).name()).toBe('Rafael D.');
   });
 
   it('exige o nome e mostra erro se o salvamento falhar', async () => {

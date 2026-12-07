@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { DevTokenService } from '../../shared/dev-backend/dev-token.service';
+import { ProfileNameService } from '../../shared/services/profile-name.service';
 import { LocalSessionStore } from '../auth/local-session-store';
 import { LocalProfessionalProfileReader } from './local-professional-profile-reader';
 
@@ -47,5 +48,12 @@ describe('LocalProfessionalProfileReader', () => {
     store.open({ accessToken: `h.${btoa('{"nomeCompleto":"  "}')}.s`, refreshToken: 'r' });
 
     expect(reader.read().name).toBe('Michelle Franklin');
+  });
+
+  it('o nome editado no perfil vale na hora, antes de o token mudar', () => {
+    store.open({ accessToken: `h.${btoa('{"nomeCompleto":"Ana","usuarioId":4}')}.s`, refreshToken: 'r' });
+    TestBed.inject(ProfileNameService).name.set('Ana Maria');
+
+    expect(reader.read()).toEqual({ id: 4, name: 'Ana Maria', role: 'doctor' });
   });
 });

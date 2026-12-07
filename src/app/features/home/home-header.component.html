@@ -1,7 +1,7 @@
 <header class="home-header">
-  <app-user-avatar [userId]="profile.id ?? null" [name]="name" />
+  <app-user-avatar [userId]="profile.id ?? null" [name]="name()" />
   <div class="home-header__text">
-    <p class="home-header__name">{{ name }}</p>
+    <p class="home-header__name">{{ name() }}</p>
     <p class="home-header__date">{{ date() }}</p>
   </div>
 </header>

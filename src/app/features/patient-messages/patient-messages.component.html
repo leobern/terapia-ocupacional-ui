@@ -38,7 +38,7 @@
             [actionDisabled]="!connectivity.online()"
             [replies]="toReplies(thread)"
             [draftText]="draft(thread.id)"
-            [draftAuthorName]="authorName"
+            [draftAuthorName]="authorName()"
             [answerBusy]="sendingId() !== null || transcribingId() !== null"
             [answerError]="answerError(thread.id)"
             (answerClick)="onAnswer(thread.id)"

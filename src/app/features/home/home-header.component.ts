@@ -19,8 +19,9 @@ const DATE_FORMAT = new Intl.DateTimeFormat('pt-BR', {
   templateUrl: './home-header.component.html',
 })
 export class HomeHeaderComponent {
-  readonly profile = inject(ProfessionalProfileReader).read();
-  readonly name = this.profile.name;
+  readonly reader = inject(ProfessionalProfileReader);
+  readonly profile = this.reader.read();
+  readonly name = computed(() => this.reader.read().name);
   readonly now = inject(NOW);
   readonly date = computed(() => DATE_FORMAT.format(this.now()));
 }
