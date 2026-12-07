@@ -50,6 +50,24 @@ describe('PrescriptionSummaryComponent', () => {
     expect(el.querySelector('[data-testid="rx-summary-author"]')?.textContent).toContain('Médico ·');
   });
 
+  it('mesmo médico e horário em duas vias: o autor aparece só na primeira; outro médico volta a aparecer', () => {
+    const f = TestBed.createComponent(PrescriptionSummaryComponent);
+    const el = f.nativeElement as HTMLElement;
+    const authors = (): number => el.querySelectorAll('[data-testid="rx-summary-author"]').length;
+
+    f.componentRef.setInput('showAuthor', true);
+    f.componentRef.setInput('prescriptions', [rx, { ...rx, route: 'VO' }]);
+    f.detectChanges();
+
+    expect(el.querySelectorAll('[data-testid="rx-summary"]').length).toBe(2);
+    expect(authors()).toBe(1);
+
+    f.componentRef.setInput('prescriptions', [rx, { ...rx, author: 'Dr. Bruno', route: 'VO' }]);
+    f.detectChanges();
+
+    expect(authors()).toBe(2);
+  });
+
   it('sem orientações não mostra o campo; contínua mostra só o início; sem prescrição não renderiza', () => {
     const f = TestBed.createComponent(PrescriptionSummaryComponent);
 

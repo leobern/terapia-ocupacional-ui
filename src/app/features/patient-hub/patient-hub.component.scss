@@ -182,9 +182,7 @@ $hub-three-columns: 1100px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: tokens.$space-8;
   margin: 0;
-  padding: tokens.$space-16;
-  border-radius: tokens.$radius-md;
-  background: tokens.c(surface);
+  padding: 0;
   list-style: none;
 
   @container tiles (width >= 520px) {
