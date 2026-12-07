@@ -288,16 +288,8 @@ export class NotificationsComponent implements OnDestroy {
       }
     });
 
-    // FR-005: toda notificação não lida exibida na lista passa a lida (já lidas não disparam nada).
-    effect(() => {
-      const unreadIds = this.visibleItems()
-        .filter(item => !item.read)
-        .map(item => item.id);
-
-      if (unreadIds.length > 0) {
-        this.store.dispatch(NotificationsActions.markAsReadRequested({ notificationIds: unreadIds }));
-      }
-    });
+    // Abrir a lista não marca nada como lida (Thiago, 2026-12-07): o selo do sino só some quando a notificação é
+    // concluída, não ao visualizá-la.
 
     // Observa o sentinel de fim de lista (FR-004a), mesmo padrão de home.component.ts.
     effect(
@@ -387,11 +379,12 @@ export class NotificationsComponent implements OnDestroy {
   /**
    * Participante da thread (FR-012). A API só lista as notificações do próprio profissional (remetente ou
    * destinatário), então todo card listado é dele; quem decide é o servidor (403 se não for participante).
-   * Mudança de status de vínculo hospitalar é aviso do sistema: não aceita resposta.
+   * Mudança de status de vínculo hospitalar é aviso do sistema: não aceita resposta, mas pode ser concluída.
    */
   isParticipant(notification: Notification): boolean {
-    // Vínculo é aviso do sistema e a tarefa sai sozinha quando a ação é registrada: nenhum dos dois se resolve à mão.
-    return notification.type !== 'hospital_link_status_change' && notification.type !== 'patient_task';
+    // A tarefa sai sozinha quando a ação é registrada no paciente. As demais, inclusive o aviso de vínculo (só
+    // leitura), são concluídas pelo ✓ do card (Thiago, 2026-12-07): é assim que se conclui uma notificação de leitura.
+    return notification.type !== 'patient_task';
   }
 
   /** Botão ✓ do card (Figma v2/NotificationThread): marca como resolvida. */
