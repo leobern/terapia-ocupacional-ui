@@ -9,11 +9,7 @@
         data-testid="profile-link"
         (click)="openProfile()"
       >
-        <app-avatar
-          [type]="professionalAvatarType()"
-          [name]="professionalName"
-          [imageUrl]="professionalPhotoUrl"
-        />
+        <app-user-avatar [userId]="professionalId" [name]="professionalName" />
         <span class="home__header-text">
           <span class="home__header-name">{{ professionalName }}</span>
           @if (professionalRole) {

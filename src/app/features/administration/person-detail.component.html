@@ -10,6 +10,14 @@
         (backClick)="back()"
       >
         <div pageHeaderActions class="person__actions">
+          @if (isSelf) {
+            <!-- CTA principal do CRUD no cabeçalho, como "Cadastrar paciente" (Thiago, 2026-12-07). -->
+            <app-button
+              size="md"
+              label="Editar perfil"
+              (click)="openProfileEditor()"
+            />
+          }
           @if (!isSelf) {
             @if (isAdmin) {
               <app-button
@@ -59,12 +67,6 @@
               [hasPhoto]="view.hasPhoto"
             />
           </button>
-          <app-button
-            class="person__edit-profile"
-            size="md"
-            label="Editar perfil"
-            (click)="openProfileEditor()"
-          />
         } @else {
           <app-user-avatar
             size="big"

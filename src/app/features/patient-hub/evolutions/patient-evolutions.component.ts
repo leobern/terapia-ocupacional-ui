@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, output, signal, untracked } from '@angular/core';
 
-import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
 import { EmptyCardComponent } from '../../../shared/components/empty-card/empty-card.component';
+import { UserAvatarComponent } from '../../../shared/components/user-avatar/user-avatar.component';
 import { PhIconComponent } from '../../../shared/icons/ph-icon/ph-icon.component';
 import { NOW } from '../../home/professional-profile';
 import { DailyEvolutionDay, DailyEvolutionSource } from '../daily-record/daily-evolution-source';
@@ -39,7 +39,7 @@ interface EvolutionEntry {
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AvatarComponent, EmptyCardComponent, PhIconComponent],
+  imports: [UserAvatarComponent, EmptyCardComponent, PhIconComponent],
   selector: 'app-patient-evolutions',
   styleUrl: './patient-evolutions.component.scss',
   templateUrl: './patient-evolutions.component.html',

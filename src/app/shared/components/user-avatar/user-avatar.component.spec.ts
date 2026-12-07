@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { ProfessionalProfileReader } from '../../../features/home/professional-profile';
 import { UserPhotoService } from '../../services/user-photo.service';
 import { UserAvatarComponent } from './user-avatar.component';
 
@@ -67,5 +68,71 @@ describe('UserAvatarComponent', () => {
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).querySelector('img')?.getAttribute('src')).toBe('blob:novo');
+  });
+
+  describe('foto do profissional logado', () => {
+    const me = (): void => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [UserAvatarComponent],
+        providers: [
+          { provide: UserPhotoService, useValue: photos },
+          {
+            provide: ProfessionalProfileReader,
+            useValue: { read: (): object => ({ id: 9, name: 'Dra. Ana', role: 'doctor' }) },
+          },
+        ],
+      });
+      fixture = TestBed.createComponent(UserAvatarComponent);
+    };
+    const render = async (): Promise<void> => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    it('sem id, o nome do profissional logado usa a foto dele', async () => {
+      me();
+      fixture.componentRef.setInput('name', 'Dra. Ana');
+      await render();
+
+      expect(photos.url).toHaveBeenCalledWith(9);
+    });
+
+    it('o nome completo de reconhecimento vale quando o de exibição é outro', async () => {
+      me();
+      fixture.componentRef.setInput('name', 'Ana');
+      fixture.componentRef.setInput('photoName', 'Dra. Ana');
+      await render();
+
+      expect(photos.url).toHaveBeenCalledWith(9);
+    });
+
+    it('outro nome não busca foto', async () => {
+      me();
+      fixture.componentRef.setInput('name', 'Rafael Dutra');
+      await render();
+
+      expect(photos.url).not.toHaveBeenCalled();
+    });
+
+    it('perfil sem id (modo dev) não busca foto', async () => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [UserAvatarComponent],
+        providers: [
+          { provide: UserPhotoService, useValue: photos },
+          {
+            provide: ProfessionalProfileReader,
+            useValue: { read: (): object => ({ name: 'Dra. Ana', role: 'doctor' }) },
+          },
+        ],
+      });
+      fixture = TestBed.createComponent(UserAvatarComponent);
+      fixture.componentRef.setInput('name', 'Dra. Ana');
+      await render();
+
+      expect(photos.url).not.toHaveBeenCalled();
+    });
   });
 });

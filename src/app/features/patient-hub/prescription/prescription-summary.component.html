@@ -9,7 +9,7 @@
     }
     @if (showAuthor()) {
       <div class="rx-summary__author" data-testid="rx-summary-author">
-        <app-avatar size="medium" type="user" [name]="l.author" />
+        <app-user-avatar size="medium" [name]="l.author" />
         <div class="rx-summary__author-text">
           <p class="rx-summary__author-name">{{ l.author }}</p>
           <p class="rx-summary__author-meta">{{ l.authorMeta }}</p>
