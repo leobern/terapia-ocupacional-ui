@@ -49,12 +49,7 @@ import { PatientRecordRequest } from './messages/patient-message.models';
 import { MessageAiAssistant, PatientMessageSource, PatientTeamSource } from './messages/patient-message-source';
 import { BedMovementPort, BedOccupancyPort } from './move-bed/bed-movement.port';
 import { BedNumberExtractor } from './move-bed/bed-number-extractor';
-import {
-  DIAGNOSIS_FAILED_HINT,
-  DIAGNOSIS_OFFLINE_HINT,
-  PatientHubComponent,
-  reloadsOnVisibility,
-} from './patient-hub.component';
+import { PatientHubComponent, reloadsOnVisibility } from './patient-hub.component';
 import { HypothesisSaveRequest, PatientHubProfile } from './patient-hub.models';
 import {
   HypothesisSynthesizer,
@@ -596,9 +591,8 @@ describe('PatientHubComponent', () => {
 
       expect(assistant.activeAction()?.id).toBe('prescription-review');
       expect(assistant.activeAction()?.editor?.title).toBe('Meta nutricional');
-      const inputs = assistant.activeAction()?.editor?.inputs as { routeSaved: () => void; targetsSaved: () => void };
+      const inputs = assistant.activeAction()?.editor?.inputs as { targetsSaved: () => void };
 
-      inputs.routeSaved();
       inputs.targetsSaved();
     });
 
@@ -673,6 +667,16 @@ describe('PatientHubComponent', () => {
     expect((f.nativeElement as HTMLElement).querySelector('.hub__tags app-therapy-tag')).toBeNull();
   });
 
+  it('sem nascimento informado, a linha de idade some', async () => {
+    const source = new FakeSource();
+
+    source.profile = { ...PROFILE, birthDate: null };
+    const f = await setup(source);
+
+    expect(text(f)).not.toContain('anos');
+    expect((f.nativeElement as HTMLElement).querySelector('.hub__details')).toBeNull();
+  });
+
   it('mostra identificação e a Hipótese completa quando preenchida', async () => {
     const f = await setup(new FakeSource());
 
@@ -686,7 +690,7 @@ describe('PatientHubComponent', () => {
     expect((f.nativeElement as HTMLElement).querySelector('textarea:not(.input-chat__field)')).toBeNull();
   });
 
-  it('sem Hipótese, só aparece o card de estado vazio do Diagnóstico (sem editar e sem os outros cards); tocar abre o editor', async () => {
+  it('sem Hipótese, o Diagnóstico mostra o estado vazio (sem editar) e as outras seções seguem na tela; tocar abre o editor', async () => {
     const source = new FakeSource();
 
     source.hypothesis = null;
@@ -696,9 +700,10 @@ describe('PatientHubComponent', () => {
     expect(text(f)).toContain('Toque aqui e insira o diagnóstico.');
     expect(root.querySelector('[aria-label="Editar diagnóstico"]')).toBeNull();
     expect(root.querySelector('textarea:not(.input-chat__field)')).toBeNull();
-    expect(Array.from(root.querySelectorAll('app-section-header h2')).map(h => h.textContent.trim())).toEqual([
+    // Sem ordem fixa (Thiago, 2026-12-07): as demais seções não esperam o diagnóstico.
+    expect(Array.from(root.querySelectorAll('app-section-header h2')).map(h => h.textContent.trim())).toContain(
       'Diagnóstico',
-    ]);
+    );
 
     root.querySelector<HTMLButtonElement>('app-empty-card button')?.click();
     f.detectChanges();
@@ -708,6 +713,7 @@ describe('PatientHubComponent', () => {
 
   describe('% de adequação (FT-004-7, US3)', () => {
     it('o resumo do Hub mostra o resultado calculado', async () => {
+      prescriptionStore.value = PRESCRIPTION;
       adequacy.result = AVAILABLE;
       const f = await setup(new FakeSource());
 
@@ -718,11 +724,15 @@ describe('PatientHubComponent', () => {
     it('sem meta, o resumo fica indisponível com orientação, sem percentual', async () => {
       const f = await setup(new FakeSource());
 
-      expect(text(f)).toContain('Defina a meta calórica e proteica no Plano de intervenção para realizar a prescrição');
+      expect(text(f)).toContain('Toque aqui e insira a prescrição ativa.');
       expect(text(f)).not.toContain('% da meta');
+      // A prescrição depende das metas: sem elas não há botão de editar nem de inserir.
+      expect(f.nativeElement.querySelector('[aria-label="Ajustar a prescrição"]')).toBeNull();
+      expect(f.nativeElement.querySelector('[aria-label="Inserir a prescrição"]')).toBeNull();
     });
 
     it('falha no cálculo mantém o que já estava exibido', async () => {
+      prescriptionStore.value = PRESCRIPTION;
       adequacy.result = AVAILABLE;
       const f = await setup(new FakeSource());
 
@@ -737,6 +747,7 @@ describe('PatientHubComponent', () => {
 
   describe('recarga do aporte (foco, visibilidade e puxar para atualizar)', () => {
     it('retomar o foco recarrega o aporte; falha mantém o que estava na tela', async () => {
+      prescriptionStore.value = PRESCRIPTION;
       adequacy.result = AVAILABLE;
       const f = await setup(new FakeSource());
       const before = adequacy.calls;
@@ -884,92 +895,6 @@ describe('PatientHubComponent', () => {
     expect(locationMock.back).toHaveBeenCalledOnceWith();
   });
 
-  describe('Diagnóstico (FT-004-5)', () => {
-    let f: ComponentFixture<PatientHubComponent>;
-    let navigate: jasmine.Spy;
-    const concluded = async (): Promise<void> => {
-      await (f.componentInstance as unknown as { onAssessmentConcluded(): Promise<void> }).onAssessmentConcluded();
-      f.detectChanges();
-    };
-
-    beforeEach(async () => {
-      diagnosis.screening = true;
-      diagnosis.fail = false;
-      f = await setup(new FakeSource());
-      navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
-    });
-
-    it('concluir a avaliação com triagem positiva abre o Diagnóstico', async () => {
-      await concluded();
-
-      expect(navigate).toHaveBeenCalledOnceWith(['/patients', 'p1', 'diagnosis']);
-    });
-
-    it('concluir sem triagem positiva não abre o Diagnóstico', async () => {
-      diagnosis.screening = false;
-      await concluded();
-
-      expect(navigate).not.toHaveBeenCalled();
-    });
-
-    it('offline: não calcula e avisa que precisa de conexão', async () => {
-      TestBed.inject(ConnectivityService).online.set(false);
-      await concluded();
-
-      expect(navigate).not.toHaveBeenCalled();
-      expect((f.nativeElement as HTMLElement).textContent).toContain(DIAGNOSIS_OFFLINE_HINT);
-      TestBed.inject(ConnectivityService).online.set(true);
-    });
-
-    it('falha na leitura: avisa e não navega', async () => {
-      diagnosis.fail = true;
-      await concluded();
-
-      expect(navigate).not.toHaveBeenCalled();
-      expect((f.nativeElement as HTMLElement).textContent).toContain(DIAGNOSIS_FAILED_HINT);
-    });
-
-    it('o botão "Salvar avaliação" do formulário salva e dispara o fluxo do diagnóstico', async () => {
-      const root = f.nativeElement as HTMLElement;
-
-      const press = async (label: string): Promise<void> => {
-        root.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)?.click();
-        await f.whenStable();
-        f.detectChanges();
-        await f.whenStable();
-      };
-
-      // lápis abre o editor no painel; o ✓ salva e dispara o fluxo do diagnóstico
-      await press('Editar avaliação nutricional e funcional');
-      // o editor (renderizado no painel do app) avisa a tela pelo callback `saved` ao gravar
-      const inputs = TestBed.inject(AiAssistantService).activeAction()?.editor?.inputs as { saved: () => void };
-
-      inputs.saved();
-      await f.whenStable();
-
-      expect(navigate).toHaveBeenCalledOnceWith(['/patients', 'p1', 'diagnosis']);
-    });
-
-    it('o Hub dá acesso ao Diagnóstico a qualquer momento', () => {
-      (f.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.hub__diagnosis')?.click();
-
-      expect(navigate).toHaveBeenCalledOnceWith(['/patients', 'p1', 'diagnosis']);
-    });
-  });
-
-  it('sem id de paciente, nada acontece', async () => {
-    const g = await setup(new FakeSource(), null);
-    const router = TestBed.inject(Router);
-
-    spyOn(router, 'navigate');
-    const c = g.componentInstance as unknown as { onAssessmentConcluded(): Promise<void>; openDiagnosis(): void };
-
-    await c.onAssessmentConcluded();
-    c.openDiagnosis();
-
-    expect(router.navigate).not.toHaveBeenCalled();
-  });
-
   describe('cadastro do Diagnóstico no painel lateral', () => {
     const el = (f: ComponentFixture<PatientHubComponent>): HTMLElement => f.nativeElement as HTMLElement;
     const open = async (f: ComponentFixture<PatientHubComponent>): Promise<void> => {
@@ -1008,6 +933,62 @@ describe('PatientHubComponent', () => {
       expect(inputs.responsibleName).toBe('Dr. Carlos Eduardo Lima');
       expect(el(f).querySelector('.hub__diag--editing')).not.toBeNull();
       expect(el(f).querySelector('[aria-label="Salvar diagnóstico"]')).not.toBeNull();
+    });
+
+    it('o lápis do card do paciente abre a edição do cadastro (editar campos ou adicionar informações)', async () => {
+      const source = new FakeSource();
+      const f = await setup(source);
+      const assistant = TestBed.inject(AiAssistantService);
+
+      await clickLabel(f, 'Editar paciente');
+      await open(f);
+
+      expect(assistant.activeAction()?.id).toBe('edit-patient');
+      // Salvo (paciente de exemplo, sem API): a tela é recarregada.
+      const loads = spyOn(source, 'loadProfile').and.callThrough();
+
+      await (assistant.activeAction()?.editor?.inputs?.['submit'] as (v: Record<string, string>) => Promise<void>)({
+        name: 'Ana',
+      });
+      await f.whenStable();
+
+      expect(loads).toHaveBeenCalledTimes(1);
+    });
+
+    it('sem localização, o "+" da legenda abre o cadastro da localização', async () => {
+      const source = new FakeSource();
+
+      source.profile = { ...PROFILE, bed: '', ward: '' };
+      const f = await setup(source);
+      const assistant = TestBed.inject(AiAssistantService);
+
+      await clickLabel(f, 'Informar a localização do paciente');
+      await open(f);
+
+      expect(assistant.activeAction()?.id).toBe('add-stay');
+      const loads = spyOn(source, 'loadProfile').and.callThrough();
+
+      await (assistant.activeAction()?.editor?.inputs?.['submit'] as (v: Record<string, string>) => Promise<void>)({
+        ward: 'Ala 1',
+      });
+      await f.whenStable();
+
+      expect(loads).toHaveBeenCalledTimes(1);
+    });
+
+    it('com localização cadastrada não há "+" na legenda', async () => {
+      const f = await setup(new FakeSource());
+
+      expect(el(f).querySelector('[aria-label="Informar a localização do paciente"]')).toBeNull();
+    });
+
+    it('sem ala nem leito, a legenda da localização convida a informar', async () => {
+      const source = new FakeSource();
+
+      source.profile = { ...PROFILE, bed: '', ward: '' };
+      const f = await setup(source);
+
+      expect(text(f)).toContain('Insira a unidade ou ala ou leito em que o paciente está internado.');
     });
 
     it('o ✓ do card pede o salvamento ao editor', async () => {
@@ -1110,8 +1091,8 @@ describe('PatientHubComponent', () => {
       expect(titles).toEqual([
         'Diagnóstico',
         'Metas nutricionais',
-        'Prescrição ativa',
         'Avaliação clínica',
+        'Prescrição ativa',
         'Avaliação nutricional e funcional',
         'Evoluções',
         'Mensagens',
@@ -1132,12 +1113,12 @@ describe('PatientHubComponent', () => {
         targets: { kcalPerDay: 1680, kcalPerKg: 25, proteinPerDay: 100, proteinPerKg: 1.5 },
       });
       f.detectChanges();
-      const bars = Array.from(el().querySelectorAll<HTMLElement>('.hub__tile-bar'));
+      const bars = Array.from(el().querySelectorAll<HTMLElement>('.hub__tile-dot'));
 
       expect(bars.map(b => b.dataset['nutrient'])).toEqual(['caloric', 'protein']);
       expect(bars.map(b => b.closest('.hub__tile')?.textContent)).toEqual([
-        jasmine.stringContaining('Calorias'),
-        jasmine.stringContaining('Proteína'),
+        jasmine.stringContaining('Meta calórica'),
+        jasmine.stringContaining('Meta proteica'),
       ] as unknown as string[]);
     });
 
@@ -1310,8 +1291,8 @@ describe('PatientHubComponent', () => {
       const inputs = (await openClinical()) as { saved: () => void };
 
       expect(hub.measures()?.weight?.caption).toContain('6 medições');
-      // O Peso abre sozinho; o IMC nasce fechado (card com o valor), com a opção de abrir o gráfico.
-      expect(el().querySelectorAll('app-measure-chart').length).toBe(1);
+      // Nenhum card de histórico abre sozinho (card com o valor, com a opção de abrir o gráfico).
+      expect(el().querySelectorAll('app-measure-chart').length).toBe(0);
       expect(el().textContent).toContain('Peso');
       inputs.saved();
 
@@ -1324,30 +1305,7 @@ describe('PatientHubComponent', () => {
       expect(hub.measures()?.weight?.caption).toContain('6 medições');
     });
 
-    it('o atalho tracejado do card (NRS-2002, GLIM, SARC-F) abre a conversa compacta só desse dado', async () => {
-      const hub = f.componentInstance as unknown as { addClinicalItem(title: string): void };
-      const assistant = TestBed.inject(AiAssistantService);
-
-      hub.addClinicalItem('GLIM');
-      await f.whenStable();
-
-      expect(assistant.activeAction()?.id).toBe('clinical-item');
-      expect(assistant.activeAction()?.compact).toBeTrue();
-    });
-
-    it('salvar o dado do atalho recarrega o card e fecha a sidebar', async () => {
-      const hub = f.componentInstance as unknown as { addClinicalItem(title: string): void };
-      const assistant = TestBed.inject(AiAssistantService);
-
-      spyOn(assistant, 'closePanel');
-
-      hub.addClinicalItem('SARC-F');
-      await assistant.activeAction()?.conversation?.submit({ value: '3' });
-
-      expect(assistant.closePanel).toHaveBeenCalledWith();
-    });
-
-    it('sem avaliação clínica o estado vazio abre a conversa pergunta por pergunta, não o editor', () => {
+    it('sem avaliação clínica o estado vazio abre o editor com todos os campos', () => {
       const hub = f.componentInstance as unknown as {
         clinicalFilled: { set(v: boolean): void };
         editClinicalAssessment(): void;
@@ -1358,8 +1316,8 @@ describe('PatientHubComponent', () => {
       const action = TestBed.inject(AiAssistantService).activeAction();
 
       expect(action?.id).toBe('clinical-assessment');
-      expect(action?.conversation?.steps[0].id).toBe('tnType');
-      expect(action?.editor).toBeUndefined();
+      expect(action?.editor).toBeDefined();
+      expect(action?.conversation).toBeUndefined();
     });
 
     it('o primeiro dia da faixa de datas é o do cadastro (ou o início da terapia); sem nenhum, não há limite', () => {
@@ -1453,7 +1411,23 @@ describe('PatientHubComponent', () => {
 
       expect(strips.length).toBe(1);
       expect(el().querySelector('app-page-header app-date-strip')).toBeNull();
-      expect(identity.nextElementSibling).toBe(strips[0]);
+      // Logo abaixo do título da Avaliação clínica (Thiago, 2026-12-07), não mais abaixo do card do paciente.
+      expect(identity.nextElementSibling).toBeNull();
+      expect(strips[0].previousElementSibling?.tagName.toLowerCase()).toBe('app-section-header');
+      expect(strips[0].previousElementSibling?.textContent).toContain('Avaliação clínica');
+    });
+
+    it('a faixa de datas só aparece com mais de um dia de tratamento', () => {
+      const hub = f.componentInstance as unknown as { profile: { set(p: unknown): void } };
+
+      hub.profile.set({ ...PROFILE, registeredAt: '2026-05-28' });
+      f.detectChanges();
+
+      expect(el().querySelector('app-date-strip')).toBeNull();
+      hub.profile.set({ ...PROFILE, registeredAt: '2026-05-27' });
+      f.detectChanges();
+
+      expect(el().querySelector('app-date-strip')).not.toBeNull();
     });
 
     it('no mobile o cabeçalho não tem o sino (só os atalhos)', async () => {

@@ -5,6 +5,7 @@
         <app-tip
           [label]="action.label"
           [primary]="action.primary ?? false"
+          [finish]="action.finish ?? false"
           (click)="onAction(action.id)"
         />
       }

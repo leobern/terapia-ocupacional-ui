@@ -41,7 +41,6 @@ import { ViewportBreakpointService } from '../../shared/services/viewport-breakp
 import { DailyAdequacy } from '../daily-evolution/adequacy/adequacy.models';
 import { AdequacySummaryComponent } from '../daily-evolution/adequacy/adequacy-summary.component';
 import { DailyAdequacyService } from '../daily-evolution/adequacy/daily-adequacy.service';
-import { DiagnosisSource } from '../diagnosis/diagnosis-source';
 import { FollowUpStatusComponent } from '../follow-up-closure/follow-up-status.component';
 import { HospitalContextService } from '../home/hospital-context.service';
 import { LinkRevocationChecker } from '../home/link-revocation-checker';
@@ -58,12 +57,13 @@ import { AssessmentFieldId } from './assessment/assessment.models';
 import { AssessmentSource } from './assessment/assessment-source';
 import { ChangeLocationAction } from './change-location/change-location.action';
 import { MeasureChartComponent } from './charts/measure-chart.component';
-import { ClinicalAssessmentConversation } from './clinical-assessment/clinical-assessment.conversation';
 import { ClinicalAssessmentEditorComponent } from './clinical-assessment/clinical-assessment-editor.component';
 import { ClinicalAssessmentSource } from './clinical-assessment/clinical-assessment-source';
 import { ClinicalTilesComponent } from './clinical-assessment/clinical-tiles.component';
 import { DailyRecordEditorComponent } from './daily-record/daily-record-editor.component';
 import { DiagnosisEditorComponent } from './diagnosis-editor/diagnosis-editor.component';
+import { AddStayAction } from './edit-patient/add-stay.action';
+import { EditPatientAction } from './edit-patient/edit-patient.action';
 import { PatientEvolutionsComponent } from './evolutions/patient-evolutions.component';
 import { MeasuresSource } from './measures-source';
 import { buildMeasuresView, type MeasuresView } from './measures-view';
@@ -74,7 +74,6 @@ import { NutritionalFunctionalEditorComponent } from './nutritional-functional/n
 import { NutritionalFunctionalTilesComponent } from './nutritional-functional/nutritional-functional-tiles.component';
 import { PatientHubProfile } from './patient-hub.models';
 import { PatientHubSource } from './patient-hub-source';
-import { PlanSectionComponent } from './plan/plan-section.component';
 import { NutritionReviewEditorComponent } from './prescription/nutrition-review-editor.component';
 import { Prescription } from './prescription/prescription.models';
 import { PrescriptionEditorComponent } from './prescription/prescription-editor.component';
@@ -114,10 +113,6 @@ type CardMode = 'view' | 'empty';
 
 const DAY_MS = 86_400_000;
 
-export const DIAGNOSIS_OFFLINE_HINT = 'Sem conexão: o cálculo do diagnóstico precisa de conexão.';
-export const DIAGNOSIS_FAILED_HINT =
-  'Não foi possível calcular o diagnóstico agora. Abra a aba Diagnóstico para tentar de novo.';
-
 interface TargetTile {
   /** Barrinha de sinalização no canto: Calorias verde, Proteína azul. */
   readonly bar?: 'caloric' | 'protein';
@@ -146,7 +141,6 @@ interface TargetTile {
     FollowUpStatusComponent,
     PageContainerComponent,
     PhIconComponent,
-    PlanSectionComponent,
     PrescriptionSummaryComponent,
     AdequacySummaryComponent,
     PriorStaysBoxComponent,
@@ -197,6 +191,12 @@ export class PatientHubComponent implements OnInit {
       : new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
   });
   protected readonly day = signal(this.today);
+  /** A faixa de datas só aparece com mais de um dia de tratamento (ou ao rever um dia anterior). */
+  protected readonly showDates = computed(() => {
+    const first = this.firstDay();
+
+    return !sameDay(this.day(), this.today) || (first !== null && !sameDay(first, this.today));
+  });
   /**
    * Somente leitura (Thiago, 2026-11-25): numa data anterior à de hoje o paciente mostra todos os dados, com as cores,
    * mas sem botões de editar nem de cadastrar. Vale também quando se volta no tempo pela faixa de datas.
@@ -254,17 +254,8 @@ export class PatientHubComponent implements OnInit {
   protected readonly clinicalFilled = signal(false);
   /** A avaliação nutricional e funcional já tem algum valor. */
   protected readonly nutritionalFilled = signal(false);
-  /**
-   * A tela se monta na ordem do fluxo (Thiago, 2026-11-25): Diagnóstico → Avaliação clínica → Avaliação nutricional e
-   * funcional → Metas, Prescrição e Evoluções. Cada etapa só aparece quando a anterior tem dados.
-   */
-  protected readonly showClinical = computed(() => this.hypothesis() !== null);
-  protected readonly showNutritional = computed(() => this.showClinical() && this.clinicalFilled());
-  /**
-   * Depois da avaliação clínica a tela já mostra Evoluções, Metas e Prescrição, cada uma com o seu estado vazio
-   * (Thiago, 2026-11-29): sem ordem fixa, e os três viram tarefas do dia do médico.
-   */
-  protected readonly showRest = computed(() => this.showClinical() && this.clinicalFilled());
+  // Jornada do médico (Thiago, 2026-12-07): sem ordem fixa. Todas as seções ficam na tela e cada uma mostra o que
+  // foi informado ou o seu estado vazio; nada espera o diagnóstico nem a avaliação clínica.
 
   /** Muda a cada mensagem gravada, para a lista de Mensagens recarregar. */
   protected readonly messagesVersion = signal(0);
@@ -283,7 +274,6 @@ export class PatientHubComponent implements OnInit {
   protected readonly prescription = signal<readonly Prescription[]>([]);
 
   /** Aviso do fluxo automático Avaliação → Diagnóstico (offline ou falha de leitura). */
-  protected readonly diagnosisHint = signal<string | null>(null);
 
   protected readonly hospitalId = computed(() => this.context.selected()?.id ?? null);
   /** Só quem pode editar (médico, dia de hoje) abre o editor pelo card da meta. */
@@ -298,23 +288,32 @@ export class PatientHubComponent implements OnInit {
     const n = (v: number): string => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 
     return [
-      { bar: 'caloric', label: 'Calorias', unit: 'kcal/kg', value: n(a.targets.kcalPerKg) },
-      { label: 'Meta calórica', unit: 'kcal/dia', value: n(a.targets.kcalPerDay) },
-      { bar: 'protein', label: 'Proteína', unit: 'g/kg', value: n(a.targets.proteinPerKg) },
-      { label: 'Meta proteica', unit: 'g/dia', value: n(a.targets.proteinPerDay) },
+      { label: 'Calorias', unit: 'kcal/kg', value: n(a.targets.kcalPerKg) },
+      { bar: 'caloric', label: 'Meta calórica', unit: 'kcal/dia', value: n(a.targets.kcalPerDay) },
+      { label: 'Proteína', unit: 'g/kg', value: n(a.targets.proteinPerKg) },
+      { bar: 'protein', label: 'Meta proteica', unit: 'g/dia', value: n(a.targets.proteinPerDay) },
     ];
   });
   /** Gráficos de Peso e IMC do backend; `null` até a primeira leitura (sem medições, os gráficos não aparecem). */
   protected readonly measures = signal<MeasuresView | null>(null);
   protected readonly hospitalName = computed(() => this.context.selected()?.name ?? '');
   /** Textos do cabeçalho; `null` enquanto o perfil não carregou. */
+  /** Legenda da localização quando ala e leito ainda não foram cadastrados (Thiago, 2026-12-07). */
+  /** Prescrição depende das metas: sem metas não há botão; com metas, "+" se vazia e lápis se já existe. */
+  protected readonly prescriptionActionIcon = computed(() => {
+    if (this.readOnly() || this.targetTiles() === null) {
+      return null;
+    }
+
+    return this.prescription().length > 0 ? 'pencil-simple-line' : 'plus';
+  });
+  protected readonly bedHint = 'Insira a unidade ou ala ou leito em que o paciente está internado.';
   protected readonly header = computed(() => {
     const p = this.profile();
 
     if (p === null) {
       return null;
     }
-    const [y, m, d] = p.birthDate.split('-');
     const days =
       p.therapyStartDate === null
         ? null
@@ -328,7 +327,7 @@ export class PatientHubComponent implements OnInit {
 
     return {
       bed: [p.ward, p.bed === '' ? '' : `Leito ${p.bed}`].filter(part => part !== '').join(' · '),
-      details: `${this.ageOf(p.birthDate)} anos · ${d}/${m}/${y}`,
+      details: this.birthDetails(p.birthDate),
       therapyDays,
     };
   });
@@ -339,9 +338,10 @@ export class PatientHubComponent implements OnInit {
   private readonly screenActions = inject(ScreenActionsService);
   private readonly moveBed = inject(MoveBedAction);
   private readonly changeLocation = inject(ChangeLocationAction);
+  private readonly editPatientAction = inject(EditPatientAction);
+  private readonly addStayAction = inject(AddStayAction);
   private readonly source = inject(PatientHubSource);
   private readonly measuresSource = inject(MeasuresSource);
-  private readonly clinicalConversation = inject(ClinicalAssessmentConversation);
   private readonly prescriptions = inject(PrescriptionSource);
   private readonly messages = inject(PatientMessageSource);
   private readonly adequacyService = inject(DailyAdequacyService);
@@ -352,7 +352,6 @@ export class PatientHubComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly aiAssistant = inject(AiAssistantService);
   private readonly editorController = inject(AssistantEditorController);
-  private readonly diagnosisSource = inject(DiagnosisSource);
   private readonly clinicalSource = inject(ClinicalAssessmentSource);
   private readonly nutritionalSource = inject(AssessmentSource);
   private readonly now = inject(NOW);
@@ -468,6 +467,35 @@ export class PatientHubComponent implements OnInit {
   }
 
   /** "+" das Mensagens ou ação dos atalhos: abre o cadastro conversacional da mensagem (o mesmo do comunicado). */
+  /** Lápis do card do paciente: edita os campos já cadastrados ou adiciona novas informações ao cadastro. */
+  protected editPatient(): void {
+    const profile = this.profile();
+
+    if (profile !== null) {
+      this.aiAssistant.openAction(
+        this.editPatientAction.build(
+          {
+            birthDate: profile.birthDate,
+            fullName: profile.fullName ?? null,
+            id: profile.id,
+            medicalRecordNumber: profile.medicalRecordNumber ?? null,
+            sex: profile.sex ?? null,
+          },
+          () => void this.load(),
+        ),
+      );
+    }
+  }
+
+  /** "+" da legenda de localização: o paciente ainda não tem unidade, ala nem leito. */
+  protected addStay(): void {
+    const profile = this.profile();
+
+    if (profile !== null) {
+      this.aiAssistant.openAction(this.addStayAction.build(profile.id, () => void this.load()));
+    }
+  }
+
   protected editMessage(): void {
     this.aiAssistant.openAction(this.messageAction());
   }
@@ -506,36 +534,6 @@ export class PatientHubComponent implements OnInit {
     }
   }
 
-  /** US-004-5-01 cenário 1: concluída a avaliação, abre o Diagnóstico só se há triagem positiva. */
-  protected async onAssessmentConcluded(): Promise<void> {
-    const id = this.patientId();
-
-    this.diagnosisHint.set(null);
-    if (id === null) {
-      return;
-    }
-    if (!this.connectivity.online()) {
-      this.diagnosisHint.set(DIAGNOSIS_OFFLINE_HINT);
-
-      return;
-    }
-    try {
-      if ((await this.diagnosisSource.load(id)).screeningPositive) {
-        await this.router.navigate(['/patients', id, 'diagnosis']);
-      }
-    } catch {
-      this.diagnosisHint.set(DIAGNOSIS_FAILED_HINT);
-    }
-  }
-
-  protected openDiagnosis(): void {
-    const id = this.patientId();
-
-    if (id !== null) {
-      void this.router.navigate(['/patients', id, 'diagnosis']);
-    }
-  }
-
   /** Tipo do erro de tela: sem rede quando o navegador está offline; senão erro ao carregar. */
   protected errorKind(): StateKind {
     return stateKindOfError(null);
@@ -550,22 +548,6 @@ export class PatientHubComponent implements OnInit {
   }
 
   /** Lápis da Avaliação clínica: abre o editor no painel lateral (Figma 4775:26535). Com o editor aberto, é o ✓: salva. */
-  /** Atalho tracejado do card (NRS-2002, GLIM, SARC-F): pergunta só esse dado, numa camada compacta. */
-  protected addClinicalItem(title: string): void {
-    const id = this.profile()?.id;
-
-    if (id === undefined) {
-      return;
-    }
-    this.aiAssistant.openAction(
-      this.clinicalConversation.buildItem(id, title, () => {
-        this.clinicalVersion.update(v => v + 1);
-        void this.refreshFlow();
-        this.aiAssistant.closePanel();
-      }),
-    );
-  }
-
   protected editClinicalAssessment(): void {
     if (this.clinicalEditing()) {
       this.editorController.run('save');
@@ -585,18 +567,11 @@ export class PatientHubComponent implements OnInit {
       this.aiAssistant.closePanel();
     };
 
-    // Primeira avaliação: conversa pergunta por pergunta (igual ao cadastro); depois, o editor com os cards.
-    if (!this.clinicalFilled()) {
-      this.aiAssistant.openAction(this.clinicalConversation.build(id, onSaved));
-
-      return;
-    }
     this.aiAssistant.openAction({
       editor: {
         component: ClinicalAssessmentEditorComponent,
         description:
           'Insira manualmente os dados ou escreva uma mensagem com os dados que gostaria de alterar ou inserir.',
-        hint: 'Você também pode enviar via áudio.',
         inputs: {
           patientId: id,
           saved: onSaved,
@@ -630,14 +605,12 @@ export class PatientHubComponent implements OnInit {
         component: NutritionalFunctionalEditorComponent,
         description:
           'Insira manualmente os dados ou escreva uma mensagem com os dados que gostaria de alterar ou inserir.',
-        hint: 'Você também pode enviar via áudio.',
         inputs: {
           focusField,
           patientId: id,
           saved: (): void => {
             this.nutritionalVersion.update(v => v + 1);
             void this.refreshFlow();
-            void this.onAssessmentConcluded();
           },
         },
         title: 'Avaliação nutricional e funcional',
@@ -693,7 +666,6 @@ export class PatientHubComponent implements OnInit {
         description:
           'Cole ou escreva o texto do prontuário: motivo da internação, intercorrências e demais dados relevantes. ' +
           'Depois eu posso sintetizar o diagnóstico para você.',
-        hint: 'Você também pode enviar via áudio.',
         inputs: {
           initialText: this.hypothesis() ?? '',
           patientId: id,
@@ -729,7 +701,6 @@ export class PatientHubComponent implements OnInit {
         component: DailyRecordEditorComponent,
         description:
           'Registre a evolução do paciente: insira manualmente os parâmetros e resultados ou escreva uma mensagem com os dados.',
-        hint: 'Você também pode enviar via áudio.',
         inputs: {
           patientId: id,
           saved: (): void => {
@@ -750,15 +721,17 @@ export class PatientHubComponent implements OnInit {
     if (id === undefined || this.professional.read().role !== 'doctor') {
       return;
     }
+    const creating = this.targetTiles() === null;
+
     this.aiAssistant.openAction({
       editor: {
         component: NutritionReviewEditorComponent,
-        description:
-          'Revise a meta vigente, a via de nutrição e a prescrição ativa. Ajuste o que mudou ou mantenha a prescrição.',
-        hint: 'Você também pode enviar via áudio.',
+        description: creating
+          ? 'Informe a meta calórica e a meta proteica do paciente.'
+          : 'Revise a meta vigente e a prescrição ativa. Ajuste o que mudou ou mantenha a prescrição.',
         inputs: {
+          creating,
           patientId: id,
-          routeSaved: (): void => undefined,
           targetsSaved: (): void => {
             void this.reloadResults();
           },
@@ -783,7 +756,6 @@ export class PatientHubComponent implements OnInit {
         component: PrescriptionEditorComponent,
         description:
           'Ajuste a prescrição: insira manualmente os dados ou use a última prescrição como ponto de partida.',
-        hint: 'Você também pode enviar via áudio.',
         inputs: {
           hospitalId: hospital,
           patientId: id,
@@ -926,6 +898,16 @@ export class PatientHubComponent implements OnInit {
         this.status.set('error');
       }
     }
+  }
+
+  /** "74 anos · 19/08/1952"; sem nascimento informado, nada (a linha some). */
+  private birthDetails(birthDate: string | null): string {
+    if (birthDate === null) {
+      return '';
+    }
+    const [y, m, d] = birthDate.split('-');
+
+    return `${this.ageOf(birthDate)} anos · ${d}/${m}/${y}`;
   }
 
   private ageOf(birthDate: string): number {

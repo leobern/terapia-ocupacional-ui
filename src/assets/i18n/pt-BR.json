@@ -224,6 +224,77 @@
       "title": "Crie uma nova senha"
     }
   },
+  "addStay": {
+    "finish": "Finalizar",
+    "kinds": {
+      "ala": "Ala",
+      "leito": "Leito",
+      "unidade": "Unidade"
+    },
+    "messages": {
+      "empty": "Informe ao menos a unidade, a ala ou o leito.",
+      "error": "Não foi possível cadastrar a localização. Tente novamente.",
+      "invalidBed": "Informe o número do leito.",
+      "invalidPlace": "Informe o nome da unidade ou da ala.",
+      "kindChoice": "Selecione Unidade, Ala ou Leito.",
+      "success": "Localização do paciente cadastrada com sucesso."
+    },
+    "prompts": {
+      "bed": "Qual é o leito?",
+      "bedMore": "Gostaria de informar também o leito? Você pode finalizar agora.",
+      "kind": "Informe onde o paciente está internado. Qual dado você gostaria de informar primeiro?",
+      "placeAla": "Qual é a ala?",
+      "placeUnidade": "Qual é a unidade?"
+    },
+    "title": "Localização do paciente",
+    "description": "Informe a unidade, a ala ou o leito onde o paciente está internado. Um dado só já basta.",
+    "save": "Salvar localização"
+  },
+  "patientEdit": {
+    "fields": {
+      "birthDate": "Data de nascimento",
+      "name": "Nome",
+      "same": "SAME",
+      "sex": "Sexo"
+    },
+    "finish": "Concluir",
+    "messages": {
+      "done": "Cadastro concluído.",
+      "duplicateSame": "Já existe um paciente com esse SAME neste hospital.",
+      "error": "Não foi possível atualizar o cadastro. Tente novamente.",
+      "fieldChoice": "Selecione um dos campos: {list}.",
+      "invalidBirthDate": "Informe uma data de nascimento válida.",
+      "invalidName": "Informe o nome completo do paciente.",
+      "invalidSame": "Informe o número do SAME.",
+      "invalidSex": "Selecione o sexo do paciente.",
+      "modeChoice": "Selecione Editar campos ou Adicionar informações.",
+      "nothingToAdd": "Todos os campos do cadastro já foram preenchidos.",
+      "nothingToEdit": "Nenhum campo do cadastro foi preenchido ainda.",
+      "success": "Cadastro atualizado com sucesso."
+    },
+    "modes": {
+      "add": "Adicionar informações",
+      "edit": "Editar campos"
+    },
+    "prompts": {
+      "birthDate": "Qual é a data de nascimento? (dd/mm/aaaa)",
+      "continue": "Gostaria de editar ou adicionar mais algum dado do paciente?",
+      "fieldAdd": "Qual informação você gostaria de adicionar?",
+      "fieldEdit": "Qual campo você gostaria de editar?",
+      "mode": "Você gostaria de editar os campos ou adicionar novas informações ao cadastro do paciente?",
+      "name": "Qual é o nome completo do paciente?",
+      "same": "Qual é o número do SAME?",
+      "sex": "Qual é o sexo do paciente?"
+    },
+    "sex": {
+      "FEMALE": "Feminino",
+      "MALE": "Masculino",
+      "NOT_INFORMED": "Não informado"
+    },
+    "title": "Editar paciente",
+    "save": "Salvar alterações",
+    "description": "Atualize os dados do paciente. Nenhum campo é obrigatório."
+  },
   "patientRegistration": {
     "admit": {
       "no": "Não",
@@ -246,10 +317,6 @@
       "unavailable": "Não foi possível verificar o paciente agora. Tente novamente.",
       "yes": "Sim, é o mesmo paciente",
       "yesThis": "Sim, é este paciente"
-    },
-    "extras": {
-      "no": "Não, seguir",
-      "yes": "Sim, quero informar"
     },
     "locationKind": {
       "ALA": "Ala",
@@ -286,38 +353,49 @@
       "locationTypeRepeated": "Esse tipo já foi informado. Selecione o outro tipo.",
       "phoneInvalid": "Informe um telefone válido, com DDD.",
       "sameTooLong": "O SAME deve ter no máximo 30 caracteres.",
-      "saveChoice": "Toque em Salvar para concluir o cadastro.",
+      "saveChoice": "Selecione Salvar paciente para concluir o cadastro.",
+      "entryChoice": "Selecione uma das opções: nome, data de nascimento, leito, unidade ou ala, ou diagnóstico.",
+      "entryRequired": "Para continuar, informe este dado.",
       "specialtyRequired": "Informe a especialidade do médico.",
-      "specialtyTooLong": "A especialidade deve ter no máximo 100 caracteres."
+      "specialtyTooLong": "A especialidade deve ter no máximo 100 caracteres.",
+      "moreChoice": "Selecione Informar mais dados ou Salvar paciente.",
+      "noHospital": "Selecione um hospital para cadastrar o paciente."
+    },
+    "entry": {
+      "birthDate": "Data de nascimento",
+      "bed": "Leito",
+      "location": "Unidade ou ala",
+      "name": "Nome",
+      "note": "Diagnóstico"
     },
     "moreData": "Informar mais dados",
     "prompts": {
-      "addLocation": "Deseja adicionar Unidade e/ou Ala à internação?",
-      "admissionNumber": "Qual o número de atendimento?",
-      "admit": "Deseja internar o paciente agora?",
-      "bedNumber": "Qual o leito do paciente?",
-      "birthDate": "Qual a data de nascimento? (dd/mm/aaaa)",
-      "confirmSave": "Tudo pronto. Confira os dados abaixo: posso salvar o cadastro do paciente?",
+      "addLocation": "Deseja informar unidade e/ou ala?",
+      "admissionNumber": "Qual é o número de atendimento?",
+      "admit": "Deseja registrar a internação agora?",
+      "bedNumber": "Qual é o leito do paciente?",
+      "birthDate": "Qual é a data de nascimento? (dd/mm/aaaa)",
+      "confirmSave": "Confira os dados do paciente antes de salvar.",
       "diagnosis": "Qual é o diagnóstico de internação?",
-      "doctor": "Quem é o médico responsável? É o médico que atendeu o paciente primeiro. Escolha um cadastrado ou digite o nome e sobrenome.",
-      "doctorCreate": "Não encontrei esse médico. Deseja cadastrá-lo como contato?",
-      "doctorPhone": "Qual é o contato dele (de preferência WhatsApp, com DDD)?",
-      "doctorSpecialty": "Qual é a especialidade dele?",
-      "extrasAdmission": "Tem alguma informação adicional sobre o paciente? Posso registrar:\n• SAME (número do prontuário)\n• Leito\n• Convênio\n• Número de atendimento\n• Data de internação hospitalar\n• Data de início da terapia nutricional\n• Unidade e/ou ala\nQuer informar algum desses?",
-      "extrasBasic": "Tem alguma informação adicional sobre o paciente? Posso registrar o SAME (número do prontuário). Quer informar?",
-      "fullName": "Me fale o nome completo do paciente",
-      "healthInsurance": "Qual o convênio?",
-      "hospitalAdmissionDate": "Qual a data de internação hospitalar? (dd/mm/aaaa)",
-      "location1More": "Deseja adicionar outra localização?",
-      "location1Type": "Qual o tipo da localização? (Unidade ou Ala)",
-      "location1Value": "Qual o valor da localização?",
-      "location2More": "Deseja adicionar mais uma localização?",
-      "location2Type": "Qual o tipo da outra localização? (Unidade ou Ala)",
-      "location2Value": "Qual o valor da outra localização?",
+      "doctor": "Quem é o médico responsável? Escolha um cadastrado ou informe nome e sobrenome.",
+      "doctorCreate": "Médico não encontrado. Deseja cadastrá-lo como contato?",
+      "doctorPhone": "Qual é o contato do médico, preferencialmente WhatsApp, com DDD?",
+      "doctorSpecialty": "Qual é a especialidade do médico?",
+      "entry": "Vamos cadastrar um paciente. Qual dado você gostaria de informar?",
+      "fullName": "Qual é o nome completo do paciente?",
+      "healthInsurance": "Qual é o convênio?",
+      "hospitalAdmissionDate": "Qual é a data de internação hospitalar? (dd/mm/aaaa)",
+      "location1More": "Deseja informar outra localização?",
+      "location1Type": "Qual é o tipo de localização? (Unidade ou Ala)",
+      "location1Value": "Qual é a unidade ou a ala?",
+      "location2More": "Deseja informar mais uma localização?",
+      "location2Type": "Qual é o tipo da outra localização? (Unidade ou Ala)",
+      "location2Value": "Qual é a outra unidade ou ala?",
       "locationRemove": "Deseja remover alguma localização antes de concluir?",
-      "medicalRecordNumber": "Qual o SAME do paciente?",
-      "nutritionalTherapyStartDate": "Qual a data de início da terapia nutricional? (dd/mm/aaaa)",
-      "sex": "Qual o sexo do paciente?"
+      "medicalRecordNumber": "Qual é o número do SAME?",
+      "more": "Gostaria de informar mais dados, como:\n• Data de nascimento\n• Sexo\n• Diagnóstico\n• Outras informações\n\nOu você pode salvar o paciente agora e cadastrar essas informações mais tarde.",
+      "nutritionalTherapyStartDate": "Qual é a data de início da terapia nutricional? (dd/mm/aaaa)",
+      "sex": "Qual é o sexo do paciente?"
     },
     "save": "Salvar",
     "savePatient": "Salvar paciente",
@@ -344,7 +422,9 @@
       "title": "Dados do paciente"
     },
     "title": "Cadastrar paciente",
-    "today": "Hoje"
+    "today": "Hoje",
+    "formTitle": "Cadastrar paciente",
+    "formDescription": "Preencha os dados que você tiver. Nenhum campo é obrigatório: um só já salva o paciente, e o restante pode ser informado depois."
   },
   "session": {
     "expired": "Sua sessão expirou. Faça login novamente."

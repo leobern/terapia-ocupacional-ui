@@ -21,7 +21,7 @@ describe('devTokenInterceptor + DevTokenService', () => {
 
   it('busca o token uma vez e o envia como Bearer nas chamadas à API', () => {
     http.get('/api/v1/a').subscribe();
-    controller.expectOne('/api/v1/dev/token?email=almira@conductia.com').flush({ accessToken: 'jwt-teste' });
+    controller.expectOne('/api/v1/dev/token?email=mariana.rezende@conductia.com').flush({ accessToken: 'jwt-teste' });
     const first = controller.expectOne('/api/v1/a');
 
     expect(first.request.headers.get('Authorization')).toBe('Bearer jwt-teste');
@@ -58,10 +58,10 @@ describe('devTokenInterceptor + DevTokenService', () => {
       window.history.replaceState(null, '', window.location.pathname);
     });
 
-    it('sem escolha usa a Almira; ?usuario=gestor guarda o gestor (menus de Farmácia e Equipe) e vale depois', () => {
+    it('sem escolha usa a Mariana; ?usuario=gestor guarda o gestor (menus de Farmácia e Equipe) e vale depois', () => {
       localStorage.removeItem(key);
 
-      expect(DevTokenService.currentEmail()).toBe('almira@conductia.com');
+      expect(DevTokenService.currentEmail()).toBe('mariana.rezende@conductia.com');
       window.history.replaceState(null, '', `${window.location.pathname}?usuario=gestor`);
 
       expect(DevTokenService.currentEmail()).toBe('gestor@conductia.com');
@@ -70,20 +70,20 @@ describe('devTokenInterceptor + DevTokenService', () => {
       expect(DevTokenService.currentEmail()).toBe('gestor@conductia.com');
     });
 
-    it('?usuario=almira volta ao padrão e nome desconhecido é ignorado', () => {
+    it('?usuario=mariana volta ao padrão e nome desconhecido é ignorado', () => {
       localStorage.setItem(key, 'gestor@conductia.com');
       window.history.replaceState(null, '', `${window.location.pathname}?usuario=desconhecido`);
 
       expect(DevTokenService.currentEmail()).toBe('gestor@conductia.com');
-      window.history.replaceState(null, '', `${window.location.pathname}?usuario=almira`);
+      window.history.replaceState(null, '', `${window.location.pathname}?usuario=mariana`);
 
-      expect(DevTokenService.currentEmail()).toBe('almira@conductia.com');
+      expect(DevTokenService.currentEmail()).toBe('mariana.rezende@conductia.com');
     });
 
-    it('sem acesso ao armazenamento cai na Almira', () => {
+    it('sem acesso ao armazenamento cai na Mariana', () => {
       spyOn(Storage.prototype, 'getItem').and.throwError('bloqueado');
 
-      expect(DevTokenService.currentEmail()).toBe('almira@conductia.com');
+      expect(DevTokenService.currentEmail()).toBe('mariana.rezende@conductia.com');
     });
   });
 });

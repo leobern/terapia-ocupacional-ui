@@ -50,13 +50,12 @@
   </div>
 
   <nav class="nav-menu__links" aria-label="Navegação principal">
-    @for (item of items; track item.key) {
+    @for (item of visibleItems(); track item.key) {
       <button
         type="button"
         class="nav-menu__link"
         [class.nav-menu__link--active]="activeItem() === item.key"
         [class.keyboard-focus]="keyboardFocused()"
-        [disabled]="disabledItems().includes(item.key)"
         (click)="onItemClick(item.key)"
         (focus)="onFocus()"
         (blur)="onBlur()"

@@ -84,6 +84,8 @@ export interface ConversationOption {
   readonly label: string;
   /** Opção principal (chip preenchido), ex.: "Salvar" na pergunta final do cadastro. */
   readonly primary?: boolean;
+  /** Finalizar cadastro (chip verde com ✓, último da linha, na extrema direita), ex.: "Salvar paciente". */
+  readonly finish?: boolean;
 }
 
 /** Uma linha do cartão de resumo mostrado antes de confirmar (ex.: "Nome" → "Ana Souza"). */
@@ -96,10 +98,21 @@ export interface ConversationSummaryItem {
 export interface ConversationStep {
   readonly id: string;
   readonly prompt: string;
+  /** Pergunta que depende das respostas já dadas (ex.: a lista de dados que ainda faltam); vale no lugar de `prompt`. */
+  readonly promptFor?: (values: Readonly<Record<string, string>>) => string;
   /** Opções selecionáveis; a resposta digitada também é validada por `parse`. */
   readonly options?: readonly ConversationOption[];
+  /** Opções que dependem das respostas já dadas (nunca oferece um atalho sem ação); vale no lugar de `options`. */
+  readonly optionsFor?: (values: Readonly<Record<string, string>>) => readonly ConversationOption[];
   /** Etapa opcional: resposta vazia (ou "Pular") avança sem valor. */
   readonly optional?: boolean;
+  /** Texto do chip azul de pular/finalizar nesta etapa opcional; sem ele vale o `skipLabel` da conversa. */
+  readonly skipLabel?: string;
+  /**
+   * Torna a etapa obrigatória conforme as respostas já dadas (ex.: o dado que o usuário escolheu informar primeiro):
+   * enquanto devolve `true`, não há "Pular" nem atalho para salvar nela.
+   */
+  readonly mandatory?: (values: Readonly<Record<string, string>>) => boolean;
   /** Etapa condicional: só é perguntada quando devolve `true` para as respostas já dadas (ex.: internação só se "sim"). */
   readonly when?: (values: Readonly<Record<string, string>>) => boolean;
   /** Atalho que pula direto para uma etapa adiante (ex.: "Salvar paciente" nas perguntas extras), dispensando as outras. */
@@ -115,7 +128,14 @@ export interface ConversationStep {
   readonly rewind?: (
     answer: string,
     values: Readonly<Record<string, string>>,
-  ) => { readonly stepId: string; readonly set?: Readonly<Record<string, string>> } | null;
+  ) => {
+    readonly stepId: string;
+    readonly set?: Readonly<Record<string, string>>;
+    /** Mantém também as respostas das etapas seguintes (ex.: "Informar mais dados" na confirmação final). */
+    readonly keep?: boolean;
+    /** Dá por puladas as etapas opcionais ainda sem resposta antes do destino (como o atalho "Salvar paciente"). */
+    readonly skipPending?: boolean;
+  } | null;
   /** `values` são as respostas já aceitas (para regras que dependem de etapas anteriores). */
   readonly parse: (answer: string, values: Readonly<Record<string, string>>) => ConversationParseResult;
 }

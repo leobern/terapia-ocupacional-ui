@@ -29,9 +29,11 @@ interface Row {
 }
 
 const UNAVAILABLE_HINTS = {
-  'no-target': 'Defina a meta calórica e proteica no Plano de intervenção para realizar a prescrição.',
+  'no-target': 'Defina as metas nutricionais para realizar a prescrição do paciente.',
   offline: 'Indisponível sem conexão.',
 } as const;
+
+export const NOTHING_RECORDED_HINT = 'Prescrição de hoje ainda não registrada.';
 
 /**
  * Aporte do dia e % de adequação (Figma 4717-9855, "Aporte calórico/proteico"). Só exibe o resultado
@@ -52,7 +54,12 @@ export class AdequacySummaryComponent {
   protected readonly hint = computed(() => {
     const value = this.adequacy();
 
-    return value.status === 'unavailable' ? UNAVAILABLE_HINTS[value.reason] : null;
+    if (value.status === 'unavailable') {
+      return UNAVAILABLE_HINTS[value.reason];
+    }
+
+    // Estado vazio (Thiago, 2026-12-07): nada recebido registrado no dia não vira "0 kcal · 0% da meta".
+    return value.calories.intake === 0 && value.protein.intake === 0 ? NOTHING_RECORDED_HINT : null;
   });
 
   protected readonly rows = computed<readonly Row[]>(() => {

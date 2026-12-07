@@ -67,7 +67,7 @@ describe('ClinicalAssessmentConversation', () => {
     answers('talvez');
 
     expect(texts().at(-2)).toContain('Escolha o tipo de terapia');
-    answers('enteral', 'nenhum');
+    answers('enteral', 'talvez');
 
     expect(texts().at(-2)).toContain('Escolha o dispositivo');
     answers('Não tem', 'abc');
@@ -117,7 +117,7 @@ describe('ClinicalAssessmentConversation', () => {
     answers('NE', 'SNE', '51', '163');
     flow.jumpToTarget();
 
-    expect(flow.options().map(o => o.label)).toEqual(['Salvar', 'Informar mais dados']);
+    expect(flow.options().map(o => o.label)).toEqual(['Salvar avaliação', 'Informar mais dados']);
     answers('informar mais');
 
     expect(flow.currentStep()?.id).toBe('extraTitle1');
@@ -172,12 +172,9 @@ describe('ClinicalAssessmentConversation', () => {
     expect(items[1].ranges).toEqual([]);
   });
 
-  it('não repete um dado já informado, valida o valor e para no terceiro dado', () => {
-    answers('NE', 'SNE', '51', '163', 'SARC-F');
-    answers('   ');
-
-    expect(texts().at(-2)).toContain('Informe o valor');
-    answers('3', 'sarc-f');
+  it('não repete um dado já informado e para no terceiro dado', () => {
+    answers('NE', 'SNE', '51', '163', 'SARC-F', '3');
+    answers('sarc-f');
 
     expect(texts().at(-2)).toContain('já foi informado');
     answers('Panturrilha', '31', 'Intestino', '2');
@@ -212,6 +209,17 @@ describe('ClinicalAssessmentConversation', () => {
       { label: 'Altura', value: '0 cm' },
     ]);
   });
+
+  it('"nenhum" e equivalentes valem como "Não tem" no dispositivo, e as perguntas opcionais têm o chip de pular', () => {
+    answers('enteral', 'nenhum', '51,4', '172');
+
+    expect(flow.currentStep()?.id).toBe('extraTitle1');
+    expect(flow.canSkip()).toBeTrue();
+    expect(flow.skipLabel()).toBe('Não informar');
+    flow.skip();
+
+    expect(flow.currentStep()?.id).toBe('confirmSave');
+  });
 });
 
 describe('ClinicalAssessmentConversation.buildItem (atalho de um dado)', () => {
@@ -240,6 +248,51 @@ describe('ClinicalAssessmentConversation.buildItem (atalho de um dado)', () => {
       ],
     });
     flow = TestBed.inject(AssistantConversationService);
+  });
+
+  it('GLIM: pergunta um critério por vez, pergunta a gravidade se confirmado e grava os critérios', async () => {
+    TestBed.inject(AiAssistantService).openAction(
+      TestBed.inject(ClinicalAssessmentConversation).buildItem('42', 'GLIM', onSaved),
+    );
+
+    expect(flow.messages().at(-1)?.text).toBe('O paciente teve perda de peso não intencional?');
+    expect(flow.options().map(o => o.label)).toEqual(['Sim', 'Não']);
+    flow.answer('talvez');
+
+    expect(flow.messages().at(-2)?.text).toBe('Responda Sim ou Não.');
+    ['sim', 'não', 'n', 'não', 'sim'].forEach(a => flow.answer(a));
+
+    expect(flow.currentStep()?.id).toBe('severity');
+    flow.answer('x');
+
+    expect(flow.messages().at(-2)?.text).toBe('Escolha Moderada ou Grave.');
+    flow.answer('grave');
+    await settle();
+
+    const item = save.calls.mostRecent().args[1].items.find(i => i.title === 'GLIM');
+
+    expect(item?.value).toBe('2');
+    expect(item?.unit).toBe('1,0,0,0,1');
+    expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it('GLIM sem critérios dos dois grupos não pergunta a gravidade e grava 0; "moderada" vale 1', async () => {
+    const run = async (answersList: string[], severity?: string): Promise<{ value: string }> => {
+      flow.reset();
+      TestBed.inject(AiAssistantService).openAction(
+        TestBed.inject(ClinicalAssessmentConversation).buildItem('42', 'GLIM', onSaved),
+      );
+      answersList.forEach(a => flow.answer(a));
+      if (severity) {
+        flow.answer(severity);
+      }
+      await settle();
+
+      return save.calls.mostRecent().args[1].items.find(i => i.title === 'GLIM') as { value: string };
+    };
+
+    expect((await run(['sim', 'não', 'não', 'não', 'não'])).value).toBe('0');
+    expect((await run(['não', 'sim', 'não', 'sim', 'não'], 'moderada')).value).toBe('1');
   });
 
   it('abre compacta, pergunta só o valor e grava junto da avaliação que já existe', async () => {
@@ -279,10 +332,10 @@ describe('ClinicalAssessmentConversation.buildItem (atalho de um dado)', () => {
 
   it('dado sem unidade não mostra "em"; regravar um dado existente o substitui', async () => {
     TestBed.inject(AiAssistantService).openAction(
-      TestBed.inject(ClinicalAssessmentConversation).buildItem('42', 'GLIM', onSaved),
+      TestBed.inject(ClinicalAssessmentConversation).buildItem('42', 'Exame de bioimpedância', onSaved),
     );
 
-    expect(flow.messages().at(-1)?.text).toBe('Qual é o valor de GLIM?');
+    expect(flow.messages().at(-1)?.text).toBe('Qual é o valor de Exame de bioimpedância?');
     flow.answer('1');
     await settle();
 

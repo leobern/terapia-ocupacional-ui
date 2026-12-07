@@ -209,19 +209,15 @@
               {{ responsibleText() }}
             </p>
           } @else {
-            <select
-              class="plan__select"
-              aria-label="Responsável pelo plano"
+            <app-dropdown-select
+              ariaLabel="Responsável pelo plano"
               data-testid="responsible-select"
+              [boxed]="true"
               [disabled]="!connectivity.online()"
-              (change)="chooseResponsible($any($event.target).value)"
-            >
-              @for (name of responsibleChoices(); track name) {
-                <option [value]="name" [selected]="name === responsibleShown()">
-                  {{ name }}
-                </option>
-              }
-            </select>
+              [options]="responsibleChoices()"
+              [value]="responsibleShown()"
+              (valueChange)="chooseResponsible($event)"
+            />
             <p class="plan__value" data-testid="responsible-value">
               Vigente: {{ responsibleText() }}
             </p>

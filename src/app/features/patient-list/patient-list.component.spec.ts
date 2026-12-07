@@ -3,7 +3,6 @@ import { ActivatedRoute, convertToParamMap, ParamMap, provideRouter, Router } fr
 import { BehaviorSubject } from 'rxjs';
 
 import { AiAssistantService } from '../../shared/services/ai-assistant.service';
-import { AssistantConversationService } from '../../shared/services/assistant-conversation.service';
 import { ConnectivityService } from '../../shared/services/connectivity.service';
 import {
   type ScreenAction,
@@ -177,20 +176,32 @@ describe('PatientListComponent', () => {
     expect(text()).toContain('Hospital Um');
     expect(text()).toContain('Ala 1 · Leito 1');
     expect(text()).toContain('VO · NE · NP');
-    expect(text()).toContain('46 anos · 01/01/1980');
+    // Idade e nascimento em duas linhas, sem separador.
+    expect(text()).toContain('46 anos');
+    expect(text()).toContain('01/01/1980');
+    expect(text()).not.toContain('46 anos · 01/01/1980');
     expect(fixture.nativeElement.querySelectorAll('.patient-list__row').length).toBe(3);
   });
 
-  it('paciente real sem terapia nem início informados mostra rótulos neutros e ordena por terapia', async () => {
+  it('paciente real sem terapia nem início informados não mostra rótulo nenhum (estado vazio)', async () => {
     source.result = Promise.resolve([
       { ...census(1)[0], completedCycles: null, id: 'r', therapy: null, therapyStartDate: null },
       ...census(1),
     ]);
     await create();
 
-    expect(text()).toContain('Não informada');
-    expect(text()).toContain('Início da TN não informado');
+    expect(text()).not.toContain('Não informada');
+    expect(text()).not.toContain('não informado');
+    expect((q('.patient-list__row .patient-list__meta') as HTMLElement).textContent?.trim()).toMatch(/^\d+ anos$/);
     expect(text()).not.toContain('Primeira avaliação');
+  });
+
+  it('sem nascimento informado, nem idade nem data aparecem (nada é obrigatório no cadastro)', async () => {
+    source.result = Promise.resolve([{ ...census(1)[0], birthDate: null, therapyStartDate: null }]);
+    await create();
+
+    expect(text()).not.toContain('anos');
+    expect((q('.patient-list__row .patient-list__meta') as HTMLElement).textContent?.trim()).toBe('');
   });
 
   it('mostra início da terapia, gauge (sem rótulo de adequação) e primeira avaliação', async () => {
@@ -271,6 +282,13 @@ describe('PatientListComponent', () => {
     expect(text()).toContain('2 fora da meta');
     // o mais crítico (10%) vem primeiro
     expect((q('.patient-list__cluster .patient-list__row') as HTMLElement).textContent).toContain('Crítico Um');
+  });
+
+  it('ninguém fora da meta: o subtítulo não fala em "0 fora da meta"', async () => {
+    source.result = Promise.resolve([{ ...census(1)[0], adequacy: { caloric: 90, protein: 90 } }]);
+    await create();
+
+    expect(fixture.componentInstance.subtitle()).not.toContain('fora da meta');
   });
 
   describe('ordenação pré-definida (US-004-1-05)', () => {
@@ -503,12 +521,13 @@ describe('PatientListComponent', () => {
     });
   });
 
-  it('mostra Indisponível no lugar do gráfico e a Primeira avaliação antes do nome no mobile', async () => {
+  it('sem adequação não mostra gráfico nem texto, e a Primeira avaliação vem antes do nome no mobile', async () => {
     source.result = Promise.resolve([{ ...census(1)[0], adequacy: null, completedCycles: 0, id: 'n' }]);
     await create();
     const info = q('.patient-list__row .patient-list__info') as HTMLElement;
 
-    expect(q('.patient-list__gauge-na')?.textContent).toContain('Indisponível');
+    expect(q('.patient-list__row app-graph-meta')).toBeNull();
+    expect(text()).not.toContain('Indisponível');
     expect((info.firstElementChild as HTMLElement).className).toContain('patient-list__first');
   });
 
@@ -563,7 +582,7 @@ describe('PatientListComponent', () => {
     expect(heads).toContain('Idade / nascimento');
     expect(heads).toContain('Status');
     expect(text()).toContain('80% · na meta');
-    expect(text()).toContain('Indisponível');
+    expect(text()).not.toContain('Indisponível');
     expect(text()).toContain('01/01/1980');
     q('.data-table__tr')?.click();
 
@@ -719,7 +738,7 @@ describe('PatientListComponent', () => {
 
       expect(statusOf('Ana Souza')).toBe('Primeira avaliação');
       expect(statusOf('Bruno Lima')).toBe('Finalizado');
-      expect(statusOf('Carla Dias')).toBe('');
+      expect(statusOf('Carla Dias')).toBe('NA');
       expect(
         rows.find(r => r.textContent?.includes('Bruno'))?.querySelector('.patient-list__name-cell')?.textContent,
       ).not.toContain('Finalizado');
@@ -993,8 +1012,9 @@ describe('PatientListComponent', () => {
     const assistant = TestBed.inject(AiAssistantService);
 
     expect(assistant.isOpen()).toBeTrue();
-    expect(assistant.view()).toBe('conversation');
-    expect(TestBed.inject(AssistantConversationService).messages()[0].text).toBe('Me fale o nome completo do paciente');
+    expect(assistant.view()).toBe('editor');
+    expect(assistant.activeAction()?.id).toBe('register-patient');
+
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
@@ -1011,10 +1031,8 @@ describe('PatientListComponent', () => {
       assistant.openShortcuts();
       assistant.openAction(actionByLabel('Cadastrar paciente') as ScreenAction);
 
-      expect(assistant.view()).toBe('conversation');
-      expect(TestBed.inject(AssistantConversationService).messages()[0].text).toBe(
-        'Me fale o nome completo do paciente',
-      );
+      expect(assistant.view()).toBe('editor');
+      expect(assistant.activeAction()?.id).toBe('register-patient');
     });
 
     it('"Alterar dados de paciente" fecha o painel e navega à entrada da edição', async () => {
@@ -1034,7 +1052,7 @@ describe('PatientListComponent', () => {
 
       assistant.ask('quero cadastrar um paciente');
 
-      expect(assistant.view()).toBe('conversation');
+      expect(assistant.view()).toBe('editor');
     });
 
     it('em data retroativa as duas ações ficam indisponíveis', async () => {
@@ -1389,9 +1407,7 @@ describe('PatientListComponent', () => {
 
       expect(fixture.componentInstance.closureTarget()?.id).toBe('p0');
       expect(q('app-follow-up-closure-sheet')?.textContent).toContain('Conexão necessária');
-      const saveButton = q('app-follow-up-closure-sheet')?.querySelector<HTMLButtonElement>(
-        '.closure__body ~ app-button button',
-      );
+      const saveButton = q('app-follow-up-closure-sheet')?.querySelector<HTMLButtonElement>('.closure__cta button');
 
       expect(saveButton?.disabled).toBeTrue();
     });

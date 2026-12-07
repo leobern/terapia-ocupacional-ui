@@ -17,7 +17,19 @@
           <div class="hub__col">
             <!-- Figma 4766:13759: legenda Ala · Leito, cartão do paciente e faixa de datas. -->
             <div class="hub__group hub__o-1">
-              <p class="hub__bed">{{ header()?.bed }}</p>
+              <div class="hub__bed-row">
+                <p class="hub__bed">{{ header()?.bed || bedHint }}</p>
+                @if (!header()?.bed && !readOnly()) {
+                  <app-icon-button
+                    kind="primary"
+                    appearance="tonal"
+                    icon="plus"
+                    size="small"
+                    ariaLabel="Informar a localização do paciente"
+                    (click)="addStay()"
+                  />
+                }
+              </div>
               <!-- Mobile: o card cola no topo ao rolar (o voltar entra pela esquerda e o texto desloca); ao voltar ao lugar, sai pela esquerda. -->
               <section
                 #identity
@@ -35,8 +47,30 @@
                   [attr.inert]="identityStuck() ? null : ''"
                   (click)="back()"
                 />
-                <h2 class="hub__name">{{ profile()?.name }}</h2>
-                <p class="hub__details">{{ header()?.details }}</p>
+                <div class="hub__identity-row">
+                  <h2 class="hub__name">{{ profile()?.name }}</h2>
+                  @if (!readOnly()) {
+                    <app-icon-button
+                      kind="primary"
+                      appearance="tonal"
+                      icon="pencil-simple-line"
+                      size="small"
+                      ariaLabel="Editar paciente"
+                      (click)="editPatient()"
+                    />
+                  }
+                </div>
+                @if (header()?.therapyDays || header()?.details) {
+                  <!-- Terapia há N dias antes da idade e da data de nascimento, na mesma linha (gap 8). -->
+                  <div class="hub__meta">
+                    @if (header()?.therapyDays; as therapyDays) {
+                      <span class="hub__pill">{{ therapyDays }}</span>
+                    }
+                    @if (header()?.details) {
+                      <p class="hub__details">{{ header()?.details }}</p>
+                    }
+                  </div>
+                }
                 <div class="hub__tags">
                   <!-- Só no card fixo: entra e sai junto com o botão voltar. -->
                   <span
@@ -44,22 +78,11 @@
                     [attr.aria-hidden]="!identityStuck()"
                     >{{ dayTag() }}</span
                   >
-                  @if (header()?.therapyDays; as therapyDays) {
-                    <span class="hub__pill">{{ therapyDays }}</span>
-                  }
                   @if (profile()?.therapy; as therapy) {
                     <app-therapy-tag [label]="therapy" />
                   }
                 </div>
               </section>
-              <!-- Figma 4792:32862: a faixa de datas fica abaixo do card do paciente (sem apertar a legenda Ala · Leito). -->
-              <app-date-strip
-                class="hub__strip"
-                [selected]="day()"
-                [maxDate]="today"
-                [minDate]="firstDay()"
-                (dateChange)="day.set($event)"
-              />
             </div>
 
             <div class="hub__group hub__o-2">
@@ -142,7 +165,7 @@
               }
             </div>
 
-            @if (showRest() && profile(); as p) {
+            @if (profile(); as p) {
               @if (targetTiles(); as tiles) {
                 <div class="hub__group hub__o-5">
                   <app-section-header
@@ -167,14 +190,14 @@
                         "
                       >
                         <span class="hub__tile-head">
-                          <span class="hub__tile-label">{{ tile.label }}</span>
                           @if (tile.bar; as bar) {
                             <span
-                              class="hub__tile-bar"
+                              class="hub__tile-dot"
                               aria-hidden="true"
                               [attr.data-nutrient]="bar"
                             ></span>
                           }
+                          <span class="hub__tile-label">{{ tile.label }}</span>
                         </span>
                         <span class="hub__tile-value"
                           >{{ tile.value }} <small>{{ tile.unit }}</small></span
@@ -187,7 +210,6 @@
                 <div class="hub__group hub__o-5">
                   <app-section-header title="Metas nutricionais" />
                   <app-empty-card
-                    illustration="targets"
                     [text]="
                       readOnly()
                         ? noRecordText
@@ -198,53 +220,12 @@
                   />
                 </div>
               }
-              <!-- Figma 4620:16162: Prescrição ativa = prescrição vigente + aporte do dia no mesmo card. -->
-              @if (prescription().length > 0 || adequacy()) {
-                <div class="hub__group hub__o-6">
-                  <app-section-header
-                    title="Prescrição ativa"
-                    actionLabel="Ajustar a prescrição"
-                    [actionIcon]="readOnly() ? null : 'pencil-simple-line'"
-                    (actionClick)="editPrescription()"
-                  />
-                  <div class="hub__rx">
-                    <app-prescription-summary
-                      title=""
-                      [showAuthor]="true"
-                      [prescriptions]="prescription()"
-                    />
-                    @if (adequacy(); as a) {
-                      <app-adequacy-summary
-                        [adequacy]="a"
-                        [showTitle]="false"
-                      />
-                    }
-                  </div>
-                </div>
-              } @else {
-                <div class="hub__group hub__o-6">
-                  <app-section-header title="Prescrição ativa" />
-                  <app-empty-card
-                    illustration="prescription"
-                    [text]="
-                      readOnly()
-                        ? noRecordText
-                        : 'Toque aqui e insira a prescrição.'
-                    "
-                    [disabled]="readOnly()"
-                    (activate)="editPrescription()"
-                  />
-                </div>
-              }
             }
           </div>
           <div class="hub__col">
-            @if (showClinical() && profile(); as p) {
+            @if (profile(); as p) {
               <!-- Figma 4608:4941: Avaliação clínica = gráficos de Peso e IMC + cards de avaliação em um só card. -->
-              <div
-                class="hub__group hub__o-3"
-                [class.hub__group--fill]="!clinicalFilled()"
-              >
+              <div class="hub__group hub__o-3">
                 @if (clinicalFilled()) {
                   <app-section-header
                     title="Avaliação clínica"
@@ -256,6 +237,16 @@
                     "
                     (actionClick)="editClinicalAssessment()"
                   />
+                  <!-- Faixa de datas logo abaixo do título da Avaliação clínica (Thiago, 2026-12-07): só com mais de um dia de tratamento. -->
+                  @if (showDates()) {
+                    <app-date-strip
+                      class="hub__strip"
+                      [selected]="day()"
+                      [maxDate]="today"
+                      [minDate]="firstDay()"
+                      (dateChange)="day.set($event)"
+                    />
+                  }
                   <div
                     class="hub__diag"
                     [class.hub__diag--editing]="clinicalEditing()"
@@ -265,15 +256,21 @@
                       [refreshKey]="clinicalVersion()"
                       [weight]="measures()?.weight ?? null"
                       [bmi]="measures()?.bmi ?? null"
-                      (shortcut)="addClinicalItem($event)"
                     />
                   </div>
                 } @else {
                   <app-section-header title="Avaliação clínica" />
+                  <!-- Faixa de datas logo abaixo do título da Avaliação clínica (Thiago, 2026-12-07): só com mais de um dia de tratamento. -->
+                  @if (showDates()) {
+                    <app-date-strip
+                      class="hub__strip"
+                      [selected]="day()"
+                      [maxDate]="today"
+                      [minDate]="firstDay()"
+                      (dateChange)="day.set($event)"
+                    />
+                  }
                   <app-empty-card
-                    class="hub__fill"
-                    illustration="clinical"
-                    [fill]="true"
                     [text]="
                       readOnly()
                         ? noRecordText
@@ -285,9 +282,54 @@
                 }
               </div>
             }
-            @if (showNutritional() && profile(); as p) {
+            @if (profile(); as p) {
+              <!-- Figma 4620:16162: Prescrição ativa = prescrição vigente + aporte do dia no mesmo card. -->
+              @if (prescription().length > 0) {
+                <div class="hub__group hub__o-4">
+                  <app-section-header
+                    title="Prescrição ativa"
+                    [actionLabel]="
+                      prescription().length > 0
+                        ? 'Ajustar a prescrição'
+                        : 'Inserir a prescrição'
+                    "
+                    [actionIcon]="prescriptionActionIcon()"
+                    (actionClick)="editPrescription()"
+                  />
+                  <div class="hub__rx">
+                    @if (prescription().length > 0) {
+                      <app-prescription-summary
+                        title=""
+                        [showAuthor]="true"
+                        [prescriptions]="prescription()"
+                      />
+                    }
+                    @if (adequacy(); as a) {
+                      <app-adequacy-summary
+                        [adequacy]="a"
+                        [showTitle]="false"
+                      />
+                    }
+                  </div>
+                </div>
+              } @else {
+                <div class="hub__group hub__o-4">
+                  <app-section-header title="Prescrição ativa" />
+                  <app-empty-card
+                    [text]="
+                      readOnly()
+                        ? noRecordText
+                        : 'Toque aqui e insira a prescrição ativa.'
+                    "
+                    [disabled]="readOnly()"
+                    (activate)="editPrescription()"
+                  />
+                </div>
+              }
+            }
+            @if (profile(); as p) {
               <!-- Avaliação nutricional e funcional: itens fixos, mesmo padrão da Avaliação clínica. -->
-              <div class="hub__group hub__o-4">
+              <div class="hub__group hub__o-6">
                 @if (nutritionalFilled()) {
                   <app-section-header
                     title="Avaliação nutricional e funcional"
@@ -326,29 +368,9 @@
                 }
               </div>
             }
-            @if (showRest() && profile(); as p) {
-              @if (diagnosisHint(); as message) {
-                <p
-                  class="hub__status hub__status--warning hub__o-8"
-                  role="alert"
-                >
-                  {{ message }}
-                </p>
-              }
-              <!-- Acesso fixo ao Diagnóstico (FR-008): a tela trata o pré-requisito e o offline. -->
-              <button
-                type="button"
-                class="hub__diagnosis hub__o-8"
-                (click)="openDiagnosis()"
-              >
-                <span class="hub__diagnosis-title">Diagnóstico GLIM</span>
-                <ph-icon name="caret-right" [size]="16" />
-              </button>
-              <app-plan-section
-                class="hub__o-8"
-                [patientId]="p.id"
-                (targetsSaved)="reloadResults()"
-              />
+            @if (profile(); as p) {
+              <!-- Diagnóstico GLIM e Plano de intervenção saíram da tela (estado vazio, Thiago 2026-12-07): o GLIM abre pelos
+                   Atalhos da tela e a via de nutrição é editada nas Metas. -->
               <app-follow-up-status
                 class="hub__o-9"
                 [patientId]="p.id"
@@ -357,7 +379,7 @@
             }
           </div>
           <div class="hub__col hub__col--evolutions">
-            @if (showRest() && profile(); as p) {
+            @if (profile(); as p) {
               <!-- Figma 4781:31588: o CTA fica ao lado do título (40px); a lista rola à parte e acompanha a faixa de datas. -->
               <div class="hub__group hub__o-7">
                 <app-section-header title="Evoluções">
@@ -401,7 +423,6 @@
             <app-button
               class="hub__evolve hub__evolve--bottom hub__o-10"
               label="Evoluir Paciente"
-              [fullWidth]="true"
               (click)="editDailyRecord()"
             />
           }

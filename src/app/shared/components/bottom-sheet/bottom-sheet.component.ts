@@ -18,7 +18,7 @@ import { ViewportKeyboardService } from '../../services/viewport-keyboard.servic
 import { isAudioHint } from '../../utils/hint-alignment';
 import { IconButtonComponent } from '../icon-button/icon-button.component';
 import { IconLogoComponent } from '../icon-logo/icon-logo.component';
-import { TipComponent } from '../tip/tip.component';
+import { capShortcuts, TipComponent } from '../tip/tip.component';
 
 /** Ponto de encaixe do sheet. Lista fechada — ver spec.md § Altura e pontos de encaixe. */
 export type BottomSheetSnap = 'default' | 'full';
@@ -29,6 +29,8 @@ export interface ChatShortcut {
   readonly label: string;
   /** Ação principal (chip preenchido), ex.: "Salvar". */
   readonly primary?: boolean;
+  /** Finalizar cadastro (chip verde com ✓, último da linha, na extrema direita), ex.: "Salvar paciente". */
+  readonly finish?: boolean;
 }
 
 /** Teto de atalhos renderizados (spec.md FR-023). Excedentes são ignorados. */
@@ -154,7 +156,7 @@ export class BottomSheetComponent {
 
   protected readonly viewportBreakpoint = inject(ViewportBreakpointService);
 
-  protected readonly visibleShortcuts = computed(() => this.shortcuts().slice(0, MAX_SHORTCUTS));
+  protected readonly visibleShortcuts = computed(() => capShortcuts(this.shortcuts(), MAX_SHORTCUTS));
 
   protected readonly hasShortcuts = computed(() => this.visibleShortcuts().length > 0);
   protected readonly showActionsBar = computed(() => this.hasShortcuts() || this.hint() !== '');

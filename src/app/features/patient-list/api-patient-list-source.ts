@@ -3,22 +3,26 @@ import { inject, Injectable } from '@angular/core';
 import { environment } from '@environments/environment';
 import { firstValueFrom } from 'rxjs';
 
-import { CensusPatient } from './patient-list.models';
+import { patientDisplayName } from '../../shared/utils/patient-display-name';
+import { CensusPatient, TherapyType } from './patient-list.models';
 import { PatientListSource } from './patient-list-source';
 import { provisionalCensusSeed } from './provisional-patient-list';
 
 /** `CensoPaciente` de openapi/pacientes-api.yaml. */
 export interface CensoPacienteDto {
   readonly id: number;
-  readonly fullName: string;
-  readonly birthDate: string;
-  readonly internacaoId: number;
+  /** Opcionais desde 2026-12-07 (nada é obrigatório no cadastro). */
+  readonly fullName?: string | null;
+  readonly birthDate?: string | null;
+  readonly internacaoId?: number | null;
   readonly ward?: string | null;
   readonly unit?: string | null;
   readonly bedNumber?: string | null;
   readonly nutritionalTherapyStartDate?: string | null;
   /** Aporte da prescrição ÷ meta do plano, em %; nulo sem prescrição ou sem plano. */
   readonly adequacy?: { readonly caloric?: number | null; readonly protein?: number | null } | null;
+  /** Via do plano nutricional vigente (VO, NE, NP ou MISTA); nula sem plano. */
+  readonly therapy?: TherapyType | null;
 }
 
 interface CensoHospitalDto {
@@ -46,18 +50,20 @@ export function isoDay(day: Date): string {
  * - Se existir paciente de exemplo com o MESMO id (`provisional`), os campos clínicos sem backend vêm dele:
  *   terapia, adequação, ciclos, admissão, pendências, cadência, reavaliação e encerramento.
  * - Sem correspondência (todo paciente real, pois os ids de exemplo são "p1", "x1"...): valores neutros,
- *   sem inventar dado clínico: terapia `null`, adequação `null` (indisponível), ciclos `null` (nunca "primeira
+ *   sem inventar dado clínico: terapia a do plano vigente (ou `null`), adequação `null` (indisponível), ciclos `null` (nunca "primeira
  *   avaliação"), cadastrado e acompanhado pela EMTN (quem está no censo do backend já tem internação no Conductia),
  *   sem pendências, cadência ou encerramento.
  */
 export function toCensusPatient(dto: CensoPacienteDto, hospitalId: number, provisional?: CensusPatient): CensusPatient {
+  const bed = filled(dto.bedNumber) ?? '';
   const real = {
-    bed: filled(dto.bedNumber) ?? '',
-    birthDate: dto.birthDate,
+    bed,
+    birthDate: filled(dto.birthDate),
     hospitalId,
     id: String(dto.id),
-    name: dto.fullName,
+    name: patientDisplayName(dto.fullName, bed),
     therapyStartDate: dto.nutritionalTherapyStartDate ?? null,
+    ...(dto.therapy ? { therapy: dto.therapy } : {}),
     ...(dto.adequacy
       ? { adequacy: { caloric: dto.adequacy.caloric ?? null, protein: dto.adequacy.protein ?? null } }
       : {}),
@@ -71,11 +77,11 @@ export function toCensusPatient(dto: CensoPacienteDto, hospitalId: number, provi
   return {
     // Sem prescrição ou plano a adequação vem nula; com eles, `real` traz os percentuais do servidor.
     adequacy: null,
+    therapy: null,
     ...real,
     admissionStatus: 'ADMITTED_BY_EMTN',
     completedCycles: null,
     registeredInConductia: true,
-    therapy: null,
   };
 }
 

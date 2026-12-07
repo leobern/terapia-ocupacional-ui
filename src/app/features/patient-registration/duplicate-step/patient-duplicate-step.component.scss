@@ -30,6 +30,7 @@
 .duplicate-step__card {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: tokens.$space-12;
   padding: tokens.$space-16;
   border-radius: tokens.$radius-md;
@@ -37,6 +38,7 @@
 }
 
 .duplicate-step__data {
+  width: 100%;
   display: grid;
   grid-template-columns: auto 1fr;
   gap: tokens.$space-4 tokens.$space-12;

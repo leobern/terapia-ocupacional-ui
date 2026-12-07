@@ -4,14 +4,17 @@ import {
   computed,
   effect,
   inject,
+  Injector,
   input,
   output,
   signal,
   untracked,
 } from '@angular/core';
 
+import { FieldCardComponent } from '../../../shared/components/field-card/field-card.component';
 import { ConnectivityService } from '../../../shared/services/connectivity.service';
 import { AssessmentSource } from '../assessment/assessment-source';
+import { ClinicalAssessmentSource } from '../clinical-assessment/clinical-assessment-source';
 import { PlanSource } from './plan-source';
 import {
   CalculatedWeights,
@@ -62,6 +65,7 @@ export interface PendingTargets {
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [FieldCardComponent],
   selector: 'app-targets-editor',
   styleUrl: './targets-editor.component.scss',
   templateUrl: './targets-editor.component.html',
@@ -70,6 +74,13 @@ export class TargetsEditorComponent {
   readonly patientId = input.required<string>();
   /** Só o médico edita; os demais perfis apenas consultam. */
   readonly editable = input(true);
+  /**
+   * Sem peso na Avaliação clínica, deixa informar o peso aqui mesmo: ele é gravado na Avaliação clínica (os dois
+   * lugares mostram o mesmo peso). Usado no cadastro da Meta nutricional.
+   */
+  readonly allowWeightEntry = input(false);
+  /** `cards`: formulário no padrão dos cadastros (um card por campo, com placeholder); `plain`: o do Plano. */
+  readonly layout = input<'cards' | 'plain'>('plain');
   /** Metas gravadas: quem hospeda recalcula a % de adequação (cálculo único). */
   readonly saved = output();
   /** O médico mexeu em peso, fórmula ou fatores (quem hospeda limpa avisos antigos). */
@@ -88,6 +99,12 @@ export class TargetsEditorComponent {
   /** Pesos calculados na Avaliação (só leitura) e a escolha em edição; só vira salva em `commit`. */
   protected readonly weights = signal<CalculatedWeights>({});
   protected readonly weightsFailed = signal(false);
+  /** Peso digitado aqui quando a Avaliação clínica ainda não tem peso (texto como digitado). */
+  protected readonly manualWeight = signal('');
+  protected readonly manualKg = computed(() => parsePositive(this.manualWeight()));
+  protected readonly showWeightInput = computed(
+    () => this.editable() && this.allowWeightEntry() && this.weights().current === undefined,
+  );
   protected readonly savedReference = signal<ReferenceWeight | null>(null);
   protected readonly referenceKind = signal<ReferenceWeightKind | null>(null);
   protected readonly weightOptions = computed(() =>
@@ -99,12 +116,13 @@ export class TargetsEditorComponent {
   );
   /** Peso escolhido em kg; mantém o valor salvo se o peso calculado deixou de vir da Avaliação. */
   protected readonly reference = computed<ReferenceWeight | null>(() => {
-    const kind = this.referenceKind();
+    const kind = this.effectiveKind();
 
     if (kind === null) {
       return null;
     }
-    const kg = this.weights()[kind] ?? (this.savedReference()?.kind === kind ? this.savedReference()?.kg : undefined);
+    const kg =
+      this.effectiveWeights()[kind] ?? (this.savedReference()?.kind === kind ? this.savedReference()?.kg : undefined);
 
     return kg === undefined ? null : { kg, kind };
   });
@@ -156,9 +174,20 @@ export class TargetsEditorComponent {
     };
   });
 
+  /** No formulário em cards o peso da Avaliação clínica é o de referência, sem pedir escolha. */
+  private readonly effectiveKind = computed<ReferenceWeightKind | null>(
+    () =>
+      this.referenceKind() ?? (this.layout() === 'cards' && this.weights().current !== undefined ? 'current' : null),
+  );
   private readonly targetsTouched = signal(false);
+  private readonly effectiveWeights = computed<CalculatedWeights>(() => {
+    const kg = this.manualKg();
+
+    return this.showWeightInput() && kg !== null ? { ...this.weights(), current: kg } : this.weights();
+  });
   private readonly factorSignals = { kcal: this.kcalFactor, percent: this.percent, protein: this.proteinFactor };
   private readonly source = inject(PlanSource);
+  private readonly injector = inject(Injector);
   private readonly assessmentSource = inject(AssessmentSource);
   /** Descarta respostas de uma carga anterior (troca de paciente). */
   private token = 0;
@@ -195,6 +224,7 @@ export class TargetsEditorComponent {
   async commit(meta: TargetsCommitMeta, pending: PendingTargets = this.pending()): Promise<void> {
     const { at, author, patientId } = meta;
 
+    await this.syncWeightToAssessment(patientId);
     if (pending.reference !== null) {
       this.savedReference.set(
         await this.source.saveReferenceWeight({ at, author, patientId, weight: pending.reference }),
@@ -205,6 +235,46 @@ export class TargetsEditorComponent {
       this.targetsTouched.set(false);
       this.saved.emit();
     }
+  }
+
+  protected setManualWeight(event: Event): void {
+    this.setManualWeightValue((event.target as HTMLInputElement).value);
+  }
+
+  protected setManualWeightValue(value: string): void {
+    this.edited.emit();
+    this.targetsTouched.set(true);
+    this.manualWeight.set(value);
+    this.referenceKind.set(this.manualKg() === null ? null : 'current');
+  }
+
+  /** Peso de referência escolhido pelo texto da opção (campo de seleção do formulário em cards). */
+  protected pickReference(text: string): void {
+    const option = this.weightOptions().find(o => o.text === text);
+
+    if (option !== undefined) {
+      this.chooseReference(option.id);
+    }
+  }
+
+  protected pickFormula(label: string): void {
+    const formula = this.formulaOptions.find(f => this.formulaLabels[f] === label);
+
+    if (formula !== undefined) {
+      this.chooseFormula(formula);
+    }
+  }
+
+  protected selectedReferenceText(): string {
+    return this.weightOptions().find(o => o.id === this.effectiveKind())?.text ?? '';
+  }
+
+  protected weightOptionTexts(): readonly string[] {
+    return this.weightOptions().map(o => o.text);
+  }
+
+  protected formulaTexts(): readonly string[] {
+    return this.formulaOptions.map(f => this.formulaLabels[f]);
   }
 
   protected chooseReference(kind: ReferenceWeightKind): void {
@@ -223,9 +293,13 @@ export class TargetsEditorComponent {
   }
 
   protected setFactor(which: 'kcal' | 'protein' | 'percent', event: Event): void {
+    this.setFactorValue(which, (event.target as HTMLInputElement).value);
+  }
+
+  protected setFactorValue(which: 'kcal' | 'protein' | 'percent', value: string): void {
     this.edited.emit();
     this.targetsTouched.set(true);
-    this.factorSignals[which].set((event.target as HTMLInputElement).value);
+    this.factorSignals[which].set(value);
   }
 
   private async load(patientId: string): Promise<void> {
@@ -256,6 +330,20 @@ export class TargetsEditorComponent {
       this.savedTargets.set(targets);
       this.restoreTargetInputs(targets);
     }
+  }
+
+  /** Peso informado aqui entra na Avaliação clínica (sem apagar o que já existe lá). */
+  private async syncWeightToAssessment(patientId: string): Promise<void> {
+    const kg = this.manualKg();
+
+    if (!this.showWeightInput() || kg === null) {
+      return;
+    }
+    const source = this.injector.get(ClinicalAssessmentSource);
+    const assessment = await source.load(patientId);
+
+    await source.save(patientId, { ...assessment, weightKg: kg });
+    this.weights.update(weights => ({ ...weights, current: kg }));
   }
 
   /** Repõe fatores e origem salvos; a calorimetria só vale na edição se ainda existir na Avaliação. */

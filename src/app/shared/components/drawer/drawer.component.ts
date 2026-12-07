@@ -18,7 +18,7 @@ import { isAudioHint } from '../../utils/hint-alignment';
 import { type ChatShortcut } from '../bottom-sheet/bottom-sheet.component';
 import { IconButtonComponent } from '../icon-button/icon-button.component';
 import { IconLogoComponent } from '../icon-logo/icon-logo.component';
-import { TipComponent } from '../tip/tip.component';
+import { capShortcuts, TipComponent } from '../tip/tip.component';
 
 /** Largura do painel. Lista fechada — ver spec.md § Altura e pontos de encaixe. */
 export type DrawerSnap = 'default' | 'expanded';
@@ -166,7 +166,7 @@ export class DrawerComponent {
 
   protected readonly viewportBreakpoint = inject(ViewportBreakpointService);
 
-  protected readonly visibleShortcuts = computed(() => this.shortcuts().slice(0, MAX_SHORTCUTS));
+  protected readonly visibleShortcuts = computed(() => capShortcuts(this.shortcuts(), MAX_SHORTCUTS));
 
   protected readonly hasShortcuts = computed(() => this.visibleShortcuts().length > 0);
   protected readonly showActionsBar = computed(() => this.hasShortcuts() || this.hint() !== '');

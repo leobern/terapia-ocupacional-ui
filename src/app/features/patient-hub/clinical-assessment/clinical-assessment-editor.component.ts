@@ -137,14 +137,31 @@ export class ClinicalAssessmentEditorComponent {
 
   /** Item com o card de cadastro aberto: enquanto houver um, as ações do rodapé são Salvar e Cancelar criação. */
   private readonly creating = computed(() => this.items().find(i => i.editing) ?? null);
+  /** Retrato dos dados ao abrir: o atalho de salvar só aparece quando algo difere dele (inserção ou edição). */
+  private readonly baseline = signal<string | null>(null);
+  private readonly hasContent = computed(() => {
+    const base = this.baseline();
+
+    return base !== null && this.snapshot() !== base;
+  });
+  private readonly snapshot = computed(() =>
+    JSON.stringify([
+      this.tnType(),
+      this.device(),
+      this.weight().trim(),
+      this.height().trim(),
+      this.items().map(i => [i.id, i.title, i.value.trim(), i.unit, i.ranges, i.savedRanges]),
+    ]),
+  );
   private readonly footerActions = computed<readonly EditorAction[]>(() =>
     this.creating() === null
       ? [
           { id: 'add', label: 'Adicionar novo item' },
-          { id: 'save', label: 'Salvar' },
+          // Verde sólido, só depois de inserir ou editar algum dado (Thiago, 2026-12-07).
+          ...(this.hasContent() ? [{ finish: true, id: 'save', label: 'Salvar avaliação' }] : []),
         ]
       : [
-          { id: 'commit', label: 'Salvar', primary: true },
+          { finish: true, id: 'commit', label: 'Salvar avaliação' },
           { id: 'cancel-item', label: 'Cancelar criação' },
         ],
   );
@@ -461,6 +478,7 @@ export class ClinicalAssessmentEditorComponent {
           value: i.value,
         })),
       );
+      this.baseline.set(this.snapshot());
       this.state.set('ready');
     } catch {
       if (token === this.token) {

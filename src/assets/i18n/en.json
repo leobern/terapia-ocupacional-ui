@@ -224,6 +224,77 @@
       "title": "Create a new password"
     }
   },
+  "addStay": {
+    "finish": "Finish",
+    "kinds": {
+      "ala": "Ward",
+      "leito": "Bed",
+      "unidade": "Unit"
+    },
+    "messages": {
+      "empty": "Provide at least the unit, the ward or the bed.",
+      "error": "Could not save the location. Please try again.",
+      "invalidBed": "Provide the bed number.",
+      "invalidPlace": "Provide the name of the unit or ward.",
+      "kindChoice": "Select Unit, Ward or Bed.",
+      "success": "Patient location saved successfully."
+    },
+    "prompts": {
+      "bed": "What is the bed?",
+      "bedMore": "Would you like to provide the bed too? You can finish now.",
+      "kind": "Provide where the patient is admitted. Which information would you like to provide first?",
+      "placeAla": "What is the ward?",
+      "placeUnidade": "What is the unit?"
+    },
+    "title": "Patient location",
+    "description": "Provide the unit, the ward or the bed where the patient is admitted. One is enough.",
+    "save": "Save location"
+  },
+  "patientEdit": {
+    "fields": {
+      "birthDate": "Date of birth",
+      "name": "Name",
+      "same": "Record number",
+      "sex": "Sex"
+    },
+    "finish": "Done",
+    "messages": {
+      "done": "Record completed.",
+      "duplicateSame": "A patient with this record number already exists in this hospital.",
+      "error": "Could not update the record. Please try again.",
+      "fieldChoice": "Select one of the fields: {list}.",
+      "invalidBirthDate": "Provide a valid date of birth.",
+      "invalidName": "Provide the patient's full name.",
+      "invalidSame": "Provide the record number.",
+      "invalidSex": "Select the patient's sex.",
+      "modeChoice": "Select Edit fields or Add information.",
+      "nothingToAdd": "All record fields are already filled in.",
+      "nothingToEdit": "No record field has been filled in yet.",
+      "success": "Record updated successfully."
+    },
+    "modes": {
+      "add": "Add information",
+      "edit": "Edit fields"
+    },
+    "prompts": {
+      "birthDate": "What is the date of birth? (dd/mm/yyyy)",
+      "continue": "Would you like to edit or add any other patient information?",
+      "fieldAdd": "Which information would you like to add?",
+      "fieldEdit": "Which field would you like to edit?",
+      "mode": "Would you like to edit the fields or add new information to the patient's record?",
+      "name": "What is the patient's full name?",
+      "same": "What is the record number?",
+      "sex": "What is the patient's sex?"
+    },
+    "sex": {
+      "FEMALE": "Female",
+      "MALE": "Male",
+      "NOT_INFORMED": "Not informed"
+    },
+    "title": "Edit patient",
+    "save": "Save changes",
+    "description": "Update the patient data. No field is required."
+  },
   "patientRegistration": {
     "admit": {
       "no": "No",
@@ -246,10 +317,6 @@
       "unavailable": "Could not check the patient right now. Try again.",
       "yes": "Yes, it is the same patient",
       "yesThis": "Yes, it is this patient"
-    },
-    "extras": {
-      "no": "Não, seguir",
-      "yes": "Sim, quero informar"
     },
     "locationKind": {
       "ALA": "Ward",
@@ -286,38 +353,49 @@
       "locationTypeRepeated": "That type was already provided. Select the other type.",
       "phoneInvalid": "Enter a valid phone number with area code.",
       "sameTooLong": "The medical record number must have at most 30 characters.",
-      "saveChoice": "Toque em Salvar para concluir o cadastro.",
+      "saveChoice": "Selecione Salvar paciente para concluir o cadastro.",
+      "entryChoice": "Selecione uma das opções: nome, data de nascimento, leito, unidade ou ala, ou diagnóstico.",
+      "entryRequired": "Para continuar, informe este dado.",
       "specialtyRequired": "Enter the doctor's specialty.",
-      "specialtyTooLong": "The specialty must be at most 100 characters."
+      "specialtyTooLong": "The specialty must be at most 100 characters.",
+      "moreChoice": "Selecione Informar mais dados ou Salvar paciente.",
+      "noHospital": "Select a hospital to register the patient."
+    },
+    "entry": {
+      "birthDate": "Data de nascimento",
+      "bed": "Leito",
+      "location": "Unidade ou ala",
+      "name": "Nome",
+      "note": "Diagnóstico"
     },
     "moreData": "Informar mais dados",
     "prompts": {
-      "addLocation": "Do you want to add a Unit and/or Ward to the admission?",
-      "admissionNumber": "What is the admission number? (optional)",
-      "admit": "Do you want to admit the patient now?",
-      "bedNumber": "What is the patient's bed? (optional)",
-      "birthDate": "What is the date of birth? (dd/mm/yyyy)",
-      "confirmSave": "Tudo pronto. Confira os dados abaixo: posso salvar o cadastro do paciente?",
-      "diagnosis": "What is the admission diagnosis?",
-      "doctor": "Who is the responsible doctor? The doctor who first saw the patient. Pick a registered one or type the first and last name.",
-      "doctorCreate": "I couldn't find that doctor. Do you want to add them as a contact?",
-      "doctorPhone": "What is their contact (preferably WhatsApp, with area code)?",
-      "doctorSpecialty": "What is their specialty?",
-      "extrasAdmission": "Tem alguma informação adicional sobre o paciente? Posso registrar:\n• SAME (número do prontuário)\n• Leito\n• Convênio\n• Número de atendimento\n• Data de internação hospitalar\n• Data de início da terapia nutricional\n• Unidade e/ou ala\nQuer informar algum desses?",
-      "extrasBasic": "Tem alguma informação adicional sobre o paciente? Posso registrar o SAME (número do prontuário). Quer informar?",
-      "fullName": "Tell me the patient's full name",
-      "healthInsurance": "What is the health insurance? (optional)",
-      "hospitalAdmissionDate": "What is the hospital admission date? (dd/mm/yyyy, optional)",
-      "location1More": "Do you want to add another location?",
-      "location1Type": "What is the location type? (Unit or Ward)",
-      "location1Value": "What is the location value?",
-      "location2More": "Do you want to add one more location?",
-      "location2Type": "What is the type of the other location? (Unit or Ward)",
-      "location2Value": "What is the value of the other location?",
-      "locationRemove": "Do you want to remove any location before finishing?",
-      "medicalRecordNumber": "What is the patient's medical record number (SAME)? (optional)",
-      "nutritionalTherapyStartDate": "What is the nutritional therapy start date? (dd/mm/yyyy, optional)",
-      "sex": "What is the patient's sex?"
+      "addLocation": "Deseja informar unidade e/ou ala?",
+      "admissionNumber": "Qual é o número de atendimento?",
+      "admit": "Deseja registrar a internação agora?",
+      "bedNumber": "Qual é o leito do paciente?",
+      "birthDate": "Qual é a data de nascimento? (dd/mm/aaaa)",
+      "confirmSave": "Confira os dados do paciente antes de salvar.",
+      "diagnosis": "Qual é o diagnóstico de internação?",
+      "doctor": "Quem é o médico responsável? Escolha um cadastrado ou informe nome e sobrenome.",
+      "doctorCreate": "Médico não encontrado. Deseja cadastrá-lo como contato?",
+      "doctorPhone": "Qual é o contato do médico, preferencialmente WhatsApp, com DDD?",
+      "doctorSpecialty": "Qual é a especialidade do médico?",
+      "entry": "Vamos cadastrar um paciente. Qual dado você gostaria de informar?",
+      "fullName": "Qual é o nome completo do paciente?",
+      "healthInsurance": "Qual é o convênio?",
+      "hospitalAdmissionDate": "Qual é a data de internação hospitalar? (dd/mm/aaaa)",
+      "location1More": "Deseja informar outra localização?",
+      "location1Type": "Qual é o tipo de localização? (Unidade ou Ala)",
+      "location1Value": "Qual é a unidade ou a ala?",
+      "location2More": "Deseja informar mais uma localização?",
+      "location2Type": "Qual é o tipo da outra localização? (Unidade ou Ala)",
+      "location2Value": "Qual é a outra unidade ou ala?",
+      "locationRemove": "Deseja remover alguma localização antes de concluir?",
+      "medicalRecordNumber": "Qual é o número do SAME?",
+      "more": "Would you like to add more data, such as:\n• Date of birth\n• Sex\n• Diagnosis\n• Other information\n\nYou can also add it later.",
+      "nutritionalTherapyStartDate": "Qual é a data de início da terapia nutricional? (dd/mm/aaaa)",
+      "sex": "Qual é o sexo do paciente?"
     },
     "save": "Salvar",
     "savePatient": "Salvar paciente",
@@ -344,7 +422,9 @@
       "title": "Dados do paciente"
     },
     "title": "Register patient",
-    "today": "Hoje"
+    "today": "Hoje",
+    "formTitle": "Register patient",
+    "formDescription": "Fill in the data you have. No field is required: one is enough to save the patient, and the rest can be added later."
   },
   "session": {
     "expired": "Your session has expired. Please sign in again."

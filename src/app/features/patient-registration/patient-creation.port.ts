@@ -3,21 +3,22 @@ import { type PatientSex } from './patient-registration.rules';
 export interface CreatePatientRequest {
   /** Hospital ativo na sessão: o paciente fica vinculado exclusivamente a ele (RN-04). */
   readonly hospitalId: number;
-  readonly fullName: string;
+  // Jornada do médico (2026-12-07): nada é obrigatório; vai só o que foi informado.
+  readonly fullName?: string;
   /** `aaaa-mm-dd`. */
-  readonly birthDate: string;
-  readonly sex: PatientSex;
+  readonly birthDate?: string;
+  readonly sex?: PatientSex;
   readonly medicalRecordNumber?: string;
-  /** Médico responsável (obrigatório): id de um item de `GET /api/v1/medicos`. */
-  readonly responsibleDoctorId: number;
+  /** Médico responsável: id de um item de `GET /api/v1/medicos`. */
+  readonly responsibleDoctorId?: number;
 }
 
 export interface CreatedPatient {
   readonly id: number;
   readonly hospitalId: number;
-  readonly fullName: string;
-  readonly birthDate: string;
-  readonly sex: PatientSex;
+  readonly fullName: string | null;
+  readonly birthDate: string | null;
+  readonly sex: PatientSex | null;
   readonly medicalRecordNumber: string | null;
   readonly createdAt: string;
 }

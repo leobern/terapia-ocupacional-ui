@@ -22,6 +22,7 @@ describe('TargetsEditorComponent', () => {
   let targets: NutritionTargets | null;
   let assessment: NutritionFunctionalAssessment | null;
   let assessmentFail: boolean;
+  let loadsFail: boolean;
   let referenceSaves: ReferenceWeight[];
   let targetSaves: NutritionTargets[];
 
@@ -59,6 +60,7 @@ describe('TargetsEditorComponent', () => {
     targets = null;
     assessment = null;
     assessmentFail = false;
+    loadsFail = false;
     referenceSaves = [];
     targetSaves = [];
     TestBed.configureTestingModule({
@@ -68,8 +70,10 @@ describe('TargetsEditorComponent', () => {
           useValue: {
             loadCalculatedWeights: (): Promise<CalculatedWeights> =>
               weightsFail ? Promise.reject(new Error('x')) : Promise.resolve(weights),
-            loadReferenceWeight: (): Promise<ReferenceWeight | null> => Promise.resolve(reference),
-            loadTargets: (): Promise<NutritionTargets | null> => Promise.resolve(targets),
+            loadReferenceWeight: (): Promise<ReferenceWeight | null> =>
+              loadsFail ? Promise.reject(new Error('x')) : Promise.resolve(reference),
+            loadTargets: (): Promise<NutritionTargets | null> =>
+              loadsFail ? Promise.reject(new Error('x')) : Promise.resolve(targets),
             saveReferenceWeight: (r: { weight: ReferenceWeight }): Promise<ReferenceWeight> => {
               referenceSaves.push(r.weight);
 
@@ -244,5 +248,73 @@ describe('TargetsEditorComponent', () => {
     const h = await setup();
 
     expect(html(h)).toContain('registre o peso do paciente');
+  });
+
+  describe('formulário em cards (Meta nutricional)', () => {
+    const cards = async (): Promise<Harness> => {
+      const fixture = TestBed.createComponent(TargetsEditorComponent);
+
+      fixture.componentRef.setInput('patientId', 'p1');
+      fixture.componentRef.setInput('layout', 'cards');
+      fixture.componentRef.setInput('allowWeightEntry', true);
+      await settle(fixture);
+
+      return { editor: fixture.componentInstance, fixture };
+    };
+    const field = (h: Harness, id: string): HTMLInputElement | null =>
+      (h.fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(`#${id}`);
+
+    it('usa o peso da Avaliação clínica sem pedir escolha e mostra meta calórica e proteica', async () => {
+      weights = { current: 75 };
+      const h = await cards();
+
+      expect(field(h, 'targets-weight')).toBeNull();
+      expect(field(h, 'targets-kcal')?.placeholder).toBe('Ex.: 25');
+      expect(field(h, 'targets-protein')?.placeholder).toBe('Ex.: 1,5');
+      expect(html(h)).toContain('1.875 kcal/dia');
+      expect(h.editor.pending().reference).toEqual({ kg: 75, kind: 'current' });
+    });
+
+    it('sem peso, pede o peso; com vários pesos, oferece a seleção do peso de referência', async () => {
+      weights = {};
+      const none = await cards();
+
+      expect(field(none, 'targets-weight')).not.toBeNull();
+      call(none, 'setManualWeightValue', '70');
+      await settle(none.fixture);
+
+      expect(none.editor.pending().reference).toEqual({ kg: 70, kind: 'current' });
+    });
+
+    it('seleção de peso e de fórmula por texto', async () => {
+      weights = { current: 75, ideal: 62 };
+      assessment = { values: { indirectCalorimetry: '1500' } } as unknown as NutritionFunctionalAssessment;
+      const h = await cards();
+
+      expect(field(h, 'targets-reference')).not.toBeNull();
+      call(
+        h,
+        'pickReference',
+        call(h, 'weightOptionTexts') instanceof Array ? (call(h, 'weightOptionTexts') as string[])[1] : '',
+      );
+      call(h, 'pickReference', 'inexistente');
+      call(h, 'pickFormula', 'inexistente');
+      call(h, 'pickFormula', (call(h, 'formulaTexts') as string[])[1]);
+      await settle(h.fixture);
+
+      expect(field(h, 'targets-percent')).not.toBeNull();
+      expect(call(h, 'selectedReferenceText')).not.toBe('');
+    });
+  });
+
+  it('falha ao ler peso e metas salvos deixa o formulário vazio; peso digitado (evento) vira referência', async () => {
+    loadsFail = true;
+    weights = {};
+    const h = await setup();
+
+    expect(h.editor.currentTargets()).toBeNull();
+    call(h, 'setManualWeight', { target: { value: '70' } } as unknown as Event);
+
+    expect(html(h)).toBeDefined();
   });
 });

@@ -122,11 +122,12 @@
       </div>
     </section>
   } @else {
-    <app-button
-      label="Encerrar acompanhamento"
-      [fullWidth]="true"
-      [disabled]="!online()"
-      (click)="review()"
-    />
+    <div class="closure__cta">
+      <app-button
+        label="Encerrar acompanhamento"
+        [disabled]="!online()"
+        (click)="review()"
+      />
+    </div>
   }
 </dialog>

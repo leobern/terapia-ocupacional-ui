@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AiAssistantService } from '../../../shared/services/ai-assistant.service';
 import { AssistantEditorController } from '../../../shared/services/assistant-editor-controller.service';
 import { ConnectivityService } from '../../../shared/services/connectivity.service';
+import { dropdownOptions, pickDropdown } from '../../../shared/testing/dropdown';
 import { NOW, ProfessionalProfileReader } from '../../home/professional-profile';
 import { Formula } from '../../pharmacy/formulas.models';
 import { FormulasApi } from '../../pharmacy/formulas-api';
@@ -100,8 +101,12 @@ describe('PrescriptionEditorComponent', () => {
   const fill = async (id: string, value: string, event: 'change' | 'input' = 'input'): Promise<void> => {
     const el = root().querySelector(`#${id}`) as HTMLInputElement;
 
-    el.value = value;
-    el.dispatchEvent(new Event(event));
+    if (event === 'change') {
+      pickDropdown(el, value, () => fixture.detectChanges());
+    } else {
+      el.value = value;
+      el.dispatchEvent(new Event(event));
+    }
     await settle();
   };
   const run = async (id: string): Promise<void> => {
@@ -160,6 +165,10 @@ describe('PrescriptionEditorComponent', () => {
     expect(text()).toContain('Fórmula');
     expect(text()).toContain('Volume diário');
     expect(text()).toContain('Modalidade contínua: 24 h de administração.');
+    // O atalho verde de salvar só aparece com algum campo preenchido.
+    expect(actionIds()).toEqual(['last']);
+    await fill('rx-volume', '1200');
+
     expect(actionIds()).toEqual(['last', 'save']);
   });
 
@@ -190,7 +199,7 @@ describe('PrescriptionEditorComponent', () => {
     await create();
     await fill('rx-modality', 'Intermitente', 'change');
 
-    expect(actionIds()).toEqual(['last', 'pause', 'save']);
+    expect(actionIds()).toEqual(['last', 'pause']);
     await run('pause');
     await fill('rx-pause-0', '20:00');
 
@@ -253,8 +262,10 @@ describe('PrescriptionEditorComponent', () => {
   it('não oferece fórmulas medidas em gramas (a prescrição é por volume)', async () => {
     await create();
 
-    expect(root().textContent).toContain('Fórmula A');
-    expect(root().innerHTML).not.toContain('Módulo em pó');
+    const options = dropdownOptions(root().querySelector('#rx-formula') as HTMLElement, () => fixture.detectChanges());
+
+    expect(options.map(o => o.textContent.trim())).toContain('Fórmula A');
+    expect(options.map(o => o.textContent.trim())).not.toContain('Módulo em pó');
   });
 
   it('falha ao carregar o catálogo avisa', async () => {

@@ -3,6 +3,7 @@ import { By } from '@angular/platform-browser';
 
 import { InputChatComponent } from '../../../shared/components/input-chat/input-chat.component';
 import { ConnectivityService } from '../../../shared/services/connectivity.service';
+import { pickDropdown } from '../../../shared/testing/dropdown';
 import { NOW, ProfessionalProfile, ProfessionalProfileReader } from '../../home/professional-profile';
 import {
   DailyEvolutionComponent,
@@ -166,14 +167,13 @@ describe('DailyEvolutionComponent', () => {
       const fill = async (row: HTMLElement, name: string, amount: string, unit: string): Promise<void> => {
         const nameInput = row.querySelector('input[type="text"]') as HTMLInputElement;
         const amountInput = row.querySelector('input[type="number"]') as HTMLInputElement;
-        const unitSelect = row.querySelector('select') as HTMLSelectElement;
+        const unitTrigger = row.querySelector('.dd__trigger') as HTMLElement;
 
         nameInput.value = name;
         nameInput.dispatchEvent(new Event('input'));
         amountInput.value = amount;
         amountInput.dispatchEvent(new Event('input'));
-        unitSelect.value = unit;
-        unitSelect.dispatchEvent(new Event('change'));
+        pickDropdown(unitTrigger, unit === 'hours' ? 'horas' : 'dias', () => fixture.detectChanges());
         await settle();
       };
 
@@ -212,7 +212,7 @@ describe('DailyEvolutionComponent', () => {
         await fill(vazia, '  ', '48', 'hours');
         await fill(zerada, 'Glicemia', '0', 'hours');
         await fill(remover, 'Some', '1', 'days');
-        (remover.querySelector('button') as HTMLButtonElement).click();
+        (remover.querySelector('[aria-label="Remover avaliação"]') as HTMLElement).click();
         await settle();
 
         expect(rowsEls().length).toBe(2);

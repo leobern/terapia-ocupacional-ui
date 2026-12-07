@@ -11,31 +11,39 @@
 >
   <app-graph-meta
     size="large"
-    [topPercentage]="averageCaloricPercentage()"
-    [bottomPercentage]="averageProteinPercentage()"
+    [topPercentage]="averageCaloricPercentage() ?? 0"
+    [bottomPercentage]="averageProteinPercentage() ?? 0"
     [centerLabel]="isZero() ? '✓' : '' + patientCount()"
     [ariaLabel]="
-      'Aporte calórico ' +
-      averageCaloricPercentage() +
-      '%, aporte protéico ' +
-      averageProteinPercentage() +
-      '%'
+      hasAdequacy()
+        ? 'Aporte calórico ' +
+          (averageCaloricPercentage() ?? 0) +
+          '%, aporte protéico ' +
+          (averageProteinPercentage() ?? 0) +
+          '%'
+        : patientCount() + ' pacientes'
     "
   />
 
   <div class="card-patients__label">
     <p class="card-patients__title">{{ title() }}</p>
     <p class="card-patients__subtitle">{{ subtitle() }}</p>
-    <div class="card-patients__legend">
-      <span class="card-patients__legend-item">
-        <span class="card-patients__dot card-patients__dot--caloric"></span>
-        Calórico {{ averageCaloricPercentage() }}%
-      </span>
-      <span class="card-patients__legend-item">
-        <span class="card-patients__dot card-patients__dot--protein"></span>
-        Protéico {{ averageProteinPercentage() }}%
-      </span>
-    </div>
+    @if (hasAdequacy()) {
+      <div class="card-patients__legend">
+        @if (averageCaloricPercentage() !== null) {
+          <span class="card-patients__legend-item">
+            <span class="card-patients__dot card-patients__dot--caloric"></span>
+            Calórico {{ averageCaloricPercentage() }}%
+          </span>
+        }
+        @if (averageProteinPercentage() !== null) {
+          <span class="card-patients__legend-item">
+            <span class="card-patients__dot card-patients__dot--protein"></span>
+            Protéico {{ averageProteinPercentage() }}%
+          </span>
+        }
+      </div>
+    }
   </div>
 
   <button

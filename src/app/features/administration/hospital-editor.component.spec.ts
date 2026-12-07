@@ -44,13 +44,15 @@ describe('HospitalEditorComponent', () => {
   }
 
   const run = (): void => TestBed.inject(AssistantEditorController).run('save');
-  const label = (): string | undefined => TestBed.inject(AssistantEditorController).active()?.actions()[0].label;
+  const label = (): string | undefined => TestBed.inject(AssistantEditorController).active()?.actions()[0]?.label;
 
   it('cadastra um hospital, avisa a lista e fecha o painel', async () => {
     open();
 
-    expect(label()).toBe('Cadastrar hospital');
+    expect(label()).toBeUndefined();
     type('#hospital-name', '  Hospital Novo ');
+
+    expect(label()).toBe('Cadastrar hospital');
     type('#hospital-address', ' Rua 1 ');
     run();
     await settle();
@@ -63,9 +65,11 @@ describe('HospitalEditorComponent', () => {
   it('edita um hospital já com os dados preenchidos', async () => {
     open(HOSPITAL);
 
-    expect(label()).toBe('Salvar');
+    expect(label()).toBeUndefined();
     expect((el.querySelector('#hospital-name') as HTMLInputElement).value).toBe('Hospital A');
     type('#hospital-name', 'Hospital A2');
+
+    expect(label()).toBe('Salvar hospital');
     run();
     await settle();
 
@@ -98,5 +102,14 @@ describe('HospitalEditorComponent', () => {
 
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('Não foi possível salvar');
     expect(closePanel).not.toHaveBeenCalled();
+  });
+
+  it('na edição, alterar só o endereço (ou apagar um endereço vazio) mostra o atalho de salvar', () => {
+    open({ ...HOSPITAL, endereco: null });
+
+    expect(label()).toBeUndefined();
+    type('#hospital-address', 'Rua Nova, 5');
+
+    expect(label()).toBe('Salvar hospital');
   });
 });

@@ -23,7 +23,8 @@ interface Tile {
 
 /**
  * Cards da "Avaliação nutricional e funcional" no Hub: os itens fixos (circunferências, calorimetria, handgrip e risco
- * de disfagia) com o último valor registrado, no mesmo estilo dos cards da Avaliação clínica. Sem dado, "Sem dados".
+ * de disfagia) com o último valor registrado, no mesmo estilo dos cards da Avaliação clínica. Item sem dado não
+ * aparece (estado vazio, Thiago 2026-12-07); quando for informado, o card surge.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -64,17 +65,12 @@ export class NutritionalFunctionalTilesComponent {
   protected readonly tiles = computed<readonly Tile[]>(() => {
     const values = this.assessment()?.values ?? {};
 
-    return NUTRITIONAL_FUNCTIONAL_FIELDS.map(field => {
+    return NUTRITIONAL_FUNCTIONAL_FIELDS.flatMap(field => {
       const value = values[field.id]?.trim() ?? '';
       const side = field.sideId === undefined ? '' : (values[field.sideId] ?? '');
       const unit = [field.unit ?? '', side].filter(part => part !== '').join(' · ');
 
-      return {
-        id: field.id,
-        label: field.label.split(' (')[0],
-        unit: value === '' ? '' : unit,
-        value: value === '' ? 'Sem dados' : value,
-      };
+      return value === '' ? [] : [{ id: field.id, label: field.label.split(' (')[0], unit, value }];
     });
   });
 

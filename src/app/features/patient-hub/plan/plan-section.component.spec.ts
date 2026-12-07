@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
 import { ConnectivityService } from '../../../shared/services/connectivity.service';
+import { pickDropdown } from '../../../shared/testing/dropdown';
 import { NOW, ProfessionalProfile, ProfessionalProfileReader } from '../../home/professional-profile';
 import { NutritionFunctionalAssessment } from '../assessment/assessment.models';
 import { AssessmentSource } from '../assessment/assessment-source';
@@ -262,13 +263,12 @@ describe('PlanSectionComponent', () => {
   });
 
   describe('responsável pelo plano', () => {
-    const select = (): HTMLSelectElement =>
-      el().querySelector('[data-testid="responsible-select"]') as HTMLSelectElement;
+    const select = (): HTMLElement => el().querySelector('[data-testid="responsible-select"]') as HTMLElement;
+    const trigger = (): HTMLButtonElement => select().querySelector('.dd__trigger') as HTMLButtonElement;
     const shown = (): string =>
       (el().querySelector('[data-testid="responsible-value"]') as HTMLElement).textContent.trim();
     const pick = async (name: string): Promise<void> => {
-      select().value = name;
-      select().dispatchEvent(new Event('change'));
+      pickDropdown(trigger(), name, () => fixture.detectChanges());
       await settle();
     };
 
@@ -276,7 +276,7 @@ describe('PlanSectionComponent', () => {
       await setup('doctor');
       await openIt();
 
-      expect(select().value).toBe('Dra. Ana');
+      expect(trigger().textContent.trim()).toBe('Dra. Ana');
       await toggle('VO');
       await save();
 
@@ -295,7 +295,7 @@ describe('PlanSectionComponent', () => {
       await settle();
       await openIt();
 
-      expect(select().value).toBe('Dr. Bruno');
+      expect(trigger().textContent.trim()).toBe('Dr. Bruno');
     });
 
     it('responsável salvo igual ao escolhido não é regravado', async () => {
@@ -331,9 +331,8 @@ describe('PlanSectionComponent', () => {
       TestBed.inject(ConnectivityService).online.set(false);
       await settle();
 
-      expect(select().disabled).toBe(true);
-      select().value = 'Dra. Ana';
-      select().dispatchEvent(new Event('change'));
+      expect(trigger().disabled).toBe(true);
+      trigger().click();
       await settle();
 
       expect(shown()).toBe('Vigente: Dr. Bruno');
@@ -347,7 +346,7 @@ describe('PlanSectionComponent', () => {
       await openIt();
 
       expect(text()).toContain(RESPONSIBLE_OPTIONS_FAILED_HINT);
-      expect(select().value).toBe('Dr. Bruno');
+      expect(trigger().textContent.trim()).toBe('Dr. Bruno');
     });
 
     it('falha ao gravar: mensagem e a escolha é mantida', async () => {
@@ -358,7 +357,7 @@ describe('PlanSectionComponent', () => {
       await save();
 
       expect(text()).toContain(SAVE_FAILED_HINT);
-      expect(select().value).toBe('Dr. Bruno');
+      expect(trigger().textContent.trim()).toBe('Dr. Bruno');
     });
   });
 

@@ -4,8 +4,8 @@ import { assemblePatientList } from '../patient-list/patient-list-assembly';
 import { PatientListSource } from '../patient-list/patient-list-source';
 import { DailyPatientsSource, DailyPatientsSummary } from './daily-patients';
 
-function average(values: readonly number[]): number {
-  return values.length === 0 ? 0 : Math.round(values.reduce((sum, v) => sum + v, 0) / values.length);
+function average(values: readonly number[]): number | null {
+  return values.length === 0 ? null : Math.round(values.reduce((sum, v) => sum + v, 0) / values.length);
 }
 
 /**

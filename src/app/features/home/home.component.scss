@@ -121,6 +121,9 @@
 // --- banner offline (v2/Banner Type=offline) ----------------------------------------
 .home__stale-banner {
   display: flex;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
   align-items: center;
   gap: tokens.$space-8;
   margin: 0;

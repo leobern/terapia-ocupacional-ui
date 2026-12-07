@@ -42,8 +42,8 @@ describe('AppComponent: itens do menu por perfil', () => {
     });
 
     return (
-      TestBed.createComponent(AppComponent).componentInstance as unknown as { disabledNavItems(): string[] }
-    ).disabledNavItems();
+      TestBed.createComponent(AppComponent).componentInstance as unknown as { hiddenNavItems(): string[] }
+    ).hiddenNavItems();
   };
 
   it('gestor e administrador acessam tudo (Farmácia incluída); os demais perfis, sem Farmácia', () => {
@@ -768,7 +768,7 @@ describe('AppComponent', () => {
           },
           {
             id: 'done',
-            options: [{ label: 'Salvar', primary: true, value: 'save' }],
+            options: [{ finish: true, label: 'Salvar', value: 'save' }],
             parse: raw => ({ value: raw }),
             prompt: 'Salvar?',
           },
@@ -803,7 +803,7 @@ describe('AppComponent', () => {
       expect(flow.currentStep()?.id).toBe('done');
     });
 
-    it('o chip "Salvar paciente" pula para a etapa final, que tem o chip principal "Salvar"', () => {
+    it('o chip "Salvar paciente" pula para a etapa final, que tem o chip verde de finalizar "Salvar"', () => {
       const flow = TestBed.inject(AssistantConversationService);
 
       fixture.componentInstance.aiAssistant.openAction(registration);
@@ -819,7 +819,7 @@ describe('AppComponent', () => {
       expect(
         app()
           .shortcuts()
-          .find(chip => chip.label === 'Salvar')?.primary,
+          .find(chip => chip.label === 'Salvar')?.finish,
       ).toBeTrue();
     });
 
@@ -1002,26 +1002,18 @@ describe('AppComponent', () => {
       });
 
       expect(app().drawerSnap()).toBe('expanded');
-      expect(app().assistantHint()).toBe('Você também pode enviar via áudio.');
+      expect(app().assistantHint()).toBe('');
       app().onDrawerSnapChange('default');
 
       expect(app().drawerSnap()).toBe('default');
     });
 
-    it('a dica de texto/áudio entra 5s depois de cada mensagem', () => {
-      jasmine.clock().install();
-      try {
-        fixture.componentInstance.aiAssistant.openPanel();
-        fixture.detectChanges();
+    it('não há legenda de áudio acima do campo de mensagem', () => {
+      fixture.componentInstance.aiAssistant.openPanel();
+      fixture.detectChanges();
 
-        expect(app().assistantHint()).toContain('texto ou áudio');
-        expect(app().assistantHintVisible()).toBeFalse();
-        jasmine.clock().tick(5000);
-
-        expect(app().assistantHintVisible()).toBeTrue();
-      } finally {
-        jasmine.clock().uninstall();
-      }
+      expect(app().assistantHint()).toBe('');
+      expect(app().assistantHintVisible()).toBeFalse();
     });
   });
 

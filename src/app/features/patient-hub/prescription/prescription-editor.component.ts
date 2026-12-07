@@ -69,6 +69,12 @@ export class PrescriptionEditorComponent {
   protected readonly hint = signal<string | null>(null);
   protected readonly touched = signal(false);
   protected readonly targets = signal<IntakeTargets | null>(null);
+  /** O atalho verde de salvar só aparece com algum campo preenchido (Thiago, 2026-12-07). */
+  protected readonly hasInput = computed(() => {
+    const d = this.draft();
+
+    return d.formula !== null || d.volume.trim() !== '' || d.startTime !== '' || d.nursingNotes.trim() !== '';
+  });
   protected readonly evaluation = computed(() => evaluatePrescription(this.draft(), this.targets()));
   protected readonly modalityLabel = computed(
     () => MODALITY_OPTIONS.find(o => o.id === this.draft().modality)?.label ?? '',
@@ -119,7 +125,7 @@ export class PrescriptionEditorComponent {
       const actions = computed<readonly EditorAction[]>(() => [
         { id: 'last', label: 'Usar a última prescrição' },
         ...(this.continuous() ? [] : [{ id: 'pause', label: 'Adicionar horário de pausa' }]),
-        { id: 'save', label: 'Salvar' },
+        ...(this.hasInput() ? [{ finish: true, id: 'save', label: 'Salvar prescrição' }] : []),
       ]);
 
       onCleanup(

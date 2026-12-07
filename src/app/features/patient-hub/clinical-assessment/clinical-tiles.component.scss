@@ -38,34 +38,8 @@
   }
 }
 
-// Atalho tracejado (NRS-2002, GLIM, SARC-F sem valor): sem fundo, borda azul tracejada e texto azul, como os chips de
-// atalho do painel; abre o cadastro do dado.
 .tiles__tile--action {
   cursor: pointer;
-}
-
-.tiles__tile--shortcut {
-  padding: 0;
-  border: 1.5px dashed tokens.c(secondary);
-  background: transparent;
-}
-
-.tiles__shortcut {
-  flex: 1;
-  min-height: 56px;
-  padding: tokens.$space-12;
-  border: 0;
-  border-radius: tokens.$radius-sm;
-  background: transparent;
-  color: tokens.c(secondary);
-  cursor: pointer;
-  text-align: center;
-
-  @include typography.label-lg;
-
-  &:hover {
-    background: color-mix(in srgb, tokens.c(secondary) 8%, transparent);
-  }
 }
 
 .tiles__label {
@@ -163,5 +137,46 @@
   .tiles__trend--enter,
   .tiles__trend--leave {
     animation-duration: 1ms;
+  }
+}
+
+// GLIM: resultado consolidado no lugar do gráfico (status + critérios respondidos).
+.tiles__glim {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-8;
+  padding: tokens.$space-16;
+}
+
+.tiles__glim-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tiles__glim-close {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: tokens.c(content-1);
+  cursor: pointer;
+}
+
+.tiles__glim-list {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-4;
+  margin: 0;
+  padding: 0;
+  color: tokens.c(content-1);
+  list-style: none;
+
+  @include typography.label-sm;
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: tokens.$space-8;
   }
 }

@@ -60,4 +60,13 @@ describe('RoleEditorComponent', () => {
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('último administrador');
     expect(closePanel).not.toHaveBeenCalled();
   });
+
+  it('o atalho verde de salvar só aparece quando o papel muda', () => {
+    const actions = (): readonly unknown[] => TestBed.inject(AssistantEditorController).active()?.actions() ?? [];
+
+    expect(actions()).toEqual([]);
+    chip('Terapeuta').click();
+
+    expect(actions()).toEqual([{ finish: true, id: 'save', label: 'Salvar papel' }]);
+  });
 });

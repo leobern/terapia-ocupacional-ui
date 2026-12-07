@@ -12,6 +12,7 @@ import {
   STANDARD_CLINICAL_ITEMS,
 } from './clinical-assessment.models';
 import { ClinicalAssessmentSource } from './clinical-assessment-source';
+import { encodeGlim, GLIM_CRITERIA, GLIM_TITLE, type GlimAnswers, glimConfirmed } from './glim-criteria';
 
 /** Tipo de terapia nutricional e dispositivo: as opções do cadastro (código gravado → rótulo mostrado). */
 export const TN_CHOICES: readonly { readonly value: string; readonly label: string }[] = [
@@ -41,6 +42,25 @@ const plain = (text: string): string =>
     .toLowerCase()
     .replace(/[\s_-]+/gu, ' ')
     .trim();
+
+/** Jeitos de dizer "não tem dispositivo" digitados no lugar do atalho. */
+const NONE_ANSWERS: readonly string[] = [
+  'nenhum',
+  'nenhuma',
+  'nao',
+  'sem',
+  'sem dispositivo',
+  'nao tem',
+  'nada',
+  'n/a',
+];
+
+/** Faixas de um dado padrão como atalhos de resposta (valor = início da faixa); sem faixas, lista vazia. */
+function rangeOptions(title: string | undefined): { label: string; value: string }[] {
+  const template = STANDARD_CLINICAL_ITEMS.find(t => plain(t.title) === plain(title ?? ''));
+
+  return (template?.ranges ?? []).map(r => ({ label: r.label, value: String(r.from) }));
+}
 
 const slug = (title: string): string => plain(title).replace(/\s+/gu, '-');
 
@@ -81,7 +101,10 @@ export class ClinicalAssessmentConversation {
         const answer = plain(raw);
         // Aceita o código (NE), o rótulo inteiro ou o começo dele ("enteral").
         const found = list.find(
-          c => plain(c.value) === answer || (answer.length >= 3 && plain(c.label).startsWith(answer)),
+          c =>
+            plain(c.value) === answer ||
+            (answer.length >= 3 && plain(c.label).startsWith(answer)) ||
+            (c.value === 'NONE' && NONE_ANSWERS.includes(answer)),
         );
 
         return found ? { value: found.value } : { error };
@@ -95,7 +118,8 @@ export class ClinicalAssessmentConversation {
       },
       {
         id: 'device',
-        options: DEVICE_CHOICES,
+        // "Não tem" é o atalho azul: o painel limita as opções comuns a 3 e ele nunca fica de fora.
+        options: DEVICE_CHOICES.map(c => (c.value === 'NONE' ? { ...c, primary: true } : c)),
         parse: choice(DEVICE_CHOICES, 'Escolha o dispositivo da lista ou "Não tem".'),
         prompt: 'Qual é o dispositivo?',
       },
@@ -121,17 +145,17 @@ export class ClinicalAssessmentConversation {
       {
         id: 'confirmSave',
         options: [
-          { label: 'Salvar', primary: true, value: 'save' },
+          { finish: true, label: 'Salvar avaliação', value: 'save' },
           { label: 'Informar mais dados', value: 'more' },
         ],
         parse: (raw): ConversationParseResult => {
           const answer = plain(raw);
 
-          if (['salvar', 'sim', 'ok', 'pode salvar'].includes(answer)) {
+          if (/^(salvar|save|sim|ok|pode)/u.test(answer)) {
             return { value: 'save' };
           }
 
-          return /^(informar|ajustar|mais)/u.test(answer)
+          return /^(informar|ajustar|mais|more)/u.test(answer)
             ? { value: 'more' }
             : { error: 'Toque em Salvar para concluir a avaliação.' };
         },
@@ -183,6 +207,10 @@ export class ClinicalAssessmentConversation {
     const template = STANDARD_CLINICAL_ITEMS.find(t => plain(t.title) === plain(title));
     const unit = template?.unit ?? '';
 
+    if (plain(title) === plain(GLIM_TITLE)) {
+      return this.buildGlim(patientId, onSaved);
+    }
+
     return {
       compact: true,
       conversation: {
@@ -191,10 +219,20 @@ export class ClinicalAssessmentConversation {
         steps: [
           {
             id: 'value',
-            parse: (raw): ConversationParseResult =>
-              raw.trim() === '' || raw.trim().length > VALUE_MAX
+            // Dado padrão com faixas (NRS-2002, SARC-F...): as faixas viram atalhos de resposta.
+            options: rangeOptions(title),
+            parse: (raw): ConversationParseResult => {
+              const typed = raw.trim();
+              const range = rangeOptions(title).find(o => plain(o.label) === plain(typed));
+
+              if (range) {
+                return { value: range.value };
+              }
+
+              return typed === '' || typed.length > VALUE_MAX
                 ? { error: 'Informe o valor (até 100 caracteres).' }
-                : { value: raw.trim() },
+                : { value: typed };
+            },
             prompt: unit === '' ? `Qual é o valor de ${title}?` : `Qual é o valor de ${title} (em ${unit})?`,
           },
         ],
@@ -221,6 +259,83 @@ export class ClinicalAssessmentConversation {
   }
 
   /**
+   * GLIM: um critério por pergunta (sim ou não) e, se o diagnóstico for confirmado, a gravidade. O resultado
+   * consolidado aparece no card (Thiago, 2026-12-07).
+   */
+  private buildGlim(patientId: string, onSaved: () => void): ScreenAction {
+    const yesNo = [
+      { label: 'Sim', value: 'yes' },
+      { label: 'Não', value: 'no' },
+    ];
+    const answerOf = (raw: string): ConversationParseResult => {
+      const answer = plain(raw);
+
+      if (['sim', 's', 'yes'].includes(answer)) {
+        return { value: 'yes' };
+      }
+
+      return ['nao', 'n', 'no', 'nenhum'].includes(answer) ? { value: 'no' } : { error: 'Responda Sim ou Não.' };
+    };
+    const answers = (values: Readonly<Record<string, string>>): GlimAnswers =>
+      Object.fromEntries(GLIM_CRITERIA.map(c => [c.id, values[c.id] === 'yes'])) as GlimAnswers;
+    const steps: ConversationStep[] = [
+      ...GLIM_CRITERIA.map((criterion): ConversationStep => ({
+        id: criterion.id,
+        options: yesNo,
+        parse: answerOf,
+        prompt: criterion.question,
+      })),
+      {
+        id: 'severity',
+        options: [
+          { label: 'Moderada', value: '1' },
+          { label: 'Grave', value: '2' },
+        ],
+        parse: (raw): ConversationParseResult => {
+          const answer = plain(raw);
+
+          if (answer.startsWith('moder')) {
+            return { value: '1' };
+          }
+
+          return answer.startsWith('grav') ? { value: '2' } : { error: 'Escolha Moderada ou Grave.' };
+        },
+        prompt: 'O diagnóstico de desnutrição foi confirmado. Qual é a gravidade?',
+        when: values => glimConfirmed(answers(values)),
+      },
+    ];
+
+    return {
+      compact: true,
+      conversation: {
+        errorMessage: 'Não foi possível salvar o GLIM. Tente novamente.',
+        skipLabel: '',
+        steps,
+        submit: async (values): Promise<void> => {
+          const current = await this.source.load(patientId);
+          const given = answers(values);
+          const template = STANDARD_CLINICAL_ITEMS.find(t => t.title === GLIM_TITLE);
+          const item: ClinicalItem = {
+            id: slug(GLIM_TITLE),
+            ranges: template?.ranges ?? [],
+            title: GLIM_TITLE,
+            unit: encodeGlim(given),
+            value: glimConfirmed(given) ? values['severity'] : '0',
+          };
+          const others = current.items.filter(i => plain(i.title) !== plain(GLIM_TITLE));
+
+          await this.source.save(patientId, { ...current, items: [...others, item] });
+          onSaved();
+        },
+        successMessage: 'GLIM salvo.',
+        title: GLIM_TITLE,
+      },
+      id: 'clinical-item',
+      label: GLIM_TITLE,
+    };
+  }
+
+  /**
    * Até três dados extras: o nome (com os padrões como atalhos; "Salvar" pula o resto) e o valor. Não há pergunta
    * de sim/não: o próprio atalho é a resposta (Thiago, 2026-11-29).
    */
@@ -238,6 +353,7 @@ export class ClinicalAssessmentConversation {
           id: `extraTitle${String(round)}`,
           jumpTo: { label: 'Salvar', stepId: 'confirmSave' },
           optional: true,
+          skipLabel: 'Não informar',
           options: shortcuts,
           parse: (raw, values): ConversationParseResult => {
             const typed = raw.trim();
@@ -259,11 +375,27 @@ export class ClinicalAssessmentConversation {
         },
         {
           id: `extraValue${String(round)}`,
-          parse: (raw): ConversationParseResult =>
-            raw.trim() === '' || raw.trim().length > VALUE_MAX
+          optional: true,
+          // Dado padrão com faixas (NRS-2002, GLIM, SARC-F): as faixas viram atalhos; o resto é digitado.
+          optionsFor: values => rangeOptions(title(values, round)),
+          parse: (raw, values): ConversationParseResult => {
+            const typed = raw.trim();
+            const range = rangeOptions(title(values, round)).find(o => plain(o.label) === plain(typed));
+
+            if (range) {
+              return { value: range.value };
+            }
+
+            return typed === '' || typed.length > VALUE_MAX
               ? { error: 'Informe o valor (até 100 caracteres).' }
-              : { value: raw.trim() },
+              : { value: typed };
+          },
           prompt: 'Qual é o valor desse dado?',
+          promptFor: values =>
+            rangeOptions(title(values, round)).length > 0
+              ? 'Qual é o resultado? Escolha um atalho ou digite o valor.'
+              : 'Qual é o valor desse dado?',
+          skipLabel: 'Não informar o valor',
           when: values => Boolean(title(values, round)),
         },
       );

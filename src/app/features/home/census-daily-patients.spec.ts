@@ -50,7 +50,7 @@ describe('CensusDailyPatientsSource', () => {
     ).toEqual({ averageCaloricPercentage: 85, averageProteinPercentage: 60, patientCount: 3 });
   });
 
-  it('sem pacientes a média é zero', async () => {
-    expect(await load([])).toEqual({ averageCaloricPercentage: 0, averageProteinPercentage: 0, patientCount: 0 });
+  it('sem ninguém com prescrição a média é nula (a Home não mostra 0%)', async () => {
+    expect(await load([])).toEqual({ averageCaloricPercentage: null, averageProteinPercentage: null, patientCount: 0 });
   });
 });

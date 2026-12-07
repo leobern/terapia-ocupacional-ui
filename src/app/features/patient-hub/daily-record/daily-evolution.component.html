@@ -61,19 +61,14 @@
                 [value]="row.amount"
                 (input)="onRowAmount(row.id, $event)"
               />
-              <select
-                class="evolution__input evolution__input--unit"
-                aria-label="Unidade de tempo"
-                [value]="row.unit"
-                (change)="onRowUnit(row.id, $event)"
-              >
-                <option value="hours" [selected]="row.unit === 'hours'">
-                  horas
-                </option>
-                <option value="days" [selected]="row.unit === 'days'">
-                  dias
-                </option>
-              </select>
+              <app-dropdown-select
+                class="evolution__unit"
+                ariaLabel="Unidade de tempo"
+                [boxed]="true"
+                [options]="unitLabels"
+                [value]="row.unit === 'hours' ? 'horas' : 'dias'"
+                (valueChange)="onRowUnit(row.id, $event)"
+              />
               <app-icon-button
                 kind="primary"
                 appearance="icon"
@@ -83,13 +78,15 @@
               />
             </div>
           }
-          <app-button
-            kind="primary"
-            appearance="outlined"
-            size="md"
-            label="+ Adicionar avaliação"
-            (click)="addRow()"
-          />
+          <div class="evolution__cta">
+            <app-button
+              kind="primary"
+              appearance="outlined"
+              size="md"
+              label="+ Adicionar avaliação"
+              (click)="addRow()"
+            />
+          </div>
         </div>
       } @else {
         <span class="evolution__label">Evolução do dia</span>
@@ -150,23 +147,23 @@
             {{ saveFailedHint }}
           </p>
         }
-        <app-button
-          [label]="
-            suggestion() === null ? 'Salvar evolução' : 'Confirmar evolução'
-          "
-          [fullWidth]="true"
-          [disabled]="!canSave()"
-          (click)="save()"
-        />
-        @if (suggestion() !== null) {
+        <div class="evolution__cta evolution__cta--row">
           <app-button
-            kind="primary"
-            appearance="outlined"
-            label="Descartar sugestão"
-            [fullWidth]="true"
-            (click)="discard()"
+            [label]="
+              suggestion() === null ? 'Salvar evolução' : 'Confirmar evolução'
+            "
+            [disabled]="!canSave()"
+            (click)="save()"
           />
-        }
+          @if (suggestion() !== null) {
+            <app-button
+              kind="primary"
+              appearance="outlined"
+              label="Descartar sugestão"
+              (click)="discard()"
+            />
+          }
+        </div>
       }
       @if (embedded() && saveFailed()) {
         <p class="evolution__status evolution__status--warning" role="alert">

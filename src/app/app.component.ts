@@ -54,7 +54,6 @@ const CONVERSATION_JUMP_ID = CONVERSATION_SHORTCUT_PREFIX + '__jump';
 /** Pausa "pensando" antes de cada pergunta da IA no cadastro por conversa. */
 const CONVERSATION_THINKING_MS = 700;
 /** A dica de texto/áudio entra acima do campo de mensagem este tempo depois de cada nova mensagem. */
-const ASSISTANT_HINT_DELAY_MS = 5000;
 /** Quantas ações da tela entram como sugestão sob o botão central da barra inferior. */
 const MAX_NAV_SUGGESTIONS = 3;
 
@@ -86,7 +85,6 @@ export class AppComponent {
   readonly aiAssistant = inject(AiAssistantService);
   readonly menuOpen = signal(false);
 
-  /** Itens do menu sem acesso para o perfil atual (Farmácia é exclusiva do gestor). */
   /**
    * Sugestões do botão central: as que a tela registrou (ex.: a Home) ou, sem elas, as ações principais da tela (as
    * mesmas dos Atalhos). Assim toda tela herda o padrão: o CTA principal vira frase na legenda (Thiago, 2026-11-25).
@@ -107,8 +105,8 @@ export class AppComponent {
   });
   protected readonly suggestionLabels = computed(() => this.navSuggestions().map(s => s.label));
 
-  /** Itens do menu sem acesso para o perfil: na v1 o administrador acessa tudo; Farmácia é do gestor e do admin. */
-  protected readonly disabledNavItems = computed<readonly NavMenuItemKey[]>(() => {
+  /** Itens do menu ocultos por falta de acesso do perfil: na v1 o administrador acessa tudo; Farmácia é do gestor e do admin. */
+  protected readonly hiddenNavItems = computed<readonly NavMenuItemKey[]>(() => {
     const role = this.roleReader.read();
 
     return role === Role.GESTOR || role === Role.ADMIN ? [] : ['farmacia'];
@@ -201,22 +199,8 @@ export class AppComponent {
   /** Diálogo "Parar o cadastro?" (fechar a sidebar ou trocar de tela no meio do cadastro). */
   protected readonly discardOpen = signal(false);
   /** Texto de apoio acima do campo de mensagem (alinhado à direita), só no chat e no cadastro por conversa. */
-  protected readonly assistantHint = computed(() => {
-    const view = this.aiAssistant.view();
-
-    if (view === 'conversation') {
-      return 'Você também pode responder via áudio.';
-    }
-    // Todo cadastro e ação: o aviso fica embaixo, acima do campo de mensagem (nunca sob a descrição).
-    if (view === 'editor') {
-      return this.aiAssistant.activeAction()?.editor?.hint ?? 'Você também pode enviar via áudio.';
-    }
-    if (view === 'form') {
-      return 'Você também pode enviar via áudio.';
-    }
-
-    return view === 'chat' ? 'Você pode conversar comigo via texto ou áudio.' : '';
-  });
+  // Sem legendas de áudio (Thiago, 2026-12-07): só o campo de mensagem e os atalhos logo acima.
+  protected readonly assistantHint = computed(() => '');
   protected readonly assistantHintVisible = signal(false);
 
   /** Faixa de botões do painel: perguntas rápidas só no chat; as ações da tela aparecem no próprio conteúdo. */
@@ -274,7 +258,6 @@ export class AppComponent {
 
   private readonly flow = inject(AssistantConversationService);
   private pendingAfterDiscard: (() => void) | null = null;
-  private hintDismissed = false;
   private readonly i18n = inject(I18nService);
   /**
    * Cadastro por conversa: as opções da pergunta atual (sexo, sim/não, "Hoje", "Salvar"), o "Pular" e o "Tentar de novo"
@@ -289,15 +272,18 @@ export class AppComponent {
       id: CONVERSATION_SHORTCUT_PREFIX + option.value,
       label: option.label,
       primary: option.primary === true,
+      ...(option.finish ? { finish: true } : {}),
     }));
 
     if (this.flow.canSkip()) {
-      chips.push({ id: CONVERSATION_SKIP_ID, label: this.flow.skipLabel() });
+      // Avançar as perguntas opcionais e finalizar rápido: chip azul sólido (o verde é só de salvar).
+      chips.push({ id: CONVERSATION_SKIP_ID, label: this.flow.skipLabel(), primary: true });
     }
     const jump = this.flow.jump();
 
     if (jump) {
-      chips.push({ id: CONVERSATION_JUMP_ID, label: jump.label });
+      // O atalho de salvar fecha o cadastro: chip verde, o último da linha, na extrema direita.
+      chips.push({ finish: true, id: CONVERSATION_JUMP_ID, label: jump.label });
     }
     if (this.flow.canRetry()) {
       chips.push({ id: CONVERSATION_RETRY_ID, label: this.i18n.t('assistant.conversation.retry') });
@@ -348,23 +334,6 @@ export class AppComponent {
       if (saved) {
         untracked(() => this.aiAssistant.closePanel());
       }
-    });
-    // A dica some a cada nova mensagem e volta 5s depois, subindo de baixo (Thiago, 2026-11-27).
-    effect(onCleanup => {
-      this.flow.messages();
-      this.aiAssistant.openCount();
-      this.assistantHintVisible.set(false);
-      if (!this.aiAssistant.isOpen() || this.assistantHint() === '') {
-        return;
-      }
-      this.hintDismissed = false;
-      const timer = setTimeout(() => {
-        if (!this.hintDismissed) {
-          this.assistantHintVisible.set(true);
-        }
-      }, ASSISTANT_HINT_DELAY_MS);
-
-      onCleanup(() => clearTimeout(timer));
     });
     // RN-03: toda abertura começa limpa. Qualquer caminho de fechamento (botão, scrim,
     // Esc, arrastar) chega em `isOpen() === false`; a visão/ação já são zeradas pelo
@@ -458,7 +427,6 @@ export class AppComponent {
 
   /** Qualquer interação no painel (clique, digitação, toque) some com a legenda; ela só volta numa nova mensagem. */
   protected dismissHint(): void {
-    this.hintDismissed = true;
     this.assistantHintVisible.set(false);
   }
 

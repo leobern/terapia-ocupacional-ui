@@ -7,6 +7,7 @@ import { PageHeaderComponent } from '../../shared/components/page-header/page-he
 import { type StateKind, stateKindOfError } from '../../shared/components/state-message/state-kind';
 import { StateMessageComponent } from '../../shared/components/state-message/state-message.component';
 import { PhIconComponent } from '../../shared/icons/ph-icon/ph-icon.component';
+import { UnreadNotificationsReader } from '../home/unread-notifications-reader';
 import { ACCESS_BLOCKED_PARAM, ACCESS_BLOCKED_VALUE } from './approved-hospital-link.guard';
 import { HOSPITAL_LINK_STATUS_VIEW, HospitalLink } from './hospital-links.models';
 import { HospitalLinksSource } from './hospital-links-source';
@@ -32,6 +33,7 @@ export class HospitalLinksComponent implements OnInit {
   /** Tipo do erro de tela, decidido pelo status da falha. */
   protected readonly errorKind = signal<StateKind>('error');
   protected readonly links = signal<readonly HospitalLink[]>([]);
+  protected readonly unreadCount = signal(0);
   protected readonly statusView = HOSPITAL_LINK_STATUS_VIEW;
 
   /** Aviso só no redirecionamento do Painel Metabólico, não numa visita normal (RN03). */
@@ -40,9 +42,11 @@ export class HospitalLinksComponent implements OnInit {
 
   private readonly source = inject(HospitalLinksSource);
   private readonly router = inject(Router);
+  private readonly unread = inject(UnreadNotificationsReader);
 
   ngOnInit(): void {
     void this.load();
+    void this.unread.countUnread().then(count => this.unreadCount.set(count));
   }
 
   protected async load(): Promise<void> {
@@ -58,5 +62,15 @@ export class HospitalLinksComponent implements OnInit {
 
   protected requestAccess(): void {
     void this.router.navigateByUrl(REQUEST_HOSPITAL_LINK_URL);
+  }
+
+  protected bellLabel(): string {
+    const count = this.unreadCount();
+
+    return count > 0 ? `Notificações, ${count} não lidas` : 'Notificações';
+  }
+
+  protected openNotifications(): void {
+    void this.router.navigate(['/notifications']);
   }
 }

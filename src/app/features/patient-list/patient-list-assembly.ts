@@ -54,7 +54,7 @@ export function assemblePatientList(
     })
     .map(({ p, reassessmentDue }) => ({
       adequacy: p.adequacy,
-      age: ageOn(p.birthDate, day),
+      age: p.birthDate === null ? null : ageOn(p.birthDate, day),
       bed: p.bed,
       birthDate: p.birthDate,
       finished: p.pendingTasks === 0 && !reassessmentDue,

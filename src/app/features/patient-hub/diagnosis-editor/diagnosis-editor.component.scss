@@ -32,44 +32,33 @@
   display: flex;
   align-items: center;
   gap: tokens.$space-12;
-}
-
-.dx__person--button {
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  text-align: start;
-  cursor: pointer;
 
   .dx__text {
-    flex: 1 0 0;
+    flex: 1 1 auto;
   }
-}
-
-.dx__name--empty {
-  color: tokens.c(content-4);
 }
 
 .dx__picker {
   display: flex;
   flex-direction: column;
   gap: tokens.$space-8;
-  padding-block-start: tokens.$space-8;
-  border-block-start: 1px solid tokens.c(border);
 }
 
-// Busca e "Cadastrar novo médico" na mesma linha: o botão ocupa a coluna da direita.
-.dx__search-row {
-  display: flex;
-  align-items: center;
-  gap: tokens.$space-8;
-}
-
+// A busca ocupa a largura toda (100%), na altura e fonte dos outros campos.
 .dx__search {
-  flex: 1 0 0;
+  display: block;
+  width: 100%;
   min-width: 0;
+}
+
+// Botão com o tamanho do conteúdo, alinhado à esquerda.
+.dx__cta {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.dx__edit {
+  margin-inline-start: auto;
 }
 
 .dx__list {
@@ -108,6 +97,9 @@
 
 .dx__row {
   display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: flex-start;
   gap: tokens.$space-8;
 }
 

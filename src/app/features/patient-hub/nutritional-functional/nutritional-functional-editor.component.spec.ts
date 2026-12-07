@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { AiAssistantService } from '../../../shared/services/ai-assistant.service';
 import { AssistantEditorController } from '../../../shared/services/assistant-editor-controller.service';
+import { pickDropdown } from '../../../shared/testing/dropdown';
 import { AssessmentValues, NutritionFunctionalAssessment } from '../assessment/assessment.models';
 import { AssessmentSource } from '../assessment/assessment-source';
 import { AssessmentWriter } from '../assessment/assessment-writer';
@@ -81,10 +82,9 @@ describe('NutritionalFunctionalEditorComponent', () => {
     await settle();
   };
   const choose = async (selector: string, value: string): Promise<void> => {
-    const el = root().querySelector(selector) as HTMLSelectElement;
+    const el = root().querySelector(selector) as HTMLElement;
 
-    el.value = value;
-    el.dispatchEvent(new Event('change'));
+    pickDropdown(el, value, () => fixture.detectChanges());
     await settle();
   };
   const sideButtons = (): HTMLButtonElement[] => Array.from(root().querySelectorAll<HTMLButtonElement>('.nf__side'));
@@ -263,6 +263,14 @@ describe('NutritionalFunctionalEditorComponent', () => {
 
   it('o editor se registra no rodapé com a ação Salvar e se remove ao ser destruído', () => {
     const controller = TestBed.inject(AssistantEditorController);
+
+    expect(
+      controller
+        .active()
+        ?.actions()
+        .map(a => a.id),
+    ).toEqual(['cancel']);
+    (fixture.componentInstance as unknown as { edit(id: string, value: string): void }).edit('handgrip', '20');
 
     expect(
       controller

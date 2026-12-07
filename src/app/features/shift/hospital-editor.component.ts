@@ -74,7 +74,9 @@ export class HospitalEditorComponent {
     effect(onCleanup => {
       const actions = computed<readonly EditorAction[]>(() => [
         { id: 'locate', label: 'Usar minha localização atual' },
-        ...(this.name().trim() !== '' && this.point() !== null ? [{ id: 'save', label: 'Salvar' }] : []),
+        ...(this.name().trim() !== '' && this.point() !== null
+          ? [{ finish: true, id: 'save', label: 'Salvar hospital' }]
+          : []),
       ]);
 
       onCleanup(

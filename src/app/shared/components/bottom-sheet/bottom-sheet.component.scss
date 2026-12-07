@@ -375,6 +375,31 @@ $ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   }
 }
 
+.bottom-sheet__hint-row {
+  display: grid;
+  flex: 1 0 100%;
+  grid-template-rows: 0fr;
+  // Anula o gap da linha enquanto a legenda está oculta; ao aparecer, a linha cresce e os atalhos sobem.
+  margin-block-start: calc(-1 * var(--space-8));
+  transition:
+    grid-template-rows 0.4s ease,
+    margin-block-start 0.4s ease;
+
+  > .bottom-sheet__hint {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  &--visible {
+    grid-template-rows: 1fr;
+    margin-block-start: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
 // Dica à direita da faixa de atalhos (acima do campo de mensagem): entra de baixo para cima, alinhada à direita do campo.
 .bottom-sheet__hint {
   align-self: flex-end;

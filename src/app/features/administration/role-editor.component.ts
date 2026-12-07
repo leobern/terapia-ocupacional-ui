@@ -1,7 +1,10 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 
 import { AiAssistantService } from '../../shared/services/ai-assistant.service';
-import { AssistantEditorController } from '../../shared/services/assistant-editor-controller.service';
+import {
+  AssistantEditorController,
+  type EditorAction,
+} from '../../shared/services/assistant-editor-controller.service';
 import { actionErrorText, ROLE_LABELS, UserRole } from './administration.models';
 import { AdministrationApi } from './administration-api';
 
@@ -37,9 +40,13 @@ export class RoleEditorComponent {
       }
     });
     effect(onCleanup => {
+      const actions = computed<readonly EditorAction[]>(() =>
+        this.role() !== this.currentRole() ? [{ finish: true, id: 'save', label: 'Salvar papel' }] : [],
+      );
+
       onCleanup(
         this.editor.attach({
-          actions: signal([{ id: 'save', label: 'Salvar', primary: true }]),
+          actions,
           placeholder: 'Escreva a sua mensagem',
           run: (): void => void this.save(),
         }),

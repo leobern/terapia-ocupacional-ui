@@ -148,7 +148,7 @@ describe('DiagnosisEditorComponent', () => {
   });
 
   it('mostra o texto do prontuário (até 1K) e, abaixo, o médico responsável', () => {
-    expect(text()).toContain('Texto do prontuário');
+    expect(text()).toContain('Prontuário');
     expect(text()).toContain('0/1000');
     expect(area().maxLength).toBe(DIAGNOSIS_MAX_LENGTH);
     expect(text()).toContain('Médico responsável');
@@ -163,7 +163,7 @@ describe('DiagnosisEditorComponent', () => {
 
     expect(actionIds()).toEqual(['save', 'synthesize']);
     // "Salvar" é o principal (sólido) e vem antes da ação secundária.
-    expect(controller().active()?.actions()[0]).toEqual({ id: 'save', label: 'Salvar', primary: true });
+    expect(controller().active()?.actions()[0]).toEqual({ finish: true, id: 'save', label: 'Salvar diagnóstico' });
     expect(controller().active()?.actions()[1].label).toBe('Sintetizar texto com IA');
     expect(text()).toContain('17/1000');
 
@@ -176,6 +176,9 @@ describe('DiagnosisEditorComponent', () => {
     await create('Diagnóstico atual.');
 
     expect(area().value).toBe('Diagnóstico atual.');
+    expect(actionIds()).toEqual(['synthesize']);
+    await type('Diagnóstico atual, revisado.');
+
     expect(actionIds()).toEqual(['save', 'synthesize']);
   });
 
@@ -295,10 +298,6 @@ describe('DiagnosisEditorComponent', () => {
   });
 
   describe('médico responsável', () => {
-    const click = async (selector: string): Promise<void> => {
-      root().querySelector<HTMLButtonElement>(selector)?.click();
-      await settle();
-    };
     const fill = async (id: string, value: string): Promise<void> => {
       const input = root().querySelector<HTMLInputElement>('#' + id) as HTMLInputElement;
 
@@ -306,7 +305,19 @@ describe('DiagnosisEditorComponent', () => {
       input.dispatchEvent(new Event('input'));
       await settle();
     };
-    const open = (): Promise<void> => click('.dx__person--button');
+    // Com médico já escolhido só há a seleção e o editar: tocar em editar traz a busca de volta.
+    const open = async (): Promise<void> => {
+      await settle();
+      root().querySelector<HTMLButtonElement>('button[aria-label="Editar médico responsável"]')?.click();
+      await settle();
+    };
+    const typeQuery = async (value: string): Promise<void> => {
+      const search = root().querySelector<HTMLInputElement>('app-search-field input') as HTMLInputElement;
+
+      search.value = value;
+      search.dispatchEvent(new Event('input'));
+      await settle();
+    };
     const pickSpecialty = async (typed: string, option: string): Promise<void> => {
       await fill('dx-doctor-specialty', typed);
       const choice = Array.from(root().querySelectorAll<HTMLButtonElement>('.combo__option')).find(
@@ -319,15 +330,21 @@ describe('DiagnosisEditorComponent', () => {
     const labelled = (label: string): HTMLButtonElement | undefined =>
       Array.from(root().querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent.includes(label));
 
-    it('tocar no card abre a lista com os médicos e tocar de novo fecha', async () => {
+    it('com médico escolhido só aparecem a seleção e o editar; sem busca nem lista', async () => {
+      await settle();
+
+      expect(root().querySelector('app-search-field')).toBeNull();
+      expect(root().querySelector('.dx__option')).toBeNull();
+      expect(root().querySelector('button[aria-label="Editar médico responsável"]')).not.toBeNull();
+    });
+
+    it('a busca já vem aberta, com os médicos como sugestão (no máximo 3) e sem botão de cadastro', async () => {
       await open();
 
       expect(text()).toContain('Beto Lima');
       expect(text()).toContain('Cardiologia');
-      expect(root().querySelector('.dx__picker')).not.toBeNull();
-      await open();
-
-      expect(root().querySelector('.dx__picker')).toBeNull();
+      expect(root().querySelectorAll('.dx__option').length).toBeLessThanOrEqual(3);
+      expect(root().querySelector('.dx__picker app-button')).toBeNull();
     });
 
     it('a busca filtra a lista ignorando "Dr./Dra." e mostra o vazio', async () => {
@@ -346,7 +363,7 @@ describe('DiagnosisEditorComponent', () => {
       // Sem resultado não há legenda: só o botão "Cadastrar novo médico" ao lado da busca.
       expect(text()).not.toContain('Nenhum médico encontrado.');
       expect(root().querySelectorAll('.dx__option').length).toBe(0);
-      expect(root().querySelector('.dx__search-row app-button')).not.toBeNull();
+      expect(root().querySelector('.dx__picker app-button')).not.toBeNull();
     });
 
     it('escolher um médico troca no servidor, atualiza o card e avisa a tela', async () => {
@@ -357,7 +374,6 @@ describe('DiagnosisEditorComponent', () => {
       expect(doctors.assigned).toEqual([['p1', 2]]);
       expect(root().querySelector('.dx__name')?.textContent).toBe('Beto Lima');
       expect(root().querySelector('.dx__role')?.textContent).toBe('Médico responsável');
-      expect(root().querySelector('.dx__picker')).toBeNull();
       expect(doctorChanged).toHaveBeenCalledOnceWith(BETO);
     });
 
@@ -374,13 +390,17 @@ describe('DiagnosisEditorComponent', () => {
 
     it('falha ao carregar a lista avisa', async () => {
       doctors.failList = true;
-      await open();
+      fixture.destroy();
+      fixture = TestBed.createComponent(DiagnosisEditorComponent);
+      fixture.componentRef.setInput('patientId', 'p1');
+      await settle();
 
       expect(text()).toContain(DOCTOR_LIST_FAILED_HINT);
     });
 
     it('cadastra um médico novo (nome e sobrenome, especialidade e WhatsApp) e já o escolhe', async () => {
       await open();
+      await typeQuery('Carla Dias');
       await labelled('Cadastrar novo médico')?.click();
       await settle();
       await fill('dx-doctor-name', 'Carla Dias');
@@ -406,12 +426,13 @@ describe('DiagnosisEditorComponent', () => {
       await settle();
 
       expect((root().querySelector('#dx-doctor-name') as HTMLInputElement).value).toBe('Carla Dias');
-      // O botão sai da linha da busca enquanto o cadastro está aberto.
-      expect(root().querySelector('.dx__search-row app-button')).toBeNull();
+      // O botão some enquanto o cadastro está aberto.
+      expect(labelled('Cadastrar novo médico')).toBeUndefined();
     });
 
     it('a especialidade só vale escolhida da lista (digitar de novo limpa); sem ela o cadastro avisa', async () => {
       await open();
+      await typeQuery('Carla Dias');
       await labelled('Cadastrar novo médico')?.click();
       await settle();
       await fill('dx-doctor-name', 'Carla Dias');
@@ -426,6 +447,7 @@ describe('DiagnosisEditorComponent', () => {
 
     it('cadastro com campo faltando avisa e não chama o servidor; Cancelar volta à lista', async () => {
       await open();
+      await typeQuery('Carla Dias');
       await labelled('Cadastrar novo médico')?.click();
       await settle();
       await fill('dx-doctor-name', 'Carla');
@@ -443,6 +465,7 @@ describe('DiagnosisEditorComponent', () => {
     it('422 do servidor mostra o texto dele; outra falha, o aviso genérico', async () => {
       doctors.createResult = Promise.reject(new DoctorFieldError('phone', 'MSG-22', 'Telefone recusado.'));
       await open();
+      await typeQuery('Carla Dias');
       await labelled('Cadastrar novo médico')?.click();
       await settle();
       await fill('dx-doctor-name', 'Carla Dias');
@@ -459,13 +482,13 @@ describe('DiagnosisEditorComponent', () => {
       expect(text()).toContain(DOCTOR_SAVE_FAILED_HINT);
     });
 
-    it('paciente sem médico mostra "Selecione o médico responsável", sem avatar "--"', async () => {
+    it('paciente sem médico não mostra a linha do médico atual, nem avatar "--"', async () => {
       fixture.destroy();
       fixture = TestBed.createComponent(DiagnosisEditorComponent);
       fixture.componentRef.setInput('patientId', 'p1');
       await settle();
 
-      expect(text()).toContain('Selecione o médico responsável');
+      expect(root().querySelector('[data-testid="diagnosis-current-doctor"]')).toBeNull();
       expect(root().querySelector('app-avatar')).toBeNull();
     });
   });

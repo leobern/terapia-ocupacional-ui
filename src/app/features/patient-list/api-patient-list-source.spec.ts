@@ -97,6 +97,14 @@ describe('toCensusPatient adequacy', () => {
     expect(toCensusPatient(base, 1).adequacy).toBeNull();
     expect(toCensusPatient({ ...base, adequacy: null }, 1).adequacy).toBeNull();
   });
+
+  it('traz a via do plano vigente; sem plano a terapia fica nula', () => {
+    const base = { birthDate: '1970-01-01', fullName: 'A', id: 1, internacaoId: 1 };
+
+    expect(toCensusPatient({ ...base, therapy: 'NE' }, 1).therapy).toBe('NE');
+    expect(toCensusPatient({ ...base, therapy: null }, 1).therapy).toBeNull();
+    expect(toCensusPatient(base, 1).therapy).toBeNull();
+  });
 });
 
 describe('toCensusPatient', () => {
@@ -126,6 +134,14 @@ describe('toCensusPatient', () => {
     expect(merged.name).toBe('Fulana de Tal');
     expect(merged.therapy).toBe(seed.therapy);
     expect(merged.adequacy).toEqual(seed.adequacy);
+  });
+
+  it('sem nome nem nascimento: chama pelo leito e a montagem não calcula idade', () => {
+    const patient = toCensusPatient(dto({ birthDate: null, fullName: null }), 1);
+
+    expect(patient.name).toBe('Paciente do leito 12');
+    expect(patient.birthDate).toBeNull();
+    expect(assemblePatientList([patient], 1, new Date())[0].age).toBeNull();
   });
 
   it('isoDay completa mês e dia com zero', () => {

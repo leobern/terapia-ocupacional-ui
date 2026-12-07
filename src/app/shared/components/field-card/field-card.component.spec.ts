@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { pickDropdown } from '../../testing/dropdown';
 import { FieldCardComponent } from './field-card.component';
 
 describe('FieldCardComponent', () => {
@@ -57,16 +58,14 @@ describe('FieldCardComponent', () => {
     set('placeholder', 'Selecione');
     set('value', 'B');
     fixture.detectChanges();
-    const select = root().querySelector('select') as HTMLSelectElement;
+    const trigger = root().querySelector<HTMLElement>('.dd__trigger') as HTMLElement;
 
-    expect(select.options.length).toBe(3);
-    expect(select.value).toBe('B');
+    expect(trigger.textContent).toContain('B');
 
     const values: string[] = [];
 
     fixture.componentInstance.valueChange.subscribe(v => values.push(v));
-    select.value = 'A';
-    select.dispatchEvent(new Event('change'));
+    pickDropdown(trigger, 'A', () => fixture.detectChanges());
 
     expect(values).toEqual(['A']);
   });

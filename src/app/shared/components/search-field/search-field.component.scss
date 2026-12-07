@@ -43,4 +43,13 @@
     outline: var(--focus-ring-width) solid tokens.c(focus-ring);
     outline-offset: var(--focus-ring-offset);
   }
+
+  &--form {
+    height: 48px;
+    border-radius: tokens.$radius-sm;
+
+    input {
+      @include typography.body-lg;
+    }
+  }
 }

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 
 import { AssistantEditorController, type EditorAction } from '../../services/assistant-editor-controller.service';
 import { InputChatComponent, type InputChatMode } from '../input-chat/input-chat.component';
-import { TipComponent } from '../tip/tip.component';
+import { finishLast, TipComponent } from '../tip/tip.component';
 
 const MESSAGE_CTA_ID = 'message-cta';
 
@@ -30,7 +30,7 @@ export class AssistantEditorFooterComponent {
       return [{ id: MESSAGE_CTA_ID, label: editor.messageCta, primary: true }];
     }
 
-    return editor?.actions() ?? [];
+    return finishLast(editor?.actions() ?? []);
   });
   protected readonly placeholder = computed(() => this.controller.active()?.placeholder ?? 'Escreva a sua mensagem');
 

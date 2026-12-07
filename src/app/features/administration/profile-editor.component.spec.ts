@@ -168,4 +168,25 @@ describe('ProfileEditorComponent', () => {
   it('expõe o id do perfil', () => {
     expect(fixture.componentInstance.id()).toBe(7);
   });
+
+  it('o atalho verde de salvar só aparece quando algum campo muda', () => {
+    const actions = (): readonly unknown[] => TestBed.inject(AssistantEditorController).active()?.actions() ?? [];
+
+    expect(actions()).toEqual([]);
+    type('#edit-phone', '11 9');
+
+    expect(actions()).toEqual([{ finish: true, id: 'save', label: 'Salvar perfil' }]);
+  });
+
+  it('sem perfil carregado, o atalho aparece ao preencher qualquer campo', () => {
+    fixture = TestBed.createComponent(ProfileEditorComponent);
+    el = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    const actions = (): readonly unknown[] => TestBed.inject(AssistantEditorController).active()?.actions() ?? [];
+
+    expect(actions()).toEqual([]);
+    type('#edit-specialty', 'Nutrologia');
+
+    expect(actions().length).toBe(1);
+  });
 });

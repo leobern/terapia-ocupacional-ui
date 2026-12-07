@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 
 import { ButtonComponent } from '../../../shared/components/button/button.component';
+import { DropdownSelectComponent } from '../../../shared/components/dropdown-select/dropdown-select.component';
 import { IconButtonComponent } from '../../../shared/components/icon-button/icon-button.component';
 import { InputChatAudioError, InputChatComponent } from '../../../shared/components/input-chat/input-chat.component';
 import { PhIconComponent } from '../../../shared/icons/ph-icon/ph-icon.component';
@@ -52,7 +53,7 @@ export const EVOLUTION_HELP = 'Só médico registra. Texto da IA vem marcado e s
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonComponent, IconButtonComponent, InputChatComponent, PhIconComponent],
+  imports: [ButtonComponent, DropdownSelectComponent, IconButtonComponent, InputChatComponent, PhIconComponent],
   selector: 'app-daily-evolution',
   styleUrl: './daily-evolution.component.scss',
   templateUrl: './daily-evolution.component.html',
@@ -68,6 +69,7 @@ export class DailyEvolutionComponent {
     () => this.isDoctor && !this.saving() && this.connectivity.online() && this.draft().trim() !== '',
   );
 
+  protected readonly unitLabels = ['horas', 'dias'];
   protected readonly state = signal<LoadState>('idle');
   protected readonly saved = signal<DailyEvolution | null>(null);
   protected readonly draft = signal('');
@@ -180,8 +182,8 @@ export class DailyEvolutionComponent {
     this.updateRow(id, { amount: Number((event.target as HTMLInputElement).value) });
   }
 
-  protected onRowUnit(id: number, event: Event): void {
-    this.updateRow(id, { unit: (event.target as HTMLSelectElement).value as ReevaluationUnit });
+  protected onRowUnit(id: number, label: string): void {
+    this.updateRow(id, { unit: label === 'horas' ? 'hours' : 'days' });
   }
 
   protected onDraft(event: Event): void {

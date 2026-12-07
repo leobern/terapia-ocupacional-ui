@@ -1,8 +1,11 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 
 import { UserAvatarComponent } from '../../shared/components/user-avatar/user-avatar.component';
 import { AiAssistantService } from '../../shared/services/ai-assistant.service';
-import { AssistantEditorController } from '../../shared/services/assistant-editor-controller.service';
+import {
+  AssistantEditorController,
+  type EditorAction,
+} from '../../shared/services/assistant-editor-controller.service';
 import { UserPhotoService } from '../../shared/services/user-photo.service';
 import { AdministrationApi } from './administration-api';
 
@@ -61,9 +64,21 @@ export class ProfileEditorComponent {
       }
     });
     effect(onCleanup => {
+      // O atalho verde só aparece quando algum campo foi alterado.
+      const actions = computed<readonly EditorAction[]>(() => {
+        const current = this.profile();
+        const changed =
+          this.name() !== (current?.name ?? '') ||
+          this.specialty() !== (current?.specialty ?? '') ||
+          this.phone() !== (current?.phone ?? '') ||
+          this.registry() !== (current?.registry ?? '');
+
+        return changed ? [{ finish: true, id: 'save', label: 'Salvar perfil' }] : [];
+      });
+
       onCleanup(
         this.editor.attach({
-          actions: signal([{ id: 'save', label: 'Salvar', primary: true }]),
+          actions,
           placeholder: 'Escreva a sua mensagem',
           run: (): void => void this.save(),
         }),
