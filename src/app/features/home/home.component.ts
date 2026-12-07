@@ -8,6 +8,7 @@ import {
   Injector,
   OnDestroy,
   OnInit,
+  type Signal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -138,7 +139,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   protected readonly listId = 'home-hospital-list';
 
   // Perfil provisório até a story de sessão (ver ProfessionalProfileReader).
-  protected readonly professionalName: string;
+  protected readonly professionalName: Signal<string>;
   /** Papel da pessoa (ex.: Terapeuta), mostrado abaixo do nome. */
   protected readonly professionalRole: string;
   /** Id do usuário logado: o avatar baixa a foto dele e acompanha as trocas feitas no perfil. */
@@ -183,9 +184,10 @@ export class HomeComponent implements OnInit, OnDestroy {
       );
     });
 
-    const profile = inject(ProfessionalProfileReader).read();
+    const reader = inject(ProfessionalProfileReader);
+    const profile = reader.read();
 
-    this.professionalName = profile.name;
+    this.professionalName = computed(() => reader.read().name);
     const role = inject(SessionRoleReader, { optional: true })?.read();
 
     this.professionalRole = role ? ROLE_LABELS[role] : '';
