@@ -581,11 +581,3 @@ $hub-three-columns: 1100px;
     color: tokens.c(content-1);
   }
 }
-
-.hub__meta {
-  margin-block-start: 6px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: tokens.$space-8;
-}
