@@ -60,16 +60,8 @@
                     />
                   }
                 </div>
-                @if (header()?.therapyDays || header()?.details) {
-                  <!-- Terapia há N dias antes da idade e da data de nascimento, na mesma linha (gap 8). -->
-                  <div class="hub__meta">
-                    @if (header()?.therapyDays; as therapyDays) {
-                      <span class="hub__pill">{{ therapyDays }}</span>
-                    }
-                    @if (header()?.details) {
-                      <p class="hub__details">{{ header()?.details }}</p>
-                    }
-                  </div>
+                @if (header()?.details) {
+                  <p class="hub__details">{{ header()?.details }}</p>
                 }
                 <div class="hub__tags">
                   <!-- Só no card fixo: entra e sai junto com o botão voltar. -->
@@ -78,11 +70,24 @@
                     [attr.aria-hidden]="!identityStuck()"
                     >{{ dayTag() }}</span
                   >
+                  @if (header()?.therapyDays; as therapyDays) {
+                    <span class="hub__pill">{{ therapyDays }}</span>
+                  }
                   @if (profile()?.therapy; as therapy) {
                     <app-therapy-tag [label]="therapy" />
                   }
                 </div>
               </section>
+              <!-- Figma 4792:32862: a faixa de datas fica abaixo do card do paciente (sem apertar a legenda Ala · Leito). -->
+              @if (showDates()) {
+                <app-date-strip
+                  class="hub__strip"
+                  [selected]="day()"
+                  [maxDate]="today"
+                  [minDate]="firstDay()"
+                  (dateChange)="day.set($event)"
+                />
+              }
             </div>
 
             <div class="hub__group hub__o-2">
@@ -237,16 +242,6 @@
                     "
                     (actionClick)="editClinicalAssessment()"
                   />
-                  <!-- Faixa de datas logo abaixo do título da Avaliação clínica (Thiago, 2026-12-07): só com mais de um dia de tratamento. -->
-                  @if (showDates()) {
-                    <app-date-strip
-                      class="hub__strip"
-                      [selected]="day()"
-                      [maxDate]="today"
-                      [minDate]="firstDay()"
-                      (dateChange)="day.set($event)"
-                    />
-                  }
                   <div
                     class="hub__diag"
                     [class.hub__diag--editing]="clinicalEditing()"
@@ -260,16 +255,6 @@
                   </div>
                 } @else {
                   <app-section-header title="Avaliação clínica" />
-                  <!-- Faixa de datas logo abaixo do título da Avaliação clínica (Thiago, 2026-12-07): só com mais de um dia de tratamento. -->
-                  @if (showDates()) {
-                    <app-date-strip
-                      class="hub__strip"
-                      [selected]="day()"
-                      [maxDate]="today"
-                      [minDate]="firstDay()"
-                      (dateChange)="day.set($event)"
-                    />
-                  }
                   <app-empty-card
                     [text]="
                       readOnly()

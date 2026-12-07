@@ -1411,10 +1411,8 @@ describe('PatientHubComponent', () => {
 
       expect(strips.length).toBe(1);
       expect(el().querySelector('app-page-header app-date-strip')).toBeNull();
-      // Logo abaixo do título da Avaliação clínica (Thiago, 2026-12-07), não mais abaixo do card do paciente.
-      expect(identity.nextElementSibling).toBeNull();
-      expect(strips[0].previousElementSibling?.tagName.toLowerCase()).toBe('app-section-header');
-      expect(strips[0].previousElementSibling?.textContent).toContain('Avaliação clínica');
+      // Faixa de datas logo abaixo do card do paciente (Figma 4792:32862).
+      expect(identity.nextElementSibling).toBe(strips[0]);
     });
 
     it('a faixa de datas só aparece com mais de um dia de tratamento', () => {
