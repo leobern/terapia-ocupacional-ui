@@ -1,5 +1,6 @@
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 
+import { PrescriptionSource } from '../../patient-hub/prescription/prescription-source';
 import { DailyIntake } from './adequacy.models';
 
 /**
@@ -13,6 +14,32 @@ export abstract class InfusedIntakeSource {
 /** Porta de leitura da estimativa de recordatório alimentar do dia (Avaliação, FT-004-4); `null` se ausente. */
 export abstract class FoodRecallSource {
   abstract today(patientId: string): Promise<DailyIntake | null>;
+}
+
+/**
+ * Aporte do dia = o que a prescrição vigente entrega (Thiago, 2026-12-07): soma, por via ativa, volume × densidade
+ * calórica e proteica da fórmula. O sistema ainda não registra o volume efetivamente recebido; quando existir,
+ * esta fonte passa a lê-lo. `null` sem prescrição (o resumo mostra a frase de estado vazio).
+ */
+@Injectable()
+export class PrescribedIntakeSource extends InfusedIntakeSource {
+  private readonly prescriptions = inject(PrescriptionSource);
+
+  async today(patientId: string): Promise<DailyIntake | null> {
+    const active = await this.prescriptions.load(patientId);
+
+    if (active.length === 0) {
+      return null;
+    }
+
+    return active.reduce<DailyIntake>(
+      (sum, p) => ({
+        kcal: sum.kcal + p.volumeMl * p.kcalPerMl,
+        proteinG: sum.proteinG + p.volumeMl * p.proteinPerMl,
+      }),
+      { kcal: 0, proteinG: 0 },
+    );
+  }
 }
 
 /** Provisório: só o paciente `p1` tem infusão de exemplo (valores do protótipo 4717-9855). */

@@ -1,4 +1,4 @@
-@for (l of lines(); track l.route) {
+@for (l of lines(); track l.route; let i = $index) {
   <section
     class="rx-summary"
     aria-label="Prescrição vigente"
@@ -7,7 +7,13 @@
     @if (title()) {
       <h3 class="rx-summary__title">{{ title() }}</h3>
     }
-    @if (showAuthor()) {
+    <!-- Mesmo médico e mesmo horário da via anterior: o autor aparece só na primeira (Thiago, 2026-12-07). -->
+    @if (
+      showAuthor() &&
+      (i === 0 ||
+        lines()[i - 1].author !== l.author ||
+        lines()[i - 1].authorMeta !== l.authorMeta)
+    ) {
       <div class="rx-summary__author" data-testid="rx-summary-author">
         <app-user-avatar size="medium" [name]="l.author" />
         <div class="rx-summary__author-text">

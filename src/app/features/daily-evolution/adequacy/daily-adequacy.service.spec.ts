@@ -3,11 +3,13 @@ import { TestBed } from '@angular/core/testing';
 import { ConnectivityService } from '../../../shared/services/connectivity.service';
 import { NutritionTargetsReader } from '../../patient-hub/plan/nutrition-targets-reader';
 import { NutritionTargets } from '../../patient-hub/plan/plan-targets';
+import { PrescriptionSource } from '../../patient-hub/prescription/prescription-source';
 import { DailyAdequacy, DailyIntake } from './adequacy.models';
 import { DailyAdequacyService } from './daily-adequacy.service';
 import {
   FoodRecallSource,
   InfusedIntakeSource,
+  PrescribedIntakeSource,
   ProvisionalFoodRecallSource,
   ProvisionalInfusedIntakeSource,
 } from './intake-sources';
@@ -121,5 +123,33 @@ describe('fontes provisórias de aporte', () => {
     expect(await new ProvisionalInfusedIntakeSource().today('p1')).toEqual({ kcal: 1425, proteinG: 82.5 });
     expect(await new ProvisionalInfusedIntakeSource().today('p2')).toBeNull();
     expect(await new ProvisionalFoodRecallSource().today()).toBeNull();
+  });
+});
+
+describe('PrescribedIntakeSource', () => {
+  const rx = (volumeMl: number, kcalPerMl: number, proteinPerMl: number): unknown => ({
+    kcalPerMl,
+    proteinPerMl,
+    volumeMl,
+  });
+  const sourceWith = (list: unknown[]): PrescribedIntakeSource => {
+    TestBed.configureTestingModule({
+      providers: [
+        PrescribedIntakeSource,
+        { provide: PrescriptionSource, useValue: { load: (): Promise<unknown[]> => Promise.resolve(list) } },
+      ],
+    });
+
+    return TestBed.inject(PrescribedIntakeSource);
+  };
+
+  it('soma volume × densidade das vias da prescrição vigente', async () => {
+    const source = sourceWith([rx(1000, 1.5, 0.075), rx(500, 1, 0.04)]);
+
+    expect(await source.today('1')).toEqual({ kcal: 2000, proteinG: 95 });
+  });
+
+  it('sem prescrição não há aporte', async () => {
+    expect(await sourceWith([]).today('1')).toBeNull();
   });
 });

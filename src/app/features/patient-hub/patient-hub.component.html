@@ -179,37 +179,49 @@
                     [actionIcon]="readOnly() ? null : 'pencil-simple-line'"
                     (actionClick)="editNutritionReview()"
                   />
-                  <ul class="hub__tiles">
-                    @for (tile of tiles; track tile.label) {
-                      <li
-                        class="hub__tile"
-                        [class.hub__tile--action]="canEditTargets()"
-                        [attr.role]="canEditTargets() ? 'button' : null"
-                        [attr.tabindex]="canEditTargets() ? 0 : null"
-                        [attr.aria-label]="
-                          canEditTargets() ? 'Editar ' + tile.label : null
-                        "
-                        (click)="canEditTargets() && editNutritionReview()"
-                        (keydown.enter)="
-                          canEditTargets() && editNutritionReview()
-                        "
-                      >
-                        <span class="hub__tile-head">
-                          @if (tile.bar; as bar) {
-                            <span
-                              class="hub__tile-dot"
-                              aria-hidden="true"
-                              [attr.data-nutrient]="bar"
-                            ></span>
-                          }
-                          <span class="hub__tile-label">{{ tile.label }}</span>
-                        </span>
-                        <span class="hub__tile-value"
-                          >{{ tile.value }} <small>{{ tile.unit }}</small></span
+                  <!-- Figma 4784:32611: Metas nutricionais = tiles de meta + aporte calórico e proteico no mesmo card. -->
+                  <div class="hub__diag">
+                    <ul class="hub__tiles">
+                      @for (tile of tiles; track tile.label) {
+                        <li
+                          class="hub__tile"
+                          [class.hub__tile--action]="canEditTargets()"
+                          [attr.role]="canEditTargets() ? 'button' : null"
+                          [attr.tabindex]="canEditTargets() ? 0 : null"
+                          [attr.aria-label]="
+                            canEditTargets() ? 'Editar ' + tile.label : null
+                          "
+                          (click)="canEditTargets() && editNutritionReview()"
+                          (keydown.enter)="
+                            canEditTargets() && editNutritionReview()
+                          "
                         >
-                      </li>
+                          <span class="hub__tile-head">
+                            @if (tile.bar; as bar) {
+                              <span
+                                class="hub__tile-dot"
+                                aria-hidden="true"
+                                [attr.data-nutrient]="bar"
+                              ></span>
+                            }
+                            <span class="hub__tile-label">{{
+                              tile.label
+                            }}</span>
+                          </span>
+                          <span class="hub__tile-value"
+                            >{{ tile.value }}
+                            <small>{{ tile.unit }}</small></span
+                          >
+                        </li>
+                      }
+                    </ul>
+                    @if (adequacy(); as a) {
+                      <app-adequacy-summary
+                        [adequacy]="a"
+                        [showTitle]="false"
+                      />
                     }
-                  </ul>
+                  </div>
                 </div>
               } @else {
                 <div class="hub__group hub__o-5">
@@ -287,12 +299,6 @@
                         title=""
                         [showAuthor]="true"
                         [prescriptions]="prescription()"
-                      />
-                    }
-                    @if (adequacy(); as a) {
-                      <app-adequacy-summary
-                        [adequacy]="a"
-                        [showTitle]="false"
                       />
                     }
                   </div>

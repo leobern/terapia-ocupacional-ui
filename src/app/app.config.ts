@@ -20,8 +20,8 @@ import { TokenRefresher } from './features/auth/token-refresher';
 import {
   FoodRecallSource,
   InfusedIntakeSource,
+  PrescribedIntakeSource,
   ProvisionalFoodRecallSource,
-  ProvisionalInfusedIntakeSource,
 } from './features/daily-evolution/adequacy/intake-sources';
 import { DiagnosisDecisionSource } from './features/diagnosis/diagnosis-decision-source';
 import { DiagnosisSource } from './features/diagnosis/diagnosis-source';
@@ -257,7 +257,7 @@ export const appConfig: ApplicationConfig = {
     { provide: PrescriptionSource, useClass: ApiPrescriptionSource },
     { provide: NutritionTargetsReader, useClass: PlanNutritionTargetsReader },
     { provide: RefeedingRiskSource, useClass: ProvisionalRefeedingRiskSource },
-    { provide: InfusedIntakeSource, useClass: ProvisionalInfusedIntakeSource },
+    { provide: InfusedIntakeSource, useClass: PrescribedIntakeSource },
     { provide: FoodRecallSource, useClass: ProvisionalFoodRecallSource },
     { provide: AudioTranscriber, useClass: ProvisionalAudioTranscriber },
     { provide: FormAssistant, useClass: ProvisionalFormAssistant },
