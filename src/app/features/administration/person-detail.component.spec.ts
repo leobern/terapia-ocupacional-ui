@@ -283,9 +283,12 @@ describe('PersonDetailComponent', () => {
       expect(api.myProfile).toHaveBeenCalledWith();
     });
 
-    it('o botão Editar perfil fica ao lado da foto (não no cabeçalho) e a situação vira tag no card de dados', () => {
-      expect(el.querySelector('app-page-header [pageHeaderActions] app-button')).toBeNull();
-      expect(el.querySelector('.person__identity .person__edit-profile')).not.toBeNull();
+    it('o CTA Editar perfil fica no cabeçalho (padrão de CRUD) e a situação vira tag no card de dados', () => {
+      expect(el.querySelector('app-page-header [pageHeaderActions] app-button')?.textContent).toContain(
+        'Editar perfil',
+      );
+
+      expect(el.querySelector('.person__identity app-button')).toBeNull();
       expect(el.querySelector('.person__identity .person__status')).toBeNull();
       expect(el.querySelector('.person__fields .person__status')).not.toBeNull();
     });

@@ -118,10 +118,10 @@
                   @if (responsible(); as doctor) {
                     <h3 class="hub__card-title">Equipe responsável</h3>
                     <div class="hub__team">
-                      <app-avatar
+                      <app-user-avatar
                         size="medium"
-                        type="user"
                         [name]="doctor.avatarName"
+                        [photoName]="doctor.name"
                       />
                       <div class="hub__team-text">
                         <p class="hub__team-name">{{ doctor.name }}</p>

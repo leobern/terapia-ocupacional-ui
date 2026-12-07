@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
+import { UserAvatarComponent } from '../../../shared/components/user-avatar/user-avatar.component';
 import { formatRelativeTime } from '../../../shared/utils/relative-time';
 import { formatNumber } from '../plan/plan-targets';
 import { modalityLabel, PRESCRIBER_ROLE, Prescription, routeTitle, scheduleText } from './prescription.models';
@@ -11,7 +11,7 @@ import { modalityLabel, PRESCRIBER_ROLE, Prescription, routeTitle, scheduleText 
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AvatarComponent],
+  imports: [UserAvatarComponent],
   selector: 'app-prescription-summary',
   styleUrl: './prescription-summary.component.scss',
   templateUrl: './prescription-summary.component.html',

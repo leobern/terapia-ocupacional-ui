@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
-import { AvatarComponent } from '../../shared/components/avatar/avatar.component';
+import { UserAvatarComponent } from '../../shared/components/user-avatar/user-avatar.component';
 import { NOW, ProfessionalProfileReader } from './professional-profile';
 
 const DATE_FORMAT = new Intl.DateTimeFormat('pt-BR', {
@@ -13,7 +13,7 @@ const DATE_FORMAT = new Intl.DateTimeFormat('pt-BR', {
 /** Cabeçalho da Home: foto/avatar e nome do profissional e a data por extenso. */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AvatarComponent],
+  imports: [UserAvatarComponent],
   selector: 'app-home-header',
   styleUrl: './home-header.component.scss',
   templateUrl: './home-header.component.html',
@@ -21,8 +21,6 @@ const DATE_FORMAT = new Intl.DateTimeFormat('pt-BR', {
 export class HomeHeaderComponent {
   readonly profile = inject(ProfessionalProfileReader).read();
   readonly name = this.profile.name;
-  readonly photoUrl = this.profile.photoUrl ?? '';
-  readonly avatarType = this.photoUrl ? 'photo' : 'user';
   readonly now = inject(NOW);
   readonly date = computed(() => DATE_FORMAT.format(this.now()));
 }

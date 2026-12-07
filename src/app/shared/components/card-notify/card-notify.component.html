@@ -17,12 +17,16 @@
   (click)="onCardClick()"
 >
   <div class="card-notify__row">
-    <app-avatar
-      size="medium"
-      [name]="authorName()"
-      [imageUrl]="authorPhotoUrl() ?? ''"
-      [type]="avatarType()"
-    />
+    @if (authorPhotoUrl()) {
+      <app-avatar
+        size="medium"
+        type="photo"
+        [name]="authorName()"
+        [imageUrl]="authorPhotoUrl() ?? ''"
+      />
+    } @else {
+      <app-user-avatar size="medium" [name]="authorName()" />
+    }
     <div class="card-notify__text">
       <p class="card-notify__name">{{ authorName() }}</p>
       <p class="card-notify__specialty">
@@ -98,12 +102,16 @@
     @for (reply of replies(); track reply.time + reply.authorName) {
       <div class="card-notify__reply">
         <div class="card-notify__reply-head">
-          <app-avatar
-            size="small"
-            [name]="reply.authorName"
-            [imageUrl]="reply.authorPhotoUrl ?? ''"
-            [type]="reply.authorPhotoUrl ? 'photo' : 'user'"
-          />
+          @if (reply.authorPhotoUrl) {
+            <app-avatar
+              size="small"
+              type="photo"
+              [name]="reply.authorName"
+              [imageUrl]="reply.authorPhotoUrl"
+            />
+          } @else {
+            <app-user-avatar size="small" [name]="reply.authorName" />
+          }
           <span class="card-notify__reply-meta"
             >{{ reply.authorName }} · {{ reply.time }}</span
           >

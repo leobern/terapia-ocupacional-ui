@@ -17,6 +17,7 @@ import { PhIconComponent } from '../../icons/ph-icon/ph-icon.component';
 import { AvatarComponent, AvatarType } from '../avatar/avatar.component';
 import { IconButtonComponent } from '../icon-button/icon-button.component';
 import { InputChatComponent } from '../input-chat/input-chat.component';
+import { UserAvatarComponent } from '../user-avatar/user-avatar.component';
 
 /**
  * `detail` (recolhido), `answer-open` (respostas abertas), `draft` (respostas abertas + resposta escrita e
@@ -47,7 +48,7 @@ export interface CardNotifyReply {
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AvatarComponent, IconButtonComponent, InputChatComponent, PhIconComponent],
+  imports: [AvatarComponent, UserAvatarComponent, IconButtonComponent, InputChatComponent, PhIconComponent],
   selector: 'app-card-notify',
   styleUrl: './card-notify.component.scss',
   templateUrl: './card-notify.component.html',

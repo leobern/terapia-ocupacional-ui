@@ -26,12 +26,6 @@ describe('HomeHeaderComponent', () => {
     expect(el.querySelector('.home-header__date')?.textContent).toBe('segunda-feira, 16 de novembro de 2026');
   });
 
-  it('shows the photo when available', () => {
-    const el = setup({ role: 'doctor', name: 'Michelle Franklin', photoUrl: 'foto.png' });
-
-    expect(el.querySelector('img')?.getAttribute('src')).toBe('foto.png');
-  });
-
   it('falls back to two initials without photo', () => {
     const el = setup({ role: 'doctor', name: 'Michelle Franklin' });
 

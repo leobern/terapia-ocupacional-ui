@@ -8,14 +8,12 @@ import {
   Injector,
   OnDestroy,
   OnInit,
-  Signal,
   signal,
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { SessionRoleReader } from '../../shared/auth/session-role';
-import { AvatarComponent, type AvatarType } from '../../shared/components/avatar/avatar.component';
 import { BadgeComponent } from '../../shared/components/badge/badge.component';
 import { ButtonComponent } from '../../shared/components/button/button.component';
 import { CardNotifyComponent } from '../../shared/components/card-notify/card-notify.component';
@@ -25,6 +23,7 @@ import { PageContainerComponent } from '../../shared/components/page-container/p
 import { type StateKind, stateKindOfError } from '../../shared/components/state-message/state-kind';
 import { StateMessageComponent } from '../../shared/components/state-message/state-message.component';
 import { TagComponent } from '../../shared/components/tag/tag.component';
+import { UserAvatarComponent } from '../../shared/components/user-avatar/user-avatar.component';
 import { ClickOutsideDirective } from '../../shared/directives/click-outside.directive';
 import { PhIconComponent } from '../../shared/icons/ph-icon/ph-icon.component';
 import { AiAssistantService } from '../../shared/services/ai-assistant.service';
@@ -80,7 +79,7 @@ function formatTodayLabel(): string {
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AvatarComponent,
+    UserAvatarComponent,
     BadgeComponent,
     ButtonComponent,
     CardNotifyComponent,
@@ -142,8 +141,8 @@ export class HomeComponent implements OnInit, OnDestroy {
   protected readonly professionalName: string;
   /** Papel da pessoa (ex.: Terapeuta), mostrado abaixo do nome. */
   protected readonly professionalRole: string;
-  protected readonly professionalPhotoUrl: string;
-  protected readonly professionalAvatarType: Signal<AvatarType>;
+  /** Id do usuário logado: o avatar baixa a foto dele e acompanha as trocas feitas no perfil. */
+  protected readonly professionalId: number | null;
   protected readonly todayLabel = computed(() => formatTodayLabel());
   protected readonly selectedHospitalName = computed(() => this.context.selected()?.name ?? '');
 
@@ -190,8 +189,7 @@ export class HomeComponent implements OnInit, OnDestroy {
     const role = inject(SessionRoleReader, { optional: true })?.read();
 
     this.professionalRole = role ? ROLE_LABELS[role] : '';
-    this.professionalPhotoUrl = profile.photoUrl ?? '';
-    this.professionalAvatarType = signal<AvatarType>(this.professionalPhotoUrl ? 'photo' : 'user');
+    this.professionalId = profile.id ?? null;
 
     // US-002-2-02: pedido de mudança de leito citando o paciente pelo nome (hospital ativo).
     effect(onCleanup => {

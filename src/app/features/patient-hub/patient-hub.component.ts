@@ -14,7 +14,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
 
-import { AvatarComponent } from '../../shared/components/avatar/avatar.component';
 import { ButtonComponent } from '../../shared/components/button/button.component';
 import { DateStripComponent } from '../../shared/components/date-strip/date-strip.component';
 import { EmptyCardComponent } from '../../shared/components/empty-card/empty-card.component';
@@ -25,6 +24,7 @@ import { SectionHeaderComponent } from '../../shared/components/section-header/s
 import { type StateKind, stateKindOfError } from '../../shared/components/state-message/state-kind';
 import { StateMessageComponent } from '../../shared/components/state-message/state-message.component';
 import { TherapyTagComponent } from '../../shared/components/therapy-tag/therapy-tag.component';
+import { UserAvatarComponent } from '../../shared/components/user-avatar/user-avatar.component';
 import { PhIconComponent } from '../../shared/icons/ph-icon/ph-icon.component';
 import { AiAssistantService } from '../../shared/services/ai-assistant.service';
 import { AssistantEditorController } from '../../shared/services/assistant-editor-controller.service';
@@ -126,7 +126,7 @@ interface TargetTile {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     StateMessageComponent,
-    AvatarComponent,
+    UserAvatarComponent,
     ClinicalTilesComponent,
     EmptyCardComponent,
     NutritionalFunctionalTilesComponent,

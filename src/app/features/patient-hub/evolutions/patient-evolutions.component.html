@@ -14,11 +14,7 @@
           [attr.data-day]="entry.key"
         >
           <header class="evo__head">
-            <app-avatar
-              size="medium"
-              type="user"
-              [name]="entry.evolution.author"
-            />
+            <app-user-avatar size="medium" [name]="entry.evolution.author" />
             <div class="evo__who">
               <p class="evo__author">{{ entry.evolution.author }}</p>
               <p class="evo__meta">{{ entry.registered }}</p>
