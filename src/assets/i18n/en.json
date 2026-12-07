@@ -1,4 +1,30 @@
 {
+  "addStay": {
+    "description": "Provide the unit, the ward or the bed where the patient is admitted. One is enough.",
+    "finish": "Finish",
+    "kinds": {
+      "ala": "Ward",
+      "leito": "Bed",
+      "unidade": "Unit"
+    },
+    "messages": {
+      "empty": "Provide at least the unit, the ward or the bed.",
+      "error": "Could not save the location. Please try again.",
+      "invalidBed": "Provide the bed number.",
+      "invalidPlace": "Provide the name of the unit or ward.",
+      "kindChoice": "Select Unit, Ward or Bed.",
+      "success": "Patient location saved successfully."
+    },
+    "prompts": {
+      "bed": "What is the bed?",
+      "bedMore": "Would you like to provide the bed too? You can finish now.",
+      "kind": "Provide where the patient is admitted. Which information would you like to provide first?",
+      "placeAla": "What is the ward?",
+      "placeUnidade": "What is the unit?"
+    },
+    "save": "Save location",
+    "title": "Patient location"
+  },
   "app": {
     "title": "Nutritional Therapy"
   },
@@ -224,33 +250,8 @@
       "title": "Create a new password"
     }
   },
-  "addStay": {
-    "finish": "Finish",
-    "kinds": {
-      "ala": "Ward",
-      "leito": "Bed",
-      "unidade": "Unit"
-    },
-    "messages": {
-      "empty": "Provide at least the unit, the ward or the bed.",
-      "error": "Could not save the location. Please try again.",
-      "invalidBed": "Provide the bed number.",
-      "invalidPlace": "Provide the name of the unit or ward.",
-      "kindChoice": "Select Unit, Ward or Bed.",
-      "success": "Patient location saved successfully."
-    },
-    "prompts": {
-      "bed": "What is the bed?",
-      "bedMore": "Would you like to provide the bed too? You can finish now.",
-      "kind": "Provide where the patient is admitted. Which information would you like to provide first?",
-      "placeAla": "What is the ward?",
-      "placeUnidade": "What is the unit?"
-    },
-    "title": "Patient location",
-    "description": "Provide the unit, the ward or the bed where the patient is admitted. One is enough.",
-    "save": "Save location"
-  },
   "patientEdit": {
+    "description": "Update the patient data. No field is required.",
     "fields": {
       "birthDate": "Date of birth",
       "name": "Name",
@@ -286,14 +287,13 @@
       "same": "What is the record number?",
       "sex": "What is the patient's sex?"
     },
+    "save": "Save changes",
     "sex": {
       "FEMALE": "Female",
       "MALE": "Male",
       "NOT_INFORMED": "Not informed"
     },
-    "title": "Edit patient",
-    "save": "Save changes",
-    "description": "Update the patient data. No field is required."
+    "title": "Edit patient"
   },
   "patientRegistration": {
     "admit": {
@@ -318,6 +318,15 @@
       "yes": "Yes, it is the same patient",
       "yesThis": "Yes, it is this patient"
     },
+    "entry": {
+      "bed": "Leito",
+      "birthDate": "Data de nascimento",
+      "location": "Unidade ou ala",
+      "name": "Nome",
+      "note": "Diagnóstico"
+    },
+    "formDescription": "Fill in the data you have. No field is required: one is enough to save the patient, and the rest can be added later.",
+    "formTitle": "Register patient",
     "locationKind": {
       "ALA": "Ward",
       "UNIDADE": "Unit"
@@ -344,6 +353,8 @@
       "doctorAmbiguous": "More than one doctor matches that name. Type the full name or pick one from the list.",
       "doctorFullName": "Enter the doctor's first and last name.",
       "doctorTooLong": "The doctor's name must be at most 150 characters.",
+      "entryChoice": "Selecione uma das opções: nome, data de nascimento, leito, unidade ou ala, ou diagnóstico.",
+      "entryRequired": "Para continuar, informe este dado.",
       "error": "Could not register the patient. Try again.",
       "insuranceTooLong": "The health insurance must have at most 100 characters.",
       "invalidDate": "Enter a valid date (dd/mm/yyyy).",
@@ -351,22 +362,13 @@
       "locationNotInformed": "That location was not provided.",
       "locationTooLong": "The location value must have at most 100 characters.",
       "locationTypeRepeated": "That type was already provided. Select the other type.",
+      "moreChoice": "Selecione Informar mais dados ou Salvar paciente.",
+      "noHospital": "Select a hospital to register the patient.",
       "phoneInvalid": "Enter a valid phone number with area code.",
       "sameTooLong": "The medical record number must have at most 30 characters.",
       "saveChoice": "Selecione Salvar paciente para concluir o cadastro.",
-      "entryChoice": "Selecione uma das opções: nome, data de nascimento, leito, unidade ou ala, ou diagnóstico.",
-      "entryRequired": "Para continuar, informe este dado.",
       "specialtyRequired": "Enter the doctor's specialty.",
-      "specialtyTooLong": "The specialty must be at most 100 characters.",
-      "moreChoice": "Selecione Informar mais dados ou Salvar paciente.",
-      "noHospital": "Select a hospital to register the patient."
-    },
-    "entry": {
-      "birthDate": "Data de nascimento",
-      "bed": "Leito",
-      "location": "Unidade ou ala",
-      "name": "Nome",
-      "note": "Diagnóstico"
+      "specialtyTooLong": "The specialty must be at most 100 characters."
     },
     "moreData": "Informar mais dados",
     "prompts": {
@@ -422,9 +424,7 @@
       "title": "Dados do paciente"
     },
     "title": "Register patient",
-    "today": "Hoje",
-    "formTitle": "Register patient",
-    "formDescription": "Fill in the data you have. No field is required: one is enough to save the patient, and the rest can be added later."
+    "today": "Hoje"
   },
   "session": {
     "expired": "Your session has expired. Please sign in again."

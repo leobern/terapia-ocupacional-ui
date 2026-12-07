@@ -1,4 +1,30 @@
 {
+  "addStay": {
+    "description": "Informe a unidade, a ala ou o leito onde o paciente está internado. Um dado só já basta.",
+    "finish": "Finalizar",
+    "kinds": {
+      "ala": "Ala",
+      "leito": "Leito",
+      "unidade": "Unidade"
+    },
+    "messages": {
+      "empty": "Informe ao menos a unidade, a ala ou o leito.",
+      "error": "Não foi possível cadastrar a localização. Tente novamente.",
+      "invalidBed": "Informe o número do leito.",
+      "invalidPlace": "Informe o nome da unidade ou da ala.",
+      "kindChoice": "Selecione Unidade, Ala ou Leito.",
+      "success": "Localização do paciente cadastrada com sucesso."
+    },
+    "prompts": {
+      "bed": "Qual é o leito?",
+      "bedMore": "Gostaria de informar também o leito? Você pode finalizar agora.",
+      "kind": "Informe onde o paciente está internado. Qual dado você gostaria de informar primeiro?",
+      "placeAla": "Qual é a ala?",
+      "placeUnidade": "Qual é a unidade?"
+    },
+    "save": "Salvar localização",
+    "title": "Localização do paciente"
+  },
   "app": {
     "title": "Terapia Nutricional"
   },
@@ -224,33 +250,8 @@
       "title": "Crie uma nova senha"
     }
   },
-  "addStay": {
-    "finish": "Finalizar",
-    "kinds": {
-      "ala": "Ala",
-      "leito": "Leito",
-      "unidade": "Unidade"
-    },
-    "messages": {
-      "empty": "Informe ao menos a unidade, a ala ou o leito.",
-      "error": "Não foi possível cadastrar a localização. Tente novamente.",
-      "invalidBed": "Informe o número do leito.",
-      "invalidPlace": "Informe o nome da unidade ou da ala.",
-      "kindChoice": "Selecione Unidade, Ala ou Leito.",
-      "success": "Localização do paciente cadastrada com sucesso."
-    },
-    "prompts": {
-      "bed": "Qual é o leito?",
-      "bedMore": "Gostaria de informar também o leito? Você pode finalizar agora.",
-      "kind": "Informe onde o paciente está internado. Qual dado você gostaria de informar primeiro?",
-      "placeAla": "Qual é a ala?",
-      "placeUnidade": "Qual é a unidade?"
-    },
-    "title": "Localização do paciente",
-    "description": "Informe a unidade, a ala ou o leito onde o paciente está internado. Um dado só já basta.",
-    "save": "Salvar localização"
-  },
   "patientEdit": {
+    "description": "Atualize os dados do paciente. Nenhum campo é obrigatório.",
     "fields": {
       "birthDate": "Data de nascimento",
       "name": "Nome",
@@ -286,14 +287,13 @@
       "same": "Qual é o número do SAME?",
       "sex": "Qual é o sexo do paciente?"
     },
+    "save": "Salvar alterações",
     "sex": {
       "FEMALE": "Feminino",
       "MALE": "Masculino",
       "NOT_INFORMED": "Não informado"
     },
-    "title": "Editar paciente",
-    "save": "Salvar alterações",
-    "description": "Atualize os dados do paciente. Nenhum campo é obrigatório."
+    "title": "Editar paciente"
   },
   "patientRegistration": {
     "admit": {
@@ -318,6 +318,15 @@
       "yes": "Sim, é o mesmo paciente",
       "yesThis": "Sim, é este paciente"
     },
+    "entry": {
+      "bed": "Leito",
+      "birthDate": "Data de nascimento",
+      "location": "Unidade ou ala",
+      "name": "Nome",
+      "note": "Diagnóstico"
+    },
+    "formDescription": "Preencha os dados que você tiver. Nenhum campo é obrigatório: um só já salva o paciente, e o restante pode ser informado depois.",
+    "formTitle": "Cadastrar paciente",
     "locationKind": {
       "ALA": "Ala",
       "UNIDADE": "Unidade"
@@ -344,6 +353,8 @@
       "doctorAmbiguous": "Mais de um médico combina com esse nome. Digite o nome completo ou escolha um da lista.",
       "doctorFullName": "Informe o nome e o sobrenome do médico.",
       "doctorTooLong": "O nome do médico deve ter no máximo 150 caracteres.",
+      "entryChoice": "Selecione uma das opções: nome, data de nascimento, leito, unidade ou ala, ou diagnóstico.",
+      "entryRequired": "Para continuar, informe este dado.",
       "error": "Não foi possível cadastrar o paciente. Tente novamente.",
       "insuranceTooLong": "O convênio deve ter no máximo 100 caracteres.",
       "invalidDate": "Informe uma data válida (dd/mm/aaaa).",
@@ -351,22 +362,13 @@
       "locationNotInformed": "Essa localização não foi informada.",
       "locationTooLong": "O valor da localização deve ter no máximo 100 caracteres.",
       "locationTypeRepeated": "Esse tipo já foi informado. Selecione o outro tipo.",
+      "moreChoice": "Selecione Informar mais dados ou Salvar paciente.",
+      "noHospital": "Selecione um hospital para cadastrar o paciente.",
       "phoneInvalid": "Informe um telefone válido, com DDD.",
       "sameTooLong": "O SAME deve ter no máximo 30 caracteres.",
       "saveChoice": "Selecione Salvar paciente para concluir o cadastro.",
-      "entryChoice": "Selecione uma das opções: nome, data de nascimento, leito, unidade ou ala, ou diagnóstico.",
-      "entryRequired": "Para continuar, informe este dado.",
       "specialtyRequired": "Informe a especialidade do médico.",
-      "specialtyTooLong": "A especialidade deve ter no máximo 100 caracteres.",
-      "moreChoice": "Selecione Informar mais dados ou Salvar paciente.",
-      "noHospital": "Selecione um hospital para cadastrar o paciente."
-    },
-    "entry": {
-      "birthDate": "Data de nascimento",
-      "bed": "Leito",
-      "location": "Unidade ou ala",
-      "name": "Nome",
-      "note": "Diagnóstico"
+      "specialtyTooLong": "A especialidade deve ter no máximo 100 caracteres."
     },
     "moreData": "Informar mais dados",
     "prompts": {
@@ -422,9 +424,7 @@
       "title": "Dados do paciente"
     },
     "title": "Cadastrar paciente",
-    "today": "Hoje",
-    "formTitle": "Cadastrar paciente",
-    "formDescription": "Preencha os dados que você tiver. Nenhum campo é obrigatório: um só já salva o paciente, e o restante pode ser informado depois."
+    "today": "Hoje"
   },
   "session": {
     "expired": "Sua sessão expirou. Faça login novamente."
