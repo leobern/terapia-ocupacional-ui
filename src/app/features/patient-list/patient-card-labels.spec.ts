@@ -7,7 +7,7 @@ describe('patient-card-labels', () => {
     expect(therapyStartLabel(9)).toBe('TN há 9 dias');
     expect(therapyStartLabel(30)).toBe('TN há 1 mês');
     expect(therapyStartLabel(75)).toBe('TN há 2 meses');
-    expect(therapyStartLabel(null)).toBe('Início da TN não informado');
+    expect(therapyStartLabel(null)).toBe('');
   });
 
   it('adequação: indisponível, parcial e completa', () => {
@@ -34,7 +34,7 @@ describe('patient-card-labels', () => {
   });
 
   it('meta com texto de situação', () => {
-    expect(goalLabel(null)).toBe('Indisponível');
+    expect(goalLabel(null)).toBe('');
     expect(goalLabel(10)).toBe('10% · crítico');
     expect(goalLabel(30)).toBe('30% · alerta');
     expect(goalLabel(50)).toBe('50% · na meta');

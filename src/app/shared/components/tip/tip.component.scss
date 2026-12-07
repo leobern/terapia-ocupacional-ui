@@ -8,6 +8,15 @@
   max-width: 100%;
 }
 
+// O chip de finalizar vai para a extrema direita da linha (ou da coluna, no bottom sheet).
+:host(.tip-host--finish) {
+  margin-left: auto;
+}
+
+.tip__icon {
+  flex-shrink: 0;
+}
+
 // Altura de 44px (alvo de toque WCAG 2.5.5, Thiago 2026-11-29), com o texto centralizado na vertical.
 .tip {
   display: flex;
@@ -43,6 +52,20 @@
     &:active:not(:disabled) {
       background: tokens.c(primary);
       filter: brightness(1.15);
+    }
+  }
+
+  // Finalizar cadastro (Thiago, 2026-12-07): verde sólido com ✓; a cor do texto é fixa nos dois temas.
+  &--finish {
+    gap: tokens.$space-8;
+    border-color: tokens.c(comm-success);
+    background: tokens.c(comm-success);
+    color: tokens.c(on-data-tag);
+
+    &:hover:not(:disabled),
+    &:active:not(:disabled) {
+      background: tokens.c(comm-success);
+      filter: brightness(1.08);
     }
   }
 

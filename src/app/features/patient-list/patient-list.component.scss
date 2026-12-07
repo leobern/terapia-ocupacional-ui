@@ -230,18 +230,6 @@
   margin-left: -6px;
 }
 
-// Sem gráfico: só a palavra, na mesma fonte da tag de terapia, sem a caixa.
-.patient-list__gauge-na {
-  position: absolute;
-  top: 4px;
-  left: 50%;
-  color: tokens.c(content-3);
-  transform: translateX(-50%);
-  white-space: nowrap;
-
-  @include typography.label-sm;
-}
-
 .patient-list__skeleton-row {
   height: 80px;
   border-bottom: 1px solid tokens.c(border);

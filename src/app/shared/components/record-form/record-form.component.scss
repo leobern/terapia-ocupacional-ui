@@ -1,0 +1,61 @@
+@use '../../styles/tokens';
+@use '../../styles/typography';
+
+:host {
+  display: block;
+}
+
+.rf {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: tokens.$space-8;
+}
+
+.rf__cell {
+  grid-column: 1 / -1;
+  min-width: 0;
+
+  &--half {
+    grid-column: auto;
+  }
+}
+
+.rf__multi {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-4;
+  margin: 0;
+  padding: tokens.$space-16;
+  border: 1px solid tokens.c(border);
+  border-radius: tokens.$radius-md;
+  background: tokens.c(surface);
+}
+
+.rf__label {
+  padding: 0;
+  color: tokens.c(content-1);
+
+  @include typography.title-md;
+}
+
+.rf__option {
+  display: flex;
+  align-items: center;
+  gap: tokens.$space-12;
+  min-height: 44px;
+  color: tokens.c(content-1);
+  cursor: pointer;
+
+  @include typography.body-md;
+}
+
+.rf__hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: tokens.$space-16;
+  border-radius: tokens.$radius-md;
+  background: tokens.c(surface);
+  color: tokens.c(content-1);
+
+  @include typography.body-md;
+}

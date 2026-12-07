@@ -67,17 +67,36 @@ export class AssistantConversationService {
       return index === null ? null : (this.definition?.steps[index] ?? null);
     });
     // Enquanto a IA pensa, a etapa seguinte ainda não foi "dita": sem opções nem "Pular".
-    this.options = computed(() => (this.thinkingSignal() ? [] : (this.currentStep()?.options ?? [])));
-    this.canSkip = computed(() => !this.thinkingSignal() && this.currentStep()?.optional === true);
-    this.skipLabel = computed(() => this.definition?.skipLabel ?? '');
-    this.jump = computed(() => (this.thinkingSignal() ? null : (this.currentStep()?.jumpTo ?? null)));
+    this.options = computed(() => {
+      const step = this.currentStep();
+
+      return this.thinkingSignal() || step === null ? [] : (step.optionsFor?.(this.values) ?? step.options ?? []);
+    });
+    this.canSkip = computed(() => {
+      const step = this.currentStep();
+
+      return !this.thinkingSignal() && step !== null && this.isOptional(step);
+    });
+    this.skipLabel = computed(() => this.currentStep()?.skipLabel ?? this.definition?.skipLabel ?? '');
+    this.jump = computed(() => {
+      const step = this.currentStep();
+
+      // Etapa obrigatória (o primeiro dado do cadastro) ainda não pode ser dispensada por um atalho de salvar.
+      return this.thinkingSignal() || step === null || this.isMandatory(step) ? null : (step.jumpTo ?? null);
+    });
   }
 
   start(definition: ConversationDefinition): void {
     this.reset();
     this.definition = definition;
-    this.stepIndex.set(0);
-    this.messagesSignal.set([{ role: 'assistant', text: definition.steps[0].prompt }]);
+    // A primeira etapa é a primeira que se aplica (uma etapa com `when` falso, como o modo único, não é perguntada).
+    const first = Math.max(
+      definition.steps.findIndex(step => step.when?.(this.values) ?? true),
+      0,
+    );
+
+    this.stepIndex.set(first);
+    this.messagesSignal.set([{ role: 'assistant', text: this.promptText(definition.steps[first]) }]);
   }
 
   reset(): void {
@@ -95,7 +114,7 @@ export class AssistantConversationService {
   }
 
   /** Resposta do profissional à etapa atual (texto digitado ou opção escolhida). */
-  answer(raw: string, display = raw): void {
+  answer(raw: string, display = raw, alternative?: string): void {
     const step = this.currentStep();
 
     if (!step || this.submittingSignal()) {
@@ -104,16 +123,20 @@ export class AssistantConversationService {
     const text = raw.trim();
 
     this.push({ role: 'user', text: display.trim() || '—' });
-    if (text === '' && step.optional) {
+    if (text === '' && this.isOptional(step)) {
       this.accept(step, '');
 
       return;
     }
-    const result = step.parse(text, this.values);
+    let result = step.parse(text, this.values);
 
+    // Opção escolhida pelo chip: se o rótulo não passar no `parse`, vale o código da opção (o chip nunca trava).
+    if ('error' in result && alternative !== undefined) {
+      result = step.parse(alternative, this.values);
+    }
     if ('error' in result) {
       this.push({ role: 'assistant', text: result.error, tone: 'error' });
-      this.push({ role: 'assistant', text: step.prompt });
+      this.push({ role: 'assistant', text: this.promptText(step) });
 
       return;
     }
@@ -129,7 +152,7 @@ export class AssistantConversationService {
 
   /** Opção selecionável (ex.: sexo): responde com o texto do rótulo, validado como qualquer resposta. */
   choose(option: ConversationOption): void {
-    this.answer(option.label);
+    this.answer(option.label, option.label, option.value);
   }
 
   /**
@@ -137,10 +160,11 @@ export class AssistantConversationService {
    * confirmação, com o resumo atualizado.
    */
   jumpToTarget(): void {
-    const target = this.currentStep()?.jumpTo;
+    const current = this.currentStep();
+    const target = current?.jumpTo;
     const definition = this.definition;
 
-    if (!target || !definition || this.submittingSignal() || this.thinkingSignal()) {
+    if (!target || !definition || this.submittingSignal() || this.thinkingSignal() || this.isMandatory(current)) {
       return;
     }
     const index = definition.steps.findIndex(s => s.id === target.stepId);
@@ -148,14 +172,9 @@ export class AssistantConversationService {
     if (index < 0) {
       return;
     }
-    const values = { ...this.values };
-
-    definition.steps.forEach((step, position) => {
-      if (position < index && step.optional && !(step.id in values) && (step.when?.(values) ?? true)) {
-        values[step.id] = '';
-      }
-    });
-    this.values = Object.fromEntries(Object.entries(values).filter(([id]) => id !== target.stepId));
+    this.values = Object.fromEntries(
+      Object.entries(this.withPendingSkipped(definition, index, this.values)).filter(([id]) => id !== target.stepId),
+    );
     this.push({ role: 'user', text: target.label });
     this.stepIndex.set(index);
     this.push(this.promptOf(definition.steps[index]));
@@ -164,7 +183,7 @@ export class AssistantConversationService {
   /** "Pular" numa etapa opcional. */
   skip(): void {
     if (this.canSkip() && this.definition) {
-      this.answer('', this.definition.skipLabel);
+      this.answer('', this.skipLabel());
     }
   }
 
@@ -176,17 +195,54 @@ export class AssistantConversationService {
     }
   }
 
+  /** Texto da pergunta de `step`: o que depende das respostas já dadas ou o texto fixo. */
+  private promptText(step: ConversationStep): string {
+    return step.promptFor?.(this.values) ?? step.prompt;
+  }
+
+  /** Respostas com as etapas opcionais ainda sem resposta, antes de `index`, dadas por puladas (valor vazio). */
+  private withPendingSkipped(
+    definition: ConversationDefinition,
+    index: number,
+    values: Readonly<Record<string, string>>,
+  ): Record<string, string> {
+    const result = { ...values };
+
+    definition.steps.forEach((step, position) => {
+      if (position < index && step.optional && !(step.id in result) && (step.when?.(result) ?? true)) {
+        result[step.id] = '';
+      }
+    });
+
+    return result;
+  }
+
+  private isMandatory(step: ConversationStep): boolean {
+    return step.mandatory?.(this.values) ?? false;
+  }
+
+  private isOptional(step: ConversationStep): boolean {
+    return step.optional === true && !this.isMandatory(step);
+  }
+
   /** Mensagem da IA que faz a pergunta de `step`, com o cartão de resumo quando a etapa tem um. */
   private promptOf(step: ConversationStep): ConversationMessage {
     const items = step.summary?.(this.values);
 
+    const text = this.promptText(step);
+
     return items && items.length > 0
-      ? { role: 'assistant', summary: items, summaryTitle: step.summaryTitle, text: step.prompt }
-      : { role: 'assistant', text: step.prompt };
+      ? { role: 'assistant', summary: items, summaryTitle: step.summaryTitle, text }
+      : { role: 'assistant', text };
   }
 
   /** Volta a uma etapa anterior (ex.: "Informar mais dados"): descarta as respostas dela em diante e a pergunta de novo. */
-  private rewindTo(target: { readonly stepId: string; readonly set?: Readonly<Record<string, string>> }): void {
+  private rewindTo(target: {
+    readonly stepId: string;
+    readonly set?: Readonly<Record<string, string>>;
+    readonly keep?: boolean;
+    readonly skipPending?: boolean;
+  }): void {
     const definition = this.definition as ConversationDefinition;
     const index = definition.steps.findIndex(s => s.id === target.stepId);
 
@@ -200,7 +256,10 @@ export class AssistantConversationService {
         kept[earlier.id] = this.values[earlier.id];
       }
     }
-    this.values = { ...kept, ...target.set };
+    // Ao manter as respostas, as puladas (vazias) voltam a ser perguntas: quem pede "mais dados" quer vê-las de novo.
+    const base = target.keep ? Object.fromEntries(Object.entries(this.values).filter(([, v]) => v !== '')) : kept;
+
+    this.values = { ...(target.skipPending ? this.withPendingSkipped(definition, index, base) : base), ...target.set };
     this.stepIndex.set(index);
     this.push(this.promptOf(definition.steps[index]));
   }
@@ -241,12 +300,12 @@ export class AssistantConversationService {
 
         return;
       }
-      this.finishedSignal.set(true);
       this.push({
         role: 'assistant',
         text: outcome?.message ?? definition.successMessage,
         tone: outcome?.tone ?? 'success',
       });
+      this.finishedSignal.set(true);
     } catch (error) {
       if (generation !== this.generation) {
         return;
@@ -283,7 +342,7 @@ export class AssistantConversationService {
     if (error instanceof ConversationStepError && index >= 0) {
       this.stepIndex.set(index);
       this.push({ role: 'assistant', text: error.message, tone: 'error' });
-      this.push({ role: 'assistant', text: definition.steps[index].prompt });
+      this.push({ role: 'assistant', text: this.promptText(definition.steps[index]) });
 
       return;
     }

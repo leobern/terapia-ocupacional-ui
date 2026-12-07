@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { environment } from '@environments/environment';
 import { firstValueFrom } from 'rxjs';
 
+import { patientDisplayName } from '../../shared/utils/patient-display-name';
 import { PatientHubProfile } from './patient-hub.models';
 import { PatientHubSource } from './patient-hub-source';
 import { ProvisionalPatientHubSource } from './provisional-patient-hub';
@@ -10,8 +11,11 @@ import { ProvisionalPatientHubSource } from './provisional-patient-hub';
 /** `PacienteDetalhe` de openapi/pacientes-api.yaml (só o que o Hub usa). */
 export interface PacienteDetalheDto {
   readonly id: number;
-  readonly fullName: string;
-  readonly birthDate: string;
+  /** Opcionais desde 2026-12-07 (nada é obrigatório no cadastro). */
+  readonly fullName?: string | null;
+  readonly birthDate?: string | null;
+  readonly sex?: string | null;
+  readonly medicalRecordNumber?: string | null;
   readonly createdAt?: string;
   readonly responsibleDoctor?: {
     readonly name: string;
@@ -39,10 +43,13 @@ export function toHubProfile(dto: PacienteDetalheDto): PatientHubProfile {
 
   return {
     bed: filled(stay?.bedNumber),
-    birthDate: dto.birthDate,
+    birthDate: filled(dto.birthDate) || null,
+    fullName: filled(dto.fullName) || null,
     id: String(dto.id),
-    name: dto.fullName,
+    medicalRecordNumber: filled(dto.medicalRecordNumber) || null,
+    name: patientDisplayName(dto.fullName, stay?.bedNumber),
     ...(dto.createdAt ? { registeredAt: dto.createdAt.slice(0, 10) } : {}),
+    sex: filled(dto.sex) || null,
     responsibleDoctor: dto.responsibleDoctor
       ? {
           name: dto.responsibleDoctor.name,

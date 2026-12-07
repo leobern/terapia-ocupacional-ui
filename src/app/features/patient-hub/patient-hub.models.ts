@@ -7,11 +7,18 @@ export interface PatientHubProfile {
   readonly ward: string;
   readonly bed: string;
   /** AAAA-MM-DD */
-  readonly birthDate: string;
+  /** Nulo quando não informado (nada é obrigatório no cadastro). */
+  readonly birthDate: string | null;
   /** `null` = terapia não informada (paciente real: o backend ainda não fornece). */
   readonly therapy: TherapyType | null;
   /** AAAA-MM-DD: início da terapia nutricional; `null` = não informado na internação. */
   readonly therapyStartDate: string | null;
+  /** Nome como cadastrado (sem o texto de reserva de `name`); `null` = não informado. */
+  readonly fullName?: string | null;
+  /** `FEMALE` | `MALE` | `NOT_INFORMED`; `null` = não informado. */
+  readonly sex?: string | null;
+  /** SAME (prontuário); `null` = não informado. */
+  readonly medicalRecordNumber?: string | null;
   /** Dia (AAAA-MM-DD) em que o paciente foi cadastrado: o primeiro dia da faixa de datas (ela cresce a cada dia). */
   readonly registeredAt?: string;
   /** Médico responsável cadastrado com o paciente; `null` nos pacientes anteriores à obrigatoriedade. */

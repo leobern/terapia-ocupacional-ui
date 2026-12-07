@@ -75,8 +75,8 @@ export class InviteEditorComponent implements OnInit {
           ];
         }
 
-        // Nos cadastros conversacionais todos os botões ficam ativos: a validação acontece ao enviar.
-        return [{ id: 'submit', label: 'Enviar convite', primary: true }];
+        // O atalho verde só aparece com algum dado informado (Thiago, 2026-12-07).
+        return this.email().trim() === '' ? [] : [{ finish: true, id: 'submit', label: 'Enviar convite' }];
       });
 
       onCleanup(

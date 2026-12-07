@@ -228,3 +228,8 @@
 
   @include typography.title-md;
 }
+
+.assistant-form__error-cta {
+  display: flex;
+  justify-content: flex-start;
+}

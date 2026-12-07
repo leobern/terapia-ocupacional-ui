@@ -17,7 +17,8 @@ export interface CensusPatient {
   readonly id: string;
   readonly hospitalId: number;
   readonly name: string;
-  readonly birthDate: string;
+  /** Nulo quando não informado (nada é obrigatório no cadastro). */
+  readonly birthDate: string | null;
   readonly ward: string;
   readonly bed: string;
   /** `null` = o backend ainda não informa a terapia (paciente real): a tela mostra "Não informada". */
@@ -56,9 +57,10 @@ export interface CensusPatient {
 export interface PatientCard {
   readonly id: string;
   readonly name: string;
-  readonly age: number;
+  readonly age: number | null;
   /** Data de nascimento (AAAA-MM-DD), mostrada junto da idade na tabela (Figma 4690:24100). */
-  readonly birthDate: string;
+  /** Nulo quando não informado (nada é obrigatório no cadastro). */
+  readonly birthDate: string | null;
   readonly ward: string;
   readonly bed: string;
   readonly therapy: TherapyType | null;

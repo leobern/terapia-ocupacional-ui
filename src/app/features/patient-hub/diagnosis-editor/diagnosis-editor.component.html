@@ -1,8 +1,8 @@
 <div class="dx">
   <app-field-card
-    label="Texto do prontuário"
+    label="Prontuário"
     inputId="dx-text"
-    placeholder="Cole ou escreva o motivo da internação, intercorrências e demais dados relevantes"
+    placeholder="Insira os dados relevantes do diagnóstico do paciente."
     [rows]="8"
     [maxLength]="maxLength"
     [value]="text()"
@@ -13,48 +13,38 @@
 
   <div class="dx__team" data-testid="diagnosis-team">
     <span class="dx__label">Médico responsável</span>
-    <button
-      type="button"
-      class="dx__person dx__person--button"
-      aria-label="Escolher o médico responsável"
-      [attr.aria-expanded]="picking()"
-      (click)="togglePicker()"
-    >
-      @if (doctorName() !== '') {
+    @if (doctorName() !== '') {
+      <div class="dx__person" data-testid="diagnosis-current-doctor">
         <app-avatar size="medium" type="user" [name]="avatarName()" />
         <div class="dx__text">
           <p class="dx__name">{{ doctorName() }}</p>
           <p class="dx__role">{{ doctorRole() }}</p>
         </div>
-      } @else {
-        <div class="dx__text">
-          <p class="dx__name dx__name--empty">Selecione o médico responsável</p>
-        </div>
-      }
-      <ph-icon [name]="picking() ? 'caret-up' : 'caret-down'" [size]="24" />
-    </button>
+        @if (!picking()) {
+          <app-icon-button
+            class="dx__edit"
+            icon="pencil-simple"
+            ariaLabel="Editar médico responsável"
+            appearance="icon"
+            size="small"
+            (click)="changing.set(true)"
+          />
+        }
+      </div>
+    }
 
+    <!-- Médico escolhido: só a seleção e o editar. Sem médico (ou ao editar), a busca vem aberta com até 3 sugestões. -->
     @if (picking()) {
       <div class="dx__picker">
-        <div class="dx__search-row">
-          <app-search-field
-            class="dx__search"
-            placeholder="Buscar médico"
-            ariaLabel="Buscar médico"
-            [(value)]="query"
-          />
-          @if (!registering()) {
-            <app-button
-              label="Cadastrar novo médico"
-              size="md"
-              appearance="outlined"
-              iconLeft="plus"
-              (click)="startRegistering()"
-            />
-          }
-        </div>
+        <app-search-field
+          class="dx__search"
+          variant="form"
+          placeholder="Buscar médico"
+          ariaLabel="Buscar médico"
+          [(value)]="query"
+        />
         <ul class="dx__list" aria-label="Médicos">
-          @for (doctor of visibleDoctors(); track doctor.id) {
+          @for (doctor of suggestedDoctors(); track doctor.id) {
             <li>
               <button type="button" class="dx__option" (click)="choose(doctor)">
                 <span class="dx__name">{{ doctor.name }}</span>
@@ -63,6 +53,17 @@
             </li>
           }
         </ul>
+        @if (canRegister()) {
+          <div class="dx__cta">
+            <app-button
+              label="Cadastrar novo médico"
+              size="md"
+              appearance="outlined"
+              iconLeft="plus"
+              (click)="startRegistering()"
+            />
+          </div>
+        }
 
         @if (registering()) {
           <app-field-card

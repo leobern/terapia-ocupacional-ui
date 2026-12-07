@@ -80,11 +80,7 @@
   @include typography.body-md;
 }
 
-// Aviso de informação centralizado no card: mesmo espaço em cima, embaixo e nas laterais.
+// Aviso dentro do card branco: o espaçamento de 16 vem do card, o alerta só acompanha o texto.
 .adequacy__notice {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 120px;
-  padding: tokens.$space-16;
 }

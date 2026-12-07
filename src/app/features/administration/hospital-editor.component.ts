@@ -47,9 +47,16 @@ export class HospitalEditorComponent {
       }
     });
     effect(onCleanup => {
-      const actions = computed<readonly EditorAction[]>(() => [
-        { id: 'save', label: this.hospital() ? 'Salvar' : 'Cadastrar hospital', primary: true },
-      ]);
+      // O atalho verde só aparece com algum dado informado (ou alterado, na edição).
+      const actions = computed<readonly EditorAction[]>(() => {
+        const current = this.hospital();
+        const filled =
+          current === null
+            ? this.name().trim() !== '' || this.address().trim() !== ''
+            : this.name() !== current.nome || this.address() !== (current.endereco ?? '');
+
+        return filled ? [{ finish: true, id: 'save', label: current ? 'Salvar hospital' : 'Cadastrar hospital' }] : [];
+      });
 
       onCleanup(
         this.editor.attach({

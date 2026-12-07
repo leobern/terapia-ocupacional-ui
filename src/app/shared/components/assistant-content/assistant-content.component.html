@@ -132,11 +132,11 @@
                   <ul class="assistant-content__summary-list">
                     @for (item of items; track item.label) {
                       <li class="assistant-content__summary-row">
-                        <span class="assistant-content__summary-value">{{
-                          item.value
-                        }}</span>
                         <span class="assistant-content__summary-label">{{
                           item.label
+                        }}</span>
+                        <span class="assistant-content__summary-value">{{
+                          item.value
                         }}</span>
                       </li>
                     }
@@ -202,7 +202,7 @@
 <!-- Título e descrição do cadastro, digitados um depois do outro (como a saudação da IA). -->
 <!-- O título da ação fica no cabeçalho do painel, ao lado do logo; aqui só a descrição é digitada. -->
 <ng-template #actionIntroTpl>
-  <p class="assistant-content__body">
+  <p class="assistant-content__body" [hidden]="!actionIntro().description">
     <app-typewriter
       [text]="actionIntro().description"
       [restartKey]="actionKey()"

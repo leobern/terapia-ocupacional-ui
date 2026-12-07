@@ -7,7 +7,8 @@
   align-items: flex-start;
   gap: tokens.$space-8;
   box-sizing: border-box;
-  width: 100%;
+  width: fit-content;
+  max-width: 100%;
   padding: 10px tokens.$space-16;
   border-radius: tokens.$radius-12;
 

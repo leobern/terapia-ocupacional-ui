@@ -233,7 +233,7 @@ describe('AssistantContentComponent', () => {
     expect(text('.assistant-content__actions')).toContain('Nenhuma ação disponível');
   });
 
-  it('choosing a registration opens its form: título e descrição são digitados e só depois surgem os campos', () => {
+  it('choosing a registration opens its form: sem texto de instrução, os campos surgem logo após o título', () => {
     jasmine.clock().install();
     assistant.openShortcuts();
     fixture.detectChanges();
@@ -241,7 +241,7 @@ describe('AssistantContentComponent', () => {
     fixture.detectChanges();
 
     expect(assistant.view()).toBe('form');
-    expect(el().querySelector('app-assistant-form')).toBeNull();
+    expect(el().querySelector('.assistant-content__body')?.hasAttribute('hidden')).toBeTrue();
     finishTyping();
 
     expect(el().querySelector('app-assistant-form')).toBeTruthy();

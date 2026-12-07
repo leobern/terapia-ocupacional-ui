@@ -25,11 +25,15 @@ import { IconLogoComponent } from '../icon-logo/icon-logo.component';
 import { TipComponent } from '../tip/tip.component';
 import { TypewriterComponent } from '../typewriter/typewriter.component';
 
-/** Descrição digitada abaixo do título de um cadastro quando a ação não traz a sua. */
+/**
+ * Descrição digitada abaixo do título de um cadastro quando a ação não traz a sua. Só o aviso de ação indisponível tem
+ * texto: instruções de uso ("responda pelo campo de mensagem") não entram em chat nenhum (Thiago, 2026-12-07); a
+ * interação se explica sozinha e o objetivo vem na primeira pergunta. Tom e voz: docs/regras-de-negocio/tom-e-voz.md.
+ */
 const ACTION_DESCRIPTIONS = {
-  conversation: 'Vou perguntar um dado por vez. Responda pelo campo de mensagem.',
-  editor: 'Insira manualmente os dados ou escreva uma mensagem com o que gostaria de alterar ou inserir.',
-  form: 'Preencha os campos abaixo ou escreva uma mensagem com os dados.',
+  conversation: '',
+  editor: '',
+  form: '',
   unavailable: 'Esta ação ainda não está disponível nesta versão.',
 } as const;
 

@@ -238,7 +238,8 @@ describe('PersonDetailComponent', () => {
       await fixture.componentInstance.load();
       await settle();
 
-      expect(el.textContent).toContain('Nenhuma interação pública ainda');
+      expect(el.querySelector('.person__interactions')).toBeNull();
+      expect(el.querySelector('[data-testid="last-access"]')).toBeNull();
       expect(el.textContent).toContain('Nenhum hospital vinculado');
       expect(el.querySelector('.page-header__subtitle')?.textContent).toContain('0 hospitais');
       expect(el.querySelector('.page-header__subtitle')?.textContent).not.toContain('sem acesso');
@@ -311,7 +312,10 @@ describe('PersonDetailComponent', () => {
       expect(photos.remove).toHaveBeenCalledWith();
     });
 
-    it('dados em 2 colunas (nome | situação, papel | e-mail) e o último acesso como legenda abaixo do card', () => {
+    it('dados em 2 colunas (nome | situação, papel | e-mail) e o último acesso como legenda abaixo do card', async () => {
+      api.myProfile.and.resolveTo({ ...PROFILE, ultimoAcesso: '2026-12-06T18:40:00' });
+      await fixture.componentInstance.ngOnInit();
+      fixture.detectChanges();
       const labels = Array.from(el.querySelectorAll('.person__fields dt')).map(dt => dt.textContent.trim());
 
       expect(labels.slice(0, 4)).toEqual(['Nome completo', 'Situação', 'Papel', 'E-mail']);

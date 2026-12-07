@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
+import { DropdownSelectComponent } from '../dropdown-select/dropdown-select.component';
+
 /**
  * Card de campo dos editores no painel lateral (Figma 4775:27490, v2/FormField): título, campo de 48px com a unidade
  * dentro dele (ou lista de opções), legenda ou erro opcionais e, por projeção, controles extras abaixo do campo.
@@ -7,6 +9,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [DropdownSelectComponent],
   selector: 'app-field-card',
   styleUrl: './field-card.component.scss',
   templateUrl: './field-card.component.html',

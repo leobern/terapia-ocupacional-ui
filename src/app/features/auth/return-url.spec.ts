@@ -17,6 +17,7 @@ describe('safeReturnUrl', () => {
     ['/login', '/login?returnUrl=%2Fa', '/lock', '/splash', '/splash/x'].forEach(url =>
       expect(safeReturnUrl(url)).withContext(url).toBeNull(),
     );
+
     expect(safeReturnUrl('/loginx')).toBe('/loginx');
   });
 });

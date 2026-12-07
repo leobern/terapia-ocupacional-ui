@@ -5,7 +5,7 @@
   @if (hint(); as message) {
     <!-- Aviso de informação centralizado no card (Thiago, 2026-11-29). -->
     <div class="adequacy__notice" data-testid="adequacy-unavailable">
-      <app-banner type="info">{{ message }}</app-banner>
+      <app-banner type="warning">{{ message }}</app-banner>
     </div>
   } @else {
     @for (row of rows(); track row.label) {

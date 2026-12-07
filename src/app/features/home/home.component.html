@@ -187,7 +187,7 @@
 
           @for (notification of notifications(); track notification.id) {
             <app-card-notify
-              actionAriaLabel="Ver detalhes da notificação (em breve)"
+              actionAriaLabel="Ver detalhes da notificação"
               [unread]="!notification.read"
               [authorName]="notification.author?.name ?? 'Conductia'"
               [authorSpecialty]="

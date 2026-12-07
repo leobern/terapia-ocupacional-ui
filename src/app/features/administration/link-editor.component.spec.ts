@@ -50,12 +50,15 @@ describe('LinkEditorComponent', () => {
   const controller = (): AssistantEditorController => TestBed.inject(AssistantEditorController);
   const options = (): HTMLElement[] => Array.from(el.querySelectorAll('.panel-option'));
 
-  it('lista só os hospitais ativos ainda sem vínculo; "Adicionar" fica sempre ativo', async () => {
+  it('lista só os hospitais ativos ainda sem vínculo; "Adicionar" só aparece com o hospital escolhido', async () => {
     await open();
 
     expect(options().map(o => o.textContent?.trim())).toEqual(['Hospital CR']);
-    // O botão fica sempre ativo; sem hospital escolhido, a validação acontece ao clicar.
-    expect(controller().active()?.actions()).toEqual([{ id: 'add', label: 'Adicionar', primary: true }]);
+    // O atalho verde só aparece depois de escolher o hospital.
+    expect(controller().active()?.actions()).toEqual([]);
+    options()[0].click();
+
+    expect(controller().active()?.actions()).toEqual([{ finish: true, id: 'add', label: 'Adicionar' }]);
   });
 
   it('adiciona o hospital com o papel escolhido, avisa a tela e fecha o painel', async () => {

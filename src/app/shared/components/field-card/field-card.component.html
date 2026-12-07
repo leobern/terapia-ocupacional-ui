@@ -6,20 +6,14 @@
     [class.field-card__field--error]="error() !== ''"
   >
     @if (options(); as list) {
-      <select
+      <app-dropdown-select
         class="field-card__input"
-        [id]="inputId()"
-        (change)="valueChange.emit(read($event))"
-      >
-        <option value="" [selected]="value() === ''">
-          {{ placeholder() }}
-        </option>
-        @for (option of list; track option) {
-          <option [value]="option" [selected]="value() === option">
-            {{ option }}
-          </option>
-        }
-      </select>
+        [options]="list"
+        [value]="value()"
+        [placeholder]="placeholder()"
+        [inputId]="inputId()"
+        (valueChange)="valueChange.emit($event)"
+      />
     } @else if (rows() > 0) {
       <textarea
         class="field-card__input field-card__input--area"

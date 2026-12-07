@@ -233,6 +233,31 @@ $icon-hit-inset: ($min-touch-target - tokens.$control-height-md) * 0.5;
   padding: var(--space-16) 0 0;
 }
 
+.drawer__hint-row {
+  display: grid;
+  flex: 1 0 100%;
+  grid-template-rows: 0fr;
+  // Anula o gap da linha enquanto a legenda está oculta; ao aparecer, a linha cresce e os atalhos sobem.
+  margin-block-start: calc(-1 * var(--space-16));
+  transition:
+    grid-template-rows 0.4s ease,
+    margin-block-start 0.4s ease;
+
+  > .drawer__hint {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  &--visible {
+    grid-template-rows: 1fr;
+    margin-block-start: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
 // Dica à direita da faixa de atalhos (acima do campo de mensagem): entra de baixo para cima, alinhada à direita do campo.
 .drawer__hint {
   align-self: flex-end;

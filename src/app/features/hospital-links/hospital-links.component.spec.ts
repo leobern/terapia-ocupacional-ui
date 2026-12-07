@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 
+import { UnreadNotificationsReader } from '../home/unread-notifications-reader';
 import { HospitalLinksComponent, REQUEST_HOSPITAL_LINK_URL } from './hospital-links.component';
 import { HospitalLink, HospitalLinkStatus } from './hospital-links.models';
 import { HospitalLinksSource } from './hospital-links-source';
@@ -16,6 +17,7 @@ const link = (id: number, hospitalName: string, status: HospitalLinkStatus): Hos
 describe('HospitalLinksComponent', () => {
   let fixture: ComponentFixture<HospitalLinksComponent>;
   let list: jasmine.Spy;
+  let countUnread: jasmine.Spy;
 
   const text = (): string => fixture.nativeElement.textContent;
   const button = (label: string): HTMLElement | undefined =>
@@ -32,8 +34,13 @@ describe('HospitalLinksComponent', () => {
 
   beforeEach(() => {
     list = jasmine.createSpy('list');
+    countUnread = jasmine.createSpy('countUnread').and.resolveTo(0);
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: HospitalLinksSource, useValue: { list } }],
+      providers: [
+        provideRouter([]),
+        { provide: HospitalLinksSource, useValue: { list } },
+        { provide: UnreadNotificationsReader, useValue: { countUnread } },
+      ],
     });
   });
 
@@ -45,7 +52,7 @@ describe('HospitalLinksComponent', () => {
     expect(text()).toContain('Carregando');
   });
 
-  it('lista cada hospital com o texto do status, nos 4 estados, e o botão de adicionar', async () => {
+  it('lista cada hospital com o texto do status, nos 4 estados, e o CTA de solicitar acesso no cabeçalho', async () => {
     list.and.resolveTo({
       hasApprovedLink: true,
       items: [
@@ -64,10 +71,12 @@ describe('HospitalLinksComponent', () => {
     expect(items).toEqual(['Alfa Aprovado', 'Beta Aguardando aprovação', 'Gama Recusado', 'Delta Revogado']);
 
     expect(fixture.nativeElement.querySelectorAll('.hospital-links__item ph-icon').length).toBe(4);
-    expect(button('Solicitar acesso a outro hospital')).toBeDefined();
+    expect(button('Solicitar acesso a um hospital')?.closest('app-page-header')).not.toBeNull();
+    expect(button('Solicitar acesso a outro hospital')).toBeUndefined();
+    expect(fixture.nativeElement.querySelectorAll('app-button').length).toBe(1);
   });
 
-  it('com lista vazia mostra a orientação e o botão que inicia a solicitação', async () => {
+  it('com lista vazia mostra a orientação e o CTA do cabeçalho inicia a solicitação', async () => {
     list.and.resolveTo({ hasApprovedLink: false, items: [] });
     await render();
     const router = TestBed.inject(Router);
@@ -93,6 +102,7 @@ describe('HospitalLinksComponent', () => {
       providers: [
         provideRouter([]),
         { provide: HospitalLinksSource, useValue: { list } },
+        { provide: UnreadNotificationsReader, useValue: { countUnread } },
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { queryParamMap: convertToParamMap({ acesso: 'bloqueado' }) } },
@@ -117,5 +127,20 @@ describe('HospitalLinksComponent', () => {
 
     expect(text()).toContain('Alfa');
     expect(text()).not.toContain('Não foi possível');
+  });
+
+  it('o sino do cabeçalho mostra as não lidas e abre as notificações', async () => {
+    list.and.resolveTo({ hasApprovedLink: true, items: [link(1, 'Alfa', 'approved')] });
+    countUnread.and.resolveTo(3);
+    await render();
+    const router = TestBed.inject(Router);
+
+    spyOn(router, 'navigate').and.resolveTo(true);
+    const bell = fixture.nativeElement.querySelector('app-page-header [aria-label="Notificações, 3 não lidas"]');
+
+    expect(bell).not.toBeNull();
+    bell.click();
+
+    expect(router.navigate).toHaveBeenCalledWith(['/notifications']);
   });
 });

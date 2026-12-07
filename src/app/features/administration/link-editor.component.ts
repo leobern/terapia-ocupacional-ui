@@ -47,8 +47,10 @@ export class LinkEditorComponent implements OnInit {
 
   constructor() {
     effect(onCleanup => {
-      // Nos cadastros conversacionais todos os botões ficam ativos: a validação acontece ao enviar.
-      const actions = computed<readonly EditorAction[]>(() => [{ id: 'add', label: 'Adicionar', primary: true }]);
+      // O atalho verde só aparece depois de escolher o hospital (Thiago, 2026-12-07).
+      const actions = computed<readonly EditorAction[]>(() =>
+        this.hospitalId() === null ? [] : [{ finish: true, id: 'add', label: 'Adicionar' }],
+      );
 
       onCleanup(
         this.editor.attach({

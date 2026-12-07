@@ -145,8 +145,17 @@
   &--amount {
     flex: 0 0 72px;
   }
+}
 
-  &--unit {
-    flex: 0 0 88px;
-  }
+.evolution__unit {
+  flex: 0 0 104px;
+}
+
+.evolution__cta {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.evolution__cta--row {
+  gap: tokens.$space-16;
 }

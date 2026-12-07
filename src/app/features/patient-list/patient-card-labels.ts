@@ -1,9 +1,12 @@
 import { Adequacy } from './patient-list.models';
 
-/** Início da terapia nutricional em texto: tempo decorrido até a data selecionada (FR-003). */
+/**
+ * Início da terapia nutricional em texto: tempo decorrido até a data selecionada (FR-003). Sem início informado, texto
+ * vazio: a tela não mostra o que não existe (Thiago, 2026-12-07).
+ */
 export function therapyStartLabel(days: number | null): string {
   if (days === null) {
-    return 'Início da TN não informado';
+    return '';
   }
   if (days === 0) {
     return 'TN iniciada hoje';
@@ -45,10 +48,10 @@ export function dailyAdequacy(list: readonly { readonly adequacy: Adequacy | nul
   return hasAdequacy(result) ? result : null;
 }
 
-/** Meta em % com texto de situação (a cor nunca é o único sinal): crítico <20, alerta <50, na meta. */
+/** Meta em % com texto de situação (a cor nunca é o único sinal): crítico <20, alerta <50, na meta. Sem valor, vazio. */
 export function goalLabel(value: number | null): string {
   if (value === null) {
-    return 'Indisponível';
+    return '';
   }
   let status = 'na meta';
 
@@ -82,4 +85,11 @@ export function statusTags(patient: {
     ...(patient.finished ? [{ label: 'Finalizado', tone: 'neutral' as const }] : []),
     ...(patient.firstEvaluation ? [{ label: 'Primeira avaliação', tone: 'active' as const }] : []),
   ];
+}
+
+/** Ala e leito em texto; sem nenhum dos dois, "Não informado" (regra de células vazias da tabela, 2026-12-07). */
+export function locationLabel(patient: { readonly ward: string; readonly bed: string }): string {
+  const parts = [patient.ward, patient.bed === '' ? '' : `Leito ${patient.bed}`].filter(part => part !== '');
+
+  return parts.length === 0 ? 'Não informado' : parts.join(' · ');
 }

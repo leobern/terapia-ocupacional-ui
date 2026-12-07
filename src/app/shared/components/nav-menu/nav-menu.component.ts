@@ -93,8 +93,8 @@ function canSeeTeam(role: Role | null): boolean {
 })
 export class NavMenuComponent {
   readonly activeItem = input<NavMenuItemKey | null>(null);
-  /** Itens sem acesso para o perfil atual: ficam desabilitados (ex.: Farmácia só para o gestor). */
-  readonly disabledItems = input<readonly NavMenuItemKey[]>([]);
+  /** Itens sem acesso para o perfil atual: ficam ocultos, nunca desabilitados (ex.: Farmácia só para o gestor). */
+  readonly hiddenItems = input<readonly NavMenuItemKey[]>([]);
 
   /** Controlado pelo consumidor — só tem efeito visual abaixo de `md` (ver docblock). */
   readonly open = input<boolean>(false);
@@ -148,6 +148,8 @@ export class NavMenuComponent {
       ? [{ icon: 'identification-badge', key: 'equipe', label: 'Equipe' } satisfies NavMenuItem]
       : []),
   ];
+
+  protected readonly visibleItems = computed(() => this.items.filter(item => !this.hiddenItems().includes(item.key)));
 
   // Anel de foco sistêmico compartilhado por todos os controles clicáveis do
   // menu (logo, 4 itens, Sair) — um único signal booleano funciona porque

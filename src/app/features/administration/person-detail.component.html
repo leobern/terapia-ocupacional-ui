@@ -129,9 +129,11 @@
               }
             </dl>
           </section>
-          <p class="person__last-access" data-testid="last-access">
-            Último acesso: {{ view.lastAccess ? at(view.lastAccess) : '—' }}
-          </p>
+          @if (view.lastAccess) {
+            <p class="person__last-access" data-testid="last-access">
+              Último acesso: {{ at(view.lastAccess) }}
+            </p>
+          }
 
           <section class="person__card" aria-labelledby="person-links">
             <div class="person__card-head">
@@ -183,50 +185,51 @@
           </section>
         </div>
 
-        <!-- Sem card branco: título e cards soltos logo abaixo, como as Mensagens do paciente. -->
-        <section
-          class="person__interactions"
-          aria-labelledby="person-interactions"
-        >
-          <h2 class="person__card-title" id="person-interactions">
-            {{ isSelf ? 'Minhas últimas interações' : 'Últimas interações' }}
-            <span class="person__count">· públicas</span>
-          </h2>
-          @if (!isSelf) {
-            <app-banner type="info">
-              Você vê só o que é público: evoluções, prescrições, mensagens
-              vinculadas a pacientes e comunicados. Mensagens diretas entre duas
-              pessoas são privadas e não aparecem aqui.
-            </app-banner>
-          }
-          <div class="person__feed">
-            @for (item of interactions(); track $index) {
-              <app-card-notify
-                type="detail"
-                actionAriaLabel="Abrir"
-                [readOnly]="true"
-                [canResolve]="false"
-                [authorName]="view.name"
-                [authorSpecialty]="roleLabels[view.role]"
-                [authorPhotoUrl]="photoUrl()"
-                [description]="item.texto"
-                [time]="when(item)"
-                [kindLabel]="kind(item)"
-                [patientName]="item.pacienteNome ?? ''"
-                [resolved]="false"
-                (cardClick)="openInteraction(item)"
-              />
-            } @empty {
-              <p class="person__empty">Nenhuma interação pública ainda.</p>
-            }
-          </div>
-          <p class="person__footnote">
-            Toque num card para abrir a notificação ou o paciente.
+        <!-- Sem card branco: título e cards soltos logo abaixo, como as Mensagens do paciente. Sem interação, a seção
+             inteira some (estado vazio, Thiago 2026-12-07). -->
+        @if (interactions().length > 0) {
+          <section
+            class="person__interactions"
+            aria-labelledby="person-interactions"
+          >
+            <h2 class="person__card-title" id="person-interactions">
+              {{ isSelf ? 'Minhas últimas interações' : 'Últimas interações' }}
+              <span class="person__count">· públicas</span>
+            </h2>
             @if (!isSelf) {
-              Mensagens diretas entre pessoas não aparecem aqui.
+              <app-banner type="info">
+                Você vê só o que é público: evoluções, prescrições, mensagens
+                vinculadas a pacientes e comunicados. Mensagens diretas entre
+                duas pessoas são privadas e não aparecem aqui.
+              </app-banner>
             }
-          </p>
-        </section>
+            <div class="person__feed">
+              @for (item of interactions(); track $index) {
+                <app-card-notify
+                  type="detail"
+                  actionAriaLabel="Abrir"
+                  [readOnly]="true"
+                  [canResolve]="false"
+                  [authorName]="view.name"
+                  [authorSpecialty]="roleLabels[view.role]"
+                  [authorPhotoUrl]="photoUrl()"
+                  [description]="item.texto"
+                  [time]="when(item)"
+                  [kindLabel]="kind(item)"
+                  [patientName]="item.pacienteNome ?? ''"
+                  [resolved]="false"
+                  (cardClick)="openInteraction(item)"
+                />
+              }
+            </div>
+            <p class="person__footnote">
+              Toque num card para abrir a notificação ou o paciente.
+              @if (!isSelf) {
+                Mensagens diretas entre pessoas não aparecem aqui.
+              }
+            </p>
+          </section>
+        }
       </div>
     } @else if (status() === 'error') {
       <app-state-message

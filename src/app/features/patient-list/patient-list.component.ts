@@ -39,6 +39,7 @@ import {
   birthLabel,
   goalLabel,
   hasAdequacy,
+  locationLabel,
   statusTags,
   therapyStartLabel,
 } from './patient-card-labels';
@@ -128,9 +129,19 @@ const PATIENT_LIST_ACTIONS: readonly ScreenAction[] = [{ id: 'end-follow-up', la
 
 const THERAPY_LABEL: Record<TherapyType, string> = { MISTA: 'VO · NE · NP', NE: 'NE', NP: 'NP', VO: 'VO' };
 
-/** Terapia ainda não informada pelo backend (paciente real): rótulo neutro, nunca um tipo inventado. */
+/** Terapia sem plano vigente: sem rótulo (a tag some), nunca um tipo inventado. */
 function therapyLabelOf(therapy: TherapyType | null): string {
-  return therapy === null ? 'Não informada' : THERAPY_LABEL[therapy];
+  return therapy === null ? '' : THERAPY_LABEL[therapy];
+}
+
+/** "74 anos · TN há 3 dias": só o que se sabe; sem nascimento nem terapia, a linha fica vazia. */
+function metaLineOf(patient: PatientCard): string {
+  return [
+    patient.age === null ? '' : `${patient.age} anos`,
+    patient.therapyDays === null ? '' : therapyStartLabel(patient.therapyDays),
+  ]
+    .filter(part => part !== '')
+    .join(' · ');
 }
 
 /** Valor de ordenação de cada coluna; `null` = indisponível. */
@@ -280,14 +291,14 @@ export class PatientListComponent implements OnInit {
   });
   /** Título do cabeçalho: contagem quando carregou, senão o nome da área. */
   readonly title = computed(() => (this.status() === 'ready' ? this.countLabel() : 'Pacientes'));
-  /** Contexto abaixo do título: hospital, modo somente leitura e quantos estão fora da meta. */
+  /** Contexto abaixo do título: hospital, modo somente leitura e quantos estão fora da meta (só quando há algum). */
   readonly subtitle = computed(() => {
     const parts = [this.hospitalName()];
 
     if (this.readOnly()) {
       parts.push('Somente leitura');
     }
-    if (this.status() === 'ready') {
+    if (this.status() === 'ready' && this.outOfTargetCount() > 0) {
       parts.push(this.outOfTargetCount() + ' fora da meta');
     }
 
@@ -302,10 +313,12 @@ export class PatientListComponent implements OnInit {
 
   protected readonly therapyStartLabel = therapyStartLabel;
   protected readonly birthLabel = birthLabel;
+  protected readonly metaLine = metaLineOf;
   protected readonly statusTags = statusTags;
   protected readonly adequacyLabel = adequacyLabel;
   protected readonly hasAdequacy = hasAdequacy;
   protected readonly goalLabel = goalLabel;
+  protected readonly locationLabel = locationLabel;
   protected readonly aiAssistant = inject(AiAssistantService);
 
   protected readonly skeletonRows = [1, 2, 3, 4, 5];

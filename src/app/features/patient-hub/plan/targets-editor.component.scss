@@ -92,3 +92,16 @@
     outline-offset: tokens.$focus-ring-offset;
   }
 }
+
+.targets__form {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-8;
+}
+
+// Meta calórica e meta proteica lado a lado (Thiago, 2026-12-07).
+.targets__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: tokens.$space-8;
+}

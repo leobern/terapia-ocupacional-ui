@@ -73,12 +73,16 @@ describe('InviteEditorComponent', () => {
     expect(chips()).toEqual(['Médico', 'Recepcionista', 'Terapeuta']);
   });
 
-  it('"Enviar convite" fica sempre ativo e valida ao enviar (e-mail, depois hospital)', async () => {
+  it('"Enviar convite" só aparece com e-mail e valida ao enviar (e-mail, depois hospital)', async () => {
     setup(Role.ADMIN);
     await settle();
 
+    expect(labels()).toEqual([]);
+    type('x');
+
     expect(labels()).toEqual(['Enviar convite']);
-    expect(controller.active()?.actions()[0].primary).toBeTrue();
+    expect(controller.active()?.actions()[0].finish).toBeTrue();
+    type('');
     controller.run('submit');
     fixture.detectChanges();
 

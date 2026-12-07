@@ -227,14 +227,12 @@
                             <span class="patient-list__name">{{
                               patient.name
                             }}</span>
-                            <span class="patient-list__meta"
-                              >{{ patient.age }} anos ·
-                              {{ therapyStartLabel(patient.therapyDays) }}</span
-                            >
-                            <span class="patient-list__location"
-                              >{{ patient.ward }} · Leito
-                              {{ patient.bed }}</span
-                            >
+                            <span class="patient-list__meta">{{
+                              metaLine(patient)
+                            }}</span>
+                            <span class="patient-list__location">{{
+                              locationLabel(patient)
+                            }}</span>
                           </span>
                           <span class="patient-list__gauge">
                             @if (hasAdequacy(patient.adequacy)) {
@@ -246,17 +244,15 @@
                                 "
                                 [ariaLabel]="adequacyLabel(patient.adequacy)"
                               />
-                            } @else {
-                              <span class="patient-list__gauge-na"
-                                >Indisponível</span
-                              >
                             }
-                            <span class="patient-list__gauge-tag">
-                              <app-therapy-tag
-                                shape="box"
-                                [label]="therapyLabel(patient.therapy)"
-                              />
-                            </span>
+                            @if (patient.therapy !== null) {
+                              <span class="patient-list__gauge-tag">
+                                <app-therapy-tag
+                                  shape="box"
+                                  [label]="therapyLabel(patient.therapy)"
+                                />
+                              </span>
+                            }
                           </span>
                           <span class="patient-list__chevron">
                             <ph-icon name="caret-right" [size]="24" />
@@ -289,9 +285,9 @@
                           <span class="patient-list__name">{{
                             patient.name
                           }}</span>
-                          <span class="patient-list__location"
-                            >{{ patient.ward }} · Leito {{ patient.bed }}</span
-                          >
+                          <span class="patient-list__location">{{
+                            locationLabel(patient)
+                          }}</span>
                         </span>
                         <span class="patient-list__chevron">
                           <ph-icon name="caret-right" [size]="24" />
@@ -341,13 +337,21 @@
               </span>
             }
             @case ('age') {
-              <span class="patient-list__line"
-                >{{ patient.age }} anos ·
-                {{ birthLabel(patient.birthDate) }}</span
-              >
+              @if (patient.birthDate !== null) {
+                <span class="patient-list__line">{{ patient.age }} anos</span>
+                <span class="patient-list__line">{{
+                  birthLabel(patient.birthDate)
+                }}</span>
+              } @else {
+                <span class="patient-list__line">Não informado</span>
+              }
             }
             @case ('therapy') {
-              <app-therapy-tag [label]="therapyLabel(patient.therapy)" />
+              @if (patient.therapy !== null) {
+                <app-therapy-tag [label]="therapyLabel(patient.therapy)" />
+              } @else {
+                <span>NA</span>
+              }
             }
             @case ('caloric') {
               <span
@@ -364,7 +368,7 @@
                     ></span>
                   </span>
                 }
-                {{ goalLabel(patient.adequacy?.caloric ?? null) }}
+                {{ goalLabel(patient.adequacy?.caloric ?? null) || '-' }}
               </span>
             }
             @case ('protein') {
@@ -382,17 +386,19 @@
                     ></span>
                   </span>
                 }
-                {{ goalLabel(patient.adequacy?.protein ?? null) }}
+                {{ goalLabel(patient.adequacy?.protein ?? null) || '-' }}
               </span>
             }
             @case ('location') {
-              <span class="patient-list__cell-location"
-                >{{ patient.ward }} · Leito {{ patient.bed }}</span
-              >
+              <span class="patient-list__cell-location">{{
+                locationLabel(patient)
+              }}</span>
             }
             @case ('status') {
               @for (tag of statusTags(patient); track tag.label) {
                 <app-therapy-tag [tone]="tag.tone" [label]="tag.label" />
+              } @empty {
+                <span>NA</span>
               }
             }
           }

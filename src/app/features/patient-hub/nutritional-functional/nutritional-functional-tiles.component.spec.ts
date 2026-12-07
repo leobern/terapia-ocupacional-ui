@@ -43,14 +43,15 @@ describe('NutritionalFunctionalTilesComponent', () => {
     expect(ids).toEqual(['calfCircumference', 'armCircumference', 'indirectCalorimetry', 'handgrip', 'dysphagia']);
   });
 
-  it('mostra o último valor com a unidade e o membro; sem dado, "Sem dados"', async () => {
+  it('mostra o último valor com a unidade e o membro; item sem dado não aparece', async () => {
     await settle();
     const tiles = (fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="nutritional-tile"]');
 
-    expect(tiles.length).toBe(5);
+    expect(tiles.length).toBe(2);
     expect(text()).toContain('Circunferência da panturrilha31 cm · Direito');
     expect(text()).toContain('Handgrip14 kgf');
-    expect(text()).toContain('Risco de disfagiaSem dados');
+    expect(text()).not.toContain('Risco de disfagia');
+    expect(text()).not.toContain('Sem dados');
   });
 
   it('com permissão de edição, o card inteiro é clicável (clique, Enter e espaço) e diz qual campo', async () => {
@@ -61,7 +62,7 @@ describe('NutritionalFunctionalTilesComponent', () => {
     await settle();
     const tile = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
       '[data-testid="nutritional-tile"]',
-    )[3];
+    )[1];
 
     tile.click();
     tile.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
@@ -86,11 +87,11 @@ describe('NutritionalFunctionalTilesComponent', () => {
     expect(picked).toEqual([]);
   });
 
-  it('sem avaliação anterior, todos ficam "Sem dados"', async () => {
+  it('sem avaliação anterior, nenhum card aparece', async () => {
     source.latest = null;
     await settle();
 
-    expect(text().match(/Sem dados/gu)?.length).toBe(5);
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="nutritional-tile"]').length).toBe(0);
   });
 
   it('lê de novo quando a chave de atualização muda', async () => {
@@ -105,6 +106,6 @@ describe('NutritionalFunctionalTilesComponent', () => {
     source.fails = true;
     await settle();
 
-    expect(text()).toContain('Sem dados');
+    expect(text()).not.toContain('Sem dados');
   });
 });

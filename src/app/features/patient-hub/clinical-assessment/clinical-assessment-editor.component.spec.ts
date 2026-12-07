@@ -286,7 +286,7 @@ describe('ClinicalAssessmentEditorComponent', () => {
     await run('add');
 
     expect(controller.active()?.actions()).toEqual([
-      { id: 'commit', label: 'Salvar', primary: true },
+      { finish: true, id: 'commit', label: 'Salvar avaliação' },
       { id: 'cancel-item', label: 'Cancelar criação' },
     ]);
 
@@ -390,7 +390,7 @@ describe('ClinicalAssessmentEditorComponent', () => {
         .active()
         ?.actions()
         .map(a => a.id),
-    ).toEqual(['add', 'save']);
+    ).toEqual(['add']);
     fixture.destroy();
 
     expect(controller.active()).toBeNull();

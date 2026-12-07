@@ -1,8 +1,9 @@
 /** Resumo de pacientes do dia de um hospital. */
 export interface DailyPatientsSummary {
   readonly patientCount: number;
-  readonly averageCaloricPercentage: number;
-  readonly averageProteinPercentage: number;
+  /** Média das adequações de quem tem prescrição ativa; `null` quando ninguém tem (a tela não mostra 0%). */
+  readonly averageCaloricPercentage: number | null;
+  readonly averageProteinPercentage: number | null;
 }
 
 /**

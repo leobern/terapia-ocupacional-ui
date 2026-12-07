@@ -34,21 +34,4 @@ describe('EmptyCardComponent', () => {
 
     expect(activated).toBe(0);
   });
-
-  it('com ilustração mostra o desenho acima do texto e não o ícone de mais', () => {
-    fixture.componentRef.setInput('illustration', 'clinical');
-    fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
-
-    expect(root.querySelector('svg.empty-card__art')).not.toBeNull();
-    expect(root.querySelector('ph-icon')).toBeNull();
-    expect(root.querySelector('.empty-card--art')).not.toBeNull();
-  });
-
-  it('com fill o card acompanha a altura da coluna', () => {
-    fixture.componentRef.setInput('fill', true);
-    fixture.detectChanges();
-
-    expect((fixture.nativeElement as HTMLElement).classList).toContain('empty-card--fill');
-  });
 });

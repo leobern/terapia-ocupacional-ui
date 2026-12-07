@@ -22,8 +22,9 @@ export class CardPatientsComponent {
   // fazer. Quando a variante `desktop` for desenhada, a prop volta com dois
   // valores reais.
   readonly patientCount = input.required<number>();
-  readonly averageCaloricPercentage = input.required<number>();
-  readonly averageProteinPercentage = input.required<number>();
+  /** `null` = ninguém com prescrição ativa: o anel fica vazio e a legenda some (estado vazio, Thiago 2026-12-07). */
+  readonly averageCaloricPercentage = input.required<number | null>();
+  readonly averageProteinPercentage = input.required<number | null>();
   readonly actionAriaLabel = input.required<string>();
   readonly actionDisabled = input<boolean>(false);
 
@@ -39,6 +40,9 @@ export class CardPatientsComponent {
   readonly cardClick = output();
 
   protected readonly isZero = computed(() => this.patientCount() === 0);
+  protected readonly hasAdequacy = computed(
+    () => this.averageCaloricPercentage() !== null || this.averageProteinPercentage() !== null,
+  );
 
   // Figma v2/CardPatients: "N pacientes" / "aguardando atendimento hoje"; zerado →
   // título "Todos os pacientes foram atendidos" e subtítulo "metas médias do dia".

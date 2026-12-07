@@ -43,15 +43,24 @@ describe('AdequacySummaryComponent', () => {
   it('sem meta orienta a definir no Plano, sem percentual', () => {
     const el = render({ reason: 'no-target', status: 'unavailable' });
 
-    expect(el.textContent).toContain(
-      'Defina a meta calórica e proteica no Plano de intervenção para realizar a prescrição',
-    );
+    expect(el.textContent).toContain('Defina as metas nutricionais para realizar a prescrição do paciente.');
 
     expect(el.querySelector('[role="progressbar"]')).toBeNull();
   });
 
   it('sem conexão fica indisponível', () => {
     expect(render({ reason: 'offline', status: 'unavailable' }).textContent).toContain('sem conexão');
+  });
+
+  it('nada recebido registrado no dia vira uma frase, não "0 kcal · 0% da meta"', () => {
+    const el = render({
+      ...AVAILABLE,
+      calories: { intake: 0, percent: 0, target: 1875 },
+      protein: { intake: 0, percent: 0, target: 112.5 },
+    });
+
+    expect(el.textContent).toContain('Prescrição de hoje ainda não registrada.');
+    expect(el.querySelector('[role="progressbar"]')).toBeNull();
   });
 
   describe('cor da barra pela adequação', () => {

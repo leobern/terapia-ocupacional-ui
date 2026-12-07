@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, OnInit, signal } from '@angular/core';
 
 import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
 import { ButtonComponent } from '../../../shared/components/button/button.component';
 import { ComboFieldComponent } from '../../../shared/components/combo-field/combo-field.component';
 import { FieldCardComponent } from '../../../shared/components/field-card/field-card.component';
+import { IconButtonComponent } from '../../../shared/components/icon-button/icon-button.component';
 import { SearchFieldComponent } from '../../../shared/components/search-field/search-field.component';
 import { PhIconComponent } from '../../../shared/icons/ph-icon/ph-icon.component';
 import { AiAssistantService } from '../../../shared/services/ai-assistant.service';
@@ -50,6 +51,7 @@ export const DIAGNOSIS_SAVE_FAILED_HINT =
     ButtonComponent,
     ComboFieldComponent,
     FieldCardComponent,
+    IconButtonComponent,
     PhIconComponent,
     SearchFieldComponent,
   ],
@@ -57,7 +59,7 @@ export const DIAGNOSIS_SAVE_FAILED_HINT =
   styleUrl: './diagnosis-editor.component.scss',
   templateUrl: './diagnosis-editor.component.html',
 })
-export class DiagnosisEditorComponent {
+export class DiagnosisEditorComponent implements OnInit {
   readonly patientId = input.required<string>();
   /** Texto atual do diagnóstico (edição); vazio no primeiro cadastro. */
   readonly initialText = input('');
@@ -76,8 +78,11 @@ export class DiagnosisEditorComponent {
   protected readonly doctorName = signal('');
   protected readonly doctorRole = signal('');
   protected readonly avatarName = computed(() => withoutDoctorTitle(this.doctorName()));
-  protected readonly picking = signal(false);
   protected readonly registering = signal(false);
+  /** Médico já escolhido: o usuário tocou em editar para trocar. */
+  protected readonly changing = signal(false);
+  /** A busca só aparece sem médico escolhido ou ao editar. */
+  protected readonly picking = computed(() => this.doctorName() === '' || this.changing());
   protected readonly query = signal('');
   protected readonly doctors = signal<readonly DoctorContact[]>([]);
   protected readonly doctorHint = signal<string | null>(null);
@@ -89,6 +94,18 @@ export class DiagnosisEditorComponent {
     const q = withoutDoctorTitle(this.query()).toLowerCase();
 
     return this.doctors().filter(d => withoutDoctorTitle(d.name).toLowerCase().includes(q));
+  });
+  /** Até 3 médicos como sugestão; a busca filtra a lista toda. */
+  protected readonly suggestedDoctors = computed(() => this.visibleDoctors().slice(0, 3));
+  /** "Cadastrar novo médico" só aparece quando o nome digitado não é de nenhum médico da lista. */
+  protected readonly canRegister = computed(() => {
+    const typed = withoutDoctorTitle(this.query()).toLowerCase().trim();
+
+    return (
+      !this.registering() &&
+      typed !== '' &&
+      !this.doctors().some(d => withoutDoctorTitle(d.name).toLowerCase() === typed)
+    );
   });
   protected readonly counter = computed(() => `${this.text().length}/${DIAGNOSIS_MAX_LENGTH}`);
 
@@ -116,16 +133,14 @@ export class DiagnosisEditorComponent {
       }
     });
     effect(onCleanup => {
-      // Os atalhos só aparecem depois que há texto no prontuário.
-      const actions = computed<readonly EditorAction[]>(() =>
-        this.text().trim() === ''
-          ? []
-          : [
-              // Padrão dos cadastros: "Salvar" (principal, sólido) vem antes da ação secundária.
-              { id: 'save', label: 'Salvar', primary: true },
-              { id: 'synthesize', label: 'Sintetizar texto com IA' },
-            ],
-      );
+      // O salvar só aparece depois de inserir ou editar o texto; a síntese precisa de texto.
+      const actions = computed<readonly EditorAction[]>(() => [
+        // Padrão dos cadastros: "Salvar" (principal, sólido) vem antes da ação secundária.
+        ...(this.text().trim() !== this.initialText().trim()
+          ? [{ finish: true, id: 'save', label: 'Salvar diagnóstico' }]
+          : []),
+        ...(this.text().trim() === '' ? [] : [{ id: 'synthesize', label: 'Sintetizar texto com IA' }]),
+      ]);
 
       onCleanup(
         this.editor.attach({
@@ -143,18 +158,8 @@ export class DiagnosisEditorComponent {
     });
   }
 
-  /** Abre/fecha a escolha do médico; a lista de médicos e contatos é lida na primeira abertura. */
-  protected async togglePicker(): Promise<void> {
-    this.picking.update(open => !open);
-    this.doctorHint.set(null);
-
-    if (this.picking() && this.doctors().length === 0) {
-      try {
-        this.doctors.set(await this.doctorPort.list());
-      } catch {
-        this.doctorHint.set(DOCTOR_LIST_FAILED_HINT);
-      }
-    }
+  ngOnInit(): void {
+    void this.loadDoctors();
   }
 
   /** Abre o cadastro do médico novo já com o nome que a pessoa digitou na busca. */
@@ -170,8 +175,9 @@ export class DiagnosisEditorComponent {
 
       this.doctorName.set(chosen.name);
       this.doctorRole.set(chosen.specialty ?? 'Médico responsável');
-      this.picking.set(false);
       this.registering.set(false);
+      this.changing.set(false);
+      this.query.set('');
       this.doctorChanged()(chosen);
     } catch {
       this.doctorHint.set(DOCTOR_SAVE_FAILED_HINT);
@@ -269,6 +275,15 @@ export class DiagnosisEditorComponent {
       this.hint.set(DIAGNOSIS_SAVE_FAILED_HINT);
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  /** Lê a lista de médicos e contatos ao abrir o cadastro (a busca já vem aberta). */
+  private async loadDoctors(): Promise<void> {
+    try {
+      this.doctors.set(await this.doctorPort.list());
+    } catch {
+      this.doctorHint.set(DOCTOR_LIST_FAILED_HINT);
     }
   }
 

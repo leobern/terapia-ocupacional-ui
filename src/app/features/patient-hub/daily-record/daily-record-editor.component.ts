@@ -74,7 +74,7 @@ export class DailyRecordEditorComponent {
       const actions = computed<readonly EditorAction[]>(() => [
         ...(this.showParameters() ? [] : [{ id: 'parameters', label: 'Inserir parâmetros assistenciais' }]),
         { id: 'lab', label: 'Inserir resultados laboratoriais' },
-        ...(this.dirty() ? [{ id: 'save', label: 'Salvar' }] : []),
+        ...(this.dirty() ? [{ finish: true, id: 'save', label: 'Salvar registro' }] : []),
       ]);
 
       onCleanup(

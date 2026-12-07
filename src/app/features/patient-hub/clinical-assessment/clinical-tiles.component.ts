@@ -1,14 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  inject,
-  input,
-  output,
-  signal,
-  untracked,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 
 import { MeasureBadge, MeasureChartComponent, MeasurePoint } from '../charts/measure-chart.component';
 import { type MeasureChartView } from '../measures-view';
@@ -22,9 +12,12 @@ import {
 } from './clinical-assessment.models';
 import { ClinicalAssessmentSource } from './clinical-assessment-source';
 import { clinicalItemTrend, numericValue } from './clinical-item-trend';
+import { decodeGlim, GLIM_CRITERIA, GLIM_TITLE, type GlimAnswers } from './glim-criteria';
 
 interface Tile {
   readonly id: string;
+  /** GLIM com os critérios respondidos: ao tocar abre o resultado consolidado, não um gráfico. */
+  readonly glim?: GlimAnswers;
   /** Progressão do valor (gráfico ao tocar no card); vazia para tipo de TN, dispositivo e itens sem número. */
   readonly trend: readonly MeasurePoint[];
   readonly label: string;
@@ -34,11 +27,7 @@ interface Tile {
   /** Peso e IMC: dados já formatados do gráfico (selo, referência, faixa ideal); os demais montam o seu da série. */
   readonly chart: MeasureChartView | null;
   /** NRS-2002, GLIM e SARC-F sem valor: viram atalho tracejado para cadastrar o dado. */
-  readonly shortcut: boolean;
 }
-
-/** O Peso abre sempre que a tela é aberta. */
-const ALWAYS_OPEN = 'weight';
 
 const storageKey = (patientId: string): string => `conductia:clinical-open:${patientId}`;
 
@@ -81,8 +70,6 @@ export class ClinicalTilesComponent {
   /** Gráficos de Peso e IMC (da avaliação clínica); entram logo depois de Tipo de TN e Dispositivo. */
   readonly weight = input<MeasureChartView | null>(null);
   readonly bmi = input<MeasureChartView | null>(null);
-  /** Pediu para cadastrar um dado padrão (atalho tracejado do card): o nome do dado. */
-  readonly shortcut = output<string>();
 
   protected readonly assessment = signal<ClinicalAssessment | null>(null);
   protected readonly tiles = computed<readonly Tile[]>(() => {
@@ -100,7 +87,6 @@ export class ClinicalTilesComponent {
               chart,
               id,
               label,
-              shortcut: false,
               status: null,
               trend: chart.series,
               unit,
@@ -114,7 +100,6 @@ export class ClinicalTilesComponent {
         chart: null,
         id: 'tn',
         label: 'Tipo de TN',
-        shortcut: false,
         status: null,
         trend: [],
         unit: tnLabel(a.tnType),
@@ -124,7 +109,6 @@ export class ClinicalTilesComponent {
         chart: null,
         id: 'device',
         label: 'Dispositivo',
-        shortcut: false,
         status: null,
         trend: [],
         // "Não tem" (NONE) aparece por extenso, sem a legenda pequena.
@@ -133,24 +117,30 @@ export class ClinicalTilesComponent {
       },
       ...measure('weight', 'Peso', 'kg', this.weight()),
       ...measure('bmi', 'IMC', 'kg/m²', this.bmi()),
-      ...withFixedItems(a.items).map(i => ({
-        chart: null,
-        id: i.id,
-        shortcut: i.fixed === true && i.value === '',
-        label: i.title,
-        status: clinicalStatus(i),
-        trend: this.trends()[i.id] ?? [],
-        unit: i.value === '' ? '' : i.unit,
-        value: i.value === '' ? 'Sem dados' : i.value,
-      })),
-    ];
+      ...withFixedItems(a.items).map(i => {
+        const glim = i.title === GLIM_TITLE ? decodeGlim(i.unit) : null;
+
+        return {
+          chart: null,
+          ...(glim ? { glim } : {}),
+          id: i.id,
+          label: i.title,
+          status: clinicalStatus(i),
+          trend: glim ? [] : (this.trends()[i.id] ?? []),
+          unit: glim ? '' : i.unit,
+          value: i.value,
+        };
+      }),
+      // Estado vazio (Thiago, 2026-12-07): item sem valor não aparece; quando for informado, o card surge.
+    ].filter(tile => tile.value.trim() !== '');
   });
 
   /**
    * Cards abertos (com o gráfico de progressão). O Peso sempre abre ao entrar na tela (pode ser fechado depois); os
    * demais voltam abertos se o usuário os deixou assim da última vez neste paciente (Thiago, 2026-11-29).
    */
-  protected readonly opened = signal<ReadonlySet<string>>(new Set([ALWAYS_OPEN]));
+  protected readonly glimCriteria = GLIM_CRITERIA;
+  protected readonly opened = signal<ReadonlySet<string>>(new Set());
 
   /** Progressão real de cada item (id → pontos), lida do histórico gravado; vazia até carregar. */
   private readonly trends = signal<Readonly<Record<string, readonly MeasurePoint[]>>>({});
@@ -168,7 +158,7 @@ export class ClinicalTilesComponent {
     effect(() => {
       const id = this.patientId();
 
-      untracked(() => this.opened.set(new Set([ALWAYS_OPEN, ...readRemembered(id)])));
+      untracked(() => this.opened.set(new Set(readRemembered(id))));
     });
   }
 
@@ -213,12 +203,9 @@ export class ClinicalTilesComponent {
     return trend.every(p => Number.isInteger(p.value)) ? 0 : 1;
   }
 
-  /** Guarda no navegador quais cards ficaram abertos neste paciente (o Peso não precisa: sempre abre). */
+  /** Guarda no navegador quais cards ficaram abertos neste paciente (nenhum abre sozinho; o Peso segue a mesma regra dos demais). */
   private remember(): void {
-    writeRemembered(
-      this.patientId(),
-      [...this.opened()].filter(id => id !== ALWAYS_OPEN),
-    );
+    writeRemembered(this.patientId(), [...this.opened()]);
   }
 
   private async load(patientId: string): Promise<void> {

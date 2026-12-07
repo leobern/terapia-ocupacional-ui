@@ -4,7 +4,19 @@
       icon="hospital"
       title="Hospitais"
       subtitle="Acompanhe onde seu acesso está aprovado, pendente ou foi recusado."
-    />
+      [showBell]="true"
+      [unreadCount]="unreadCount()"
+      [bellLabel]="bellLabel()"
+      (bellClick)="openNotifications()"
+    >
+      <span class="hospital-links__cta" pageHeaderActions>
+        <app-button
+          size="md"
+          label="+ Solicitar acesso a um hospital"
+          (click)="requestAccess()"
+        />
+      </span>
+    </app-page-header>
 
     @if (accessBlocked) {
       <p class="hospital-links__blocked" role="status">
@@ -44,10 +56,6 @@
               Solicite acesso ao seu primeiro hospital para começar a usar o
               app.
             </p>
-            <app-button
-              label="+ Solicitar acesso a um hospital"
-              (click)="requestAccess()"
-            />
           </section>
         } @else {
           <ul class="hospital-links__list">
@@ -64,12 +72,6 @@
               </li>
             }
           </ul>
-          <app-button
-            appearance="outlined"
-            kind="secondary"
-            label="+ Solicitar acesso a outro hospital"
-            (click)="requestAccess()"
-          />
         }
       }
     }

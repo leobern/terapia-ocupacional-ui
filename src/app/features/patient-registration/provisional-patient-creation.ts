@@ -10,12 +10,12 @@ export class ProvisionalPatientCreation extends PatientCreationPort {
   create(request: CreatePatientRequest): Promise<CreatedPatient> {
     return Promise.resolve({
       createdAt: new Date().toISOString(),
-      fullName: request.fullName,
+      fullName: request.fullName ?? null,
       hospitalId: request.hospitalId,
       id: this.nextId++,
-      birthDate: request.birthDate,
+      birthDate: request.birthDate ?? null,
       medicalRecordNumber: request.medicalRecordNumber ?? null,
-      sex: request.sex,
+      sex: request.sex ?? null,
     });
   }
 }

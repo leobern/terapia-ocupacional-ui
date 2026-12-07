@@ -194,6 +194,106 @@ describe('AssistantConversationService', () => {
       }
     });
 
+    it('etapa obrigatória conforme as respostas: sem "Pular", sem atalho de salvar e sem salto', () => {
+      const def = flowDefinition();
+
+      service.start({
+        ...def,
+        steps: def.steps.map(step =>
+          step.id === 'b' ? { ...step, mandatory: (values): boolean => values['a'] === 'exige' } : step,
+        ),
+      });
+      service.answer('exige');
+
+      expect(service.currentStep()?.id).toBe('b');
+      expect(service.canSkip()).toBeFalse();
+      expect(service.jump()).toBeNull();
+      service.jumpToTarget();
+      service.skip();
+
+      expect(service.currentStep()?.id).toBe('b');
+      service.answer('');
+
+      // A resposta vazia vai para a validação da etapa (aqui aceita), não é tratada como "Pular".
+      expect(service.currentStep()?.id).toBe('fim');
+    });
+
+    it('a mesma etapa continua opcional quando a regra de obrigatoriedade não vale', () => {
+      const def = flowDefinition();
+
+      service.start({
+        ...def,
+        steps: def.steps.map(step =>
+          step.id === 'b' ? { ...step, mandatory: (values): boolean => values['a'] === 'exige' } : step,
+        ),
+      });
+      service.answer('outro');
+
+      expect(service.canSkip()).toBeTrue();
+      expect(service.jump()?.label).toBe('Ir ao fim');
+    });
+
+    it('`promptFor` monta a pergunta com as respostas já dadas', () => {
+      const def = flowDefinition();
+
+      service.start({
+        ...def,
+        steps: def.steps.map(step =>
+          step.id === 'b' ? { ...step, promptFor: (values): string => `b depois de ${values['a']}` } : step,
+        ),
+      });
+      service.answer('Ana');
+
+      expect(service.messages().at(-1)?.text).toBe('b depois de Ana');
+    });
+
+    it('`keep` mantém o que foi respondido e volta a perguntar o que foi pulado; `skipPending` pula as opcionais', () => {
+      const def = flowDefinition();
+
+      service.start({
+        ...def,
+        steps: def.steps.map(step =>
+          step.id === 'fim'
+            ? { ...step, rewind: (): { keep: true; stepId: string } => ({ keep: true, stepId: 'b' }) }
+            : step,
+        ),
+      });
+      service.answer('Ana');
+      service.skip();
+
+      expect(service.currentStep()?.id).toBe('fim');
+      service.choose({ label: 'Mais', value: 'more' });
+
+      expect(service.currentStep()?.id).toBe('b');
+      service.answer('x');
+
+      expect(service.messages().at(-1)?.summary).toContain({ label: 'a', value: 'Ana' });
+    });
+
+    it('`skipPending` dá por puladas as opcionais anteriores ao destino', () => {
+      const def = flowDefinition();
+
+      service.start({
+        ...def,
+        steps: [
+          { id: 'x', parse: (raw): { value: string } => ({ value: raw }), prompt: 'x' },
+          { id: 'y', optional: true, parse: (raw): { value: string } => ({ value: raw }), prompt: 'y' },
+          {
+            id: 'z',
+            parse: (raw): { value: string } => ({ value: raw }),
+            prompt: 'z',
+            rewind: (): { skipPending: true; stepId: string } => ({ skipPending: true, stepId: 'w' }),
+          },
+          { id: 'w', parse: (raw): { value: string } => ({ value: raw }), prompt: 'w' },
+        ],
+      });
+      service.answer('1');
+      service.skip();
+      service.answer('2');
+
+      expect(service.currentStep()?.id).toBe('w');
+    });
+
     it('reiniciar enquanto a IA pensa descarta a fila', () => {
       jasmine.clock().install();
       try {

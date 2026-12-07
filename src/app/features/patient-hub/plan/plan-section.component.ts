@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 
 import { ButtonComponent } from '../../../shared/components/button/button.component';
+import { DropdownSelectComponent } from '../../../shared/components/dropdown-select/dropdown-select.component';
 import { IconButtonComponent } from '../../../shared/components/icon-button/icon-button.component';
 import { IconLogoComponent } from '../../../shared/components/icon-logo/icon-logo.component';
 import { PhIconComponent } from '../../../shared/icons/ph-icon/ph-icon.component';
@@ -83,7 +84,14 @@ function shortDate(iso: string): string {
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IconLogoComponent, ButtonComponent, IconButtonComponent, PhIconComponent, TargetsEditorComponent],
+  imports: [
+    DropdownSelectComponent,
+    IconLogoComponent,
+    ButtonComponent,
+    IconButtonComponent,
+    PhIconComponent,
+    TargetsEditorComponent,
+  ],
   selector: 'app-plan-section',
   styleUrl: './plan-section.component.scss',
   templateUrl: './plan-section.component.html',

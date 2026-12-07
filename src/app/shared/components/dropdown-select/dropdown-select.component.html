@@ -1,0 +1,43 @@
+<button
+  #trigger
+  type="button"
+  class="dd__trigger"
+  aria-haspopup="listbox"
+  [id]="inputId() || null"
+  [class.dd__trigger--boxed]="boxed()"
+  [attr.aria-label]="ariaLabel() || null"
+  [attr.aria-expanded]="open()"
+  [disabled]="disabled()"
+  (click)="toggle()"
+>
+  <span class="dd__text" [class.dd__text--placeholder]="value() === ''">{{
+    value() === '' ? placeholder() : value()
+  }}</span>
+  <ph-icon name="caret-down" [size]="20" />
+</button>
+@if (open()) {
+  <ul
+    #list
+    popover="manual"
+    class="dd__list"
+    role="listbox"
+    appClickOutsideIgnore=".dd__trigger"
+    [style.left.px]="position().left"
+    [style.top.px]="position().top"
+    [style.min-width.px]="position().width"
+    (appClickOutside)="close()"
+  >
+    @for (option of options(); track option) {
+      <li
+        class="dd__option"
+        role="option"
+        tabindex="0"
+        [attr.aria-selected]="option === value()"
+        (click)="choose(option)"
+        (keydown)="onOptionKey($event, option)"
+      >
+        {{ option }}
+      </li>
+    }
+  </ul>
+}

@@ -8,16 +8,22 @@ describe('CardPatientsComponent', () => {
 
   async function createWith(overrides: {
     patientCount?: number;
-    averageCaloricPercentage?: number;
-    averageProteinPercentage?: number;
+    averageCaloricPercentage?: number | null;
+    averageProteinPercentage?: number | null;
     actionAriaLabel?: string;
     actionDisabled?: boolean;
   }): Promise<void> {
     await TestBed.configureTestingModule({ imports: [CardPatientsComponent] }).compileComponents();
     fixture = TestBed.createComponent(CardPatientsComponent);
     fixture.componentRef.setInput('patientCount', overrides.patientCount ?? 10);
-    fixture.componentRef.setInput('averageCaloricPercentage', overrides.averageCaloricPercentage ?? 62);
-    fixture.componentRef.setInput('averageProteinPercentage', overrides.averageProteinPercentage ?? 48);
+    fixture.componentRef.setInput(
+      'averageCaloricPercentage',
+      overrides.averageCaloricPercentage === undefined ? 62 : overrides.averageCaloricPercentage,
+    );
+    fixture.componentRef.setInput(
+      'averageProteinPercentage',
+      overrides.averageProteinPercentage === undefined ? 48 : overrides.averageProteinPercentage,
+    );
     fixture.componentRef.setInput('actionAriaLabel', overrides.actionAriaLabel ?? 'Ver listagem de pacientes');
     if (overrides.actionDisabled !== undefined) {
       fixture.componentRef.setInput('actionDisabled', overrides.actionDisabled);
@@ -73,6 +79,21 @@ describe('CardPatientsComponent', () => {
 
     expect(meta.topPercentage()).toBe(62);
     expect(meta.bottomPercentage()).toBe(48);
+  });
+
+  it('sem ninguém com prescrição (médias nulas) o anel fica vazio e a legenda some', async () => {
+    await createWith({ patientCount: 3, averageCaloricPercentage: null, averageProteinPercentage: null });
+
+    expect(graphMeta().topPercentage()).toBe(0);
+    expect(fixture.nativeElement.querySelector('.card-patients__legend')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('%');
+  });
+
+  it('só a média que existe aparece na legenda', async () => {
+    await createWith({ patientCount: 3, averageCaloricPercentage: 70, averageProteinPercentage: null });
+
+    expect(fixture.nativeElement.textContent).toContain('Calórico 70%');
+    expect(fixture.nativeElement.textContent).not.toContain('Protéico');
   });
 
   it('seta fica desabilitado quando patientCount = 0', async () => {

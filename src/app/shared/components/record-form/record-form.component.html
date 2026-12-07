@@ -1,0 +1,56 @@
+<div class="rf">
+  @for (field of fieldList(); track field.id) {
+    <div class="rf__cell" [class.rf__cell--half]="field.half === true">
+      @switch (field.kind) {
+        @case ('multi') {
+          <fieldset class="rf__multi">
+            <legend class="rf__label">{{ field.label }}</legend>
+            @for (option of field.options; track option.value) {
+              <label class="rf__option">
+                <input
+                  type="checkbox"
+                  [checked]="isChecked(field, option)"
+                  [attr.data-option]="field.id + ':' + option.value"
+                  (change)="toggle(field, option)"
+                />
+                <span>{{ option.label }}</span>
+              </label>
+            }
+          </fieldset>
+        }
+        @case ('select') {
+          <app-field-card
+            [label]="field.label"
+            [inputId]="'rf-' + field.id"
+            [placeholder]="field.placeholder ?? 'Selecione'"
+            [options]="labels(field)"
+            [value]="selectedLabel(field)"
+            (valueChange)="pick(field, $event)"
+          />
+        }
+        @case ('area') {
+          <app-field-card
+            [label]="field.label"
+            [inputId]="'rf-' + field.id"
+            [placeholder]="field.placeholder ?? ''"
+            [rows]="4"
+            [value]="value(field)"
+            (valueChange)="set(field, $event)"
+          />
+        }
+        @default {
+          <app-field-card
+            [label]="field.label"
+            [inputId]="'rf-' + field.id"
+            [placeholder]="field.placeholder ?? ''"
+            [value]="value(field)"
+            (valueChange)="set(field, $event)"
+          />
+        }
+      }
+    </div>
+  }
+  @if (hint(); as message) {
+    <p class="rf__hint" role="alert">{{ message }}</p>
+  }
+</div>

@@ -210,17 +210,18 @@ $hub-three-columns: 1100px;
 .hub__tile-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: tokens.$space-8;
+
+  // Mesmo espaço bolinha + texto dos outros status (Avaliação clínica).
+  gap: tokens.$space-4;
 }
 
-// Barrinha de sinalização (Thiago, 2026-11-29): 40×4, sempre cheia, à direita do título e centrada com ele. Calorias é
-// verde e Proteína é azul; não mostra progresso (o aporte do dia está na Prescrição ativa).
-.hub__tile-bar {
+// Bolinha de status (Thiago, 2026-12-07): à esquerda do título da meta. Calórica é verde e proteica é azul, como nos
+// gráficos; substitui a barrinha.
+.hub__tile-dot {
   display: block;
   flex: none;
-  inline-size: 40px;
-  block-size: 4px;
+  inline-size: 8px;
+  block-size: 8px;
   border-radius: tokens.$radius-pill;
   background: tokens.c(comm-success);
 
@@ -255,10 +256,19 @@ $hub-three-columns: 1100px;
   @include typography.title-md;
 }
 
+// Legenda da localização com o "+" à direita quando ainda não há unidade, ala nem leito.
+.hub__bed-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: tokens.$space-8;
+}
+
 // Legenda "Ala · Leito" fora do cartão: 24px no mobile (Figma 4766:12653) e 40px no desktop (4766:13760, igual ao
 // título de seção), recuo 16.
 .hub__bed {
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
   min-height: 24px;
   margin: 0;
@@ -276,26 +286,27 @@ $hub-three-columns: 1100px;
   }
 }
 
-// Estado vazio da avaliação clínica: acompanha a altura da coluna do paciente (do card do nome ao fim do Diagnóstico).
-@container hub (width >= #{$hub-three-columns}) {
-  .hub__group--fill {
-    flex: 1 1 auto;
-  }
-
-  .hub__fill {
-    flex: 1 1 auto;
-    min-height: 0;
-  }
-}
-
 .hub__identity {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 6px;
   padding: tokens.$space-16;
   border-radius: tokens.$radius-md;
   background: tokens.c(surface);
+}
+
+// Nome e lápis na mesma linha; o card tem o mesmo padding em cima e embaixo (sem vão de linhas vazias).
+.hub__identity-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: tokens.$space-8;
+  min-height: 40px;
+}
+
+.hub__details,
+.hub__tags:has(.hub__pill:not(.hub__pill--day), app-therapy-tag) {
+  margin-block-start: 6px;
 }
 
 // Botão voltar do card fixo: só existe no layout de 1 coluna (mobile).
@@ -333,6 +344,10 @@ $hub-three-columns: 1100px;
     transition:
       opacity 0.24s ease,
       transform 0.24s ease;
+  }
+
+  .hub__identity .hub__tags {
+    margin-block-start: 6px;
   }
 
   .hub__identity .hub__pill--day {
@@ -567,31 +582,10 @@ $hub-three-columns: 1100px;
   }
 }
 
-// Acesso fixo ao Diagnóstico (mesmo padrão da linha "Avaliação Nutricional e Funcional").
-.hub__diagnosis {
+.hub__meta {
+  margin-block-start: 6px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: tokens.$space-8;
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 44px;
-  padding: tokens.$space-8 tokens.$space-16;
-  border: 0;
-  border-radius: tokens.$radius-md;
-  background: tokens.c(surface-2);
-  color: tokens.c(content-1);
-  text-align: start;
-  cursor: pointer;
-
-  @include typography.label-md;
-
-  &:focus-visible {
-    outline: var(--focus-ring-width) solid tokens.c(focus-ring);
-    outline-offset: var(--focus-ring-offset);
-  }
-}
-
-.hub__diagnosis-title {
-  flex: 1 0 0;
 }

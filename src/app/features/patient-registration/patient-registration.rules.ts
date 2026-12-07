@@ -173,17 +173,6 @@ export function validateNutritionalTherapyStartDate(raw: string, today: Date = n
   return parsed ? { value: parsed.iso } : { code: 'invalidDate' };
 }
 
-/** Tipo da localização: aceita o rótulo (`labels`) ou o valor do contrato; outra coisa é MSG-09 (US-002-1-07). */
-export function validateLocationType(
-  raw: string,
-  labels: Readonly<Record<LocationKind, string>>,
-): RuleResult<LocationKind> {
-  const answer = normalize(raw);
-  const found = LOCATION_KINDS.find(kind => answer === normalize(labels[kind]) || answer === normalize(kind));
-
-  return found ? { value: found } : { code: 'MSG-09' };
-}
-
 /** Valor da localização: não vazio (MSG-10) e até 100 caracteres. */
 export function validateLocationValue(raw: string): RuleResult<string> {
   const text = raw.trim();

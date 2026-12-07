@@ -1,136 +1,240 @@
-<fieldset class="targets__card" data-testid="reference-weight">
-  <legend class="targets__label">Peso de referência (kg)</legend>
-  @if (!editable()) {
-    <p class="targets__value" data-testid="reference-value">
-      {{ referenceText() }}
-    </p>
-  } @else if (weightOptions().length > 0) {
-    <div class="targets__options">
-      @for (option of weightOptions(); track option.id) {
-        <label class="targets__option">
-          <input
-            type="radio"
-            name="reference-weight"
-            class="targets__checkbox"
-            [checked]="referenceKind() === option.id"
-            [disabled]="!connectivity.online()"
-            [attr.data-reference]="option.id"
-            (change)="chooseReference(option.id)"
-          />
-          <span class="targets__option-text">{{ option.text }}</span>
-        </label>
+@if (layout() === 'cards' && editable()) {
+  <div class="targets__form" data-testid="targets-form">
+    @if (showWeightInput()) {
+      <app-field-card
+        label="Peso do paciente"
+        inputId="targets-weight"
+        unit="kg"
+        inputMode="decimal"
+        placeholder="Ex.: 62,5"
+        caption="Também entra na Avaliação clínica."
+        [value]="manualWeight()"
+        (valueChange)="setManualWeightValue($event)"
+      />
+    } @else if (weightOptions().length > 1) {
+      <app-field-card
+        label="Peso de referência"
+        inputId="targets-reference"
+        placeholder="Selecione o peso"
+        [options]="weightOptionTexts()"
+        [value]="selectedReferenceText()"
+        (valueChange)="pickReference($event)"
+      />
+    }
+    @if (reference() !== null) {
+      @if (calorimetry() !== null) {
+        <app-field-card
+          label="Fórmula"
+          inputId="targets-formula"
+          placeholder="Selecione a fórmula"
+          [options]="formulaTexts()"
+          [value]="formulaLabels[formula()]"
+          (valueChange)="pickFormula($event)"
+        />
       }
-    </div>
-  } @else if (!weightsFailed()) {
-    <p class="targets__help" data-testid="weights-missing">
-      {{ weightsMissingHint }}
-    </p>
-  }
-  @if (weightsFailed()) {
-    <p class="targets__help" role="status" data-testid="weights-failed">
-      {{ weightsFailedHint }}
-    </p>
-  } @else {
-    <p class="targets__help">Usado nas metas por kg.</p>
-  }
-</fieldset>
-<fieldset class="targets__card" data-testid="targets">
-  <legend class="targets__label">Metas nutricionais</legend>
-  @if (editable() && reference() !== null) {
-    @if (calorimetry() !== null) {
-      <div class="targets__options" data-testid="formula-options">
-        @for (f of formulaOptions; track f) {
+      <div class="targets__pair">
+        @if (formula() === 'indirect-calorimetry' && calorimetry() !== null) {
+          <app-field-card
+            label="Percentual da calorimetria"
+            inputId="targets-percent"
+            unit="%"
+            inputMode="decimal"
+            placeholder="Ex.: 100"
+            [value]="percent()"
+            (valueChange)="setFactorValue('percent', $event)"
+          />
+        } @else {
+          <app-field-card
+            label="Meta calórica"
+            inputId="targets-kcal"
+            unit="kcal/kg"
+            inputMode="decimal"
+            placeholder="Ex.: 25"
+            [caption]="
+              shownTargets()
+                ? 'Meta: ' +
+                  formatNumber(shownTargets()?.kcalPerDay ?? 0) +
+                  ' kcal/dia'
+                : ''
+            "
+            [value]="kcalFactor()"
+            (valueChange)="setFactorValue('kcal', $event)"
+          />
+        }
+        <app-field-card
+          label="Meta proteica"
+          inputId="targets-protein"
+          unit="g/kg"
+          inputMode="decimal"
+          placeholder="Ex.: 1,5"
+          [caption]="
+            shownTargets()
+              ? 'Meta: ' +
+                formatNumber(shownTargets()?.proteinPerDay ?? 0, 0, 1) +
+                ' g/dia'
+              : ''
+          "
+          [error]="draft().error ?? ''"
+          [value]="proteinFactor()"
+          (valueChange)="setFactorValue('protein', $event)"
+        />
+      </div>
+    } @else if (!showWeightInput()) {
+      <p class="targets__help" data-testid="weights-missing">
+        {{ weightsMissingHint }}
+      </p>
+    }
+  </div>
+} @else {
+  <fieldset class="targets__card" data-testid="reference-weight">
+    <legend class="targets__label">Peso de referência (kg)</legend>
+    @if (!editable()) {
+      <p class="targets__value" data-testid="reference-value">
+        {{ referenceText() }}
+      </p>
+    } @else if (weightOptions().length > 0) {
+      <div class="targets__options">
+        @for (option of weightOptions(); track option.id) {
           <label class="targets__option">
             <input
               type="radio"
-              name="formula"
+              name="reference-weight"
               class="targets__checkbox"
-              [checked]="formula() === f"
+              [checked]="referenceKind() === option.id"
               [disabled]="!connectivity.online()"
-              [attr.data-formula]="f"
-              (change)="chooseFormula(f)"
+              [attr.data-reference]="option.id"
+              (change)="chooseReference(option.id)"
             />
-            <span class="targets__option-text">{{ formulaLabels[f] }}</span>
+            <span class="targets__option-text">{{ option.text }}</span>
           </label>
         }
       </div>
-    }
-    @if (calorimetryFailed()) {
-      <p class="targets__help" role="status" data-testid="calorimetry-failed">
-        {{ calorimetryFailedHint }}
+    } @else if (showWeightInput()) {
+      <label class="targets__field">
+        <span class="targets__help"
+          >Informe o peso do paciente (kg). Ele também entra na Avaliação
+          clínica.</span
+        >
+        <input
+          class="targets__input"
+          inputmode="decimal"
+          data-testid="manual-weight"
+          [value]="manualWeight()"
+          [disabled]="!connectivity.online()"
+          (input)="setManualWeight($event)"
+        />
+      </label>
+    } @else if (!weightsFailed()) {
+      <p class="targets__help" data-testid="weights-missing">
+        {{ weightsMissingHint }}
       </p>
     }
-    @if (formula() === 'indirect-calorimetry' && calorimetry() !== null) {
-      <label class="targets__field">
-        <span class="targets__help">Percentual da calorimetria (%)</span>
-        <input
-          class="targets__input"
-          inputmode="decimal"
-          data-input="percent"
-          [value]="percent()"
-          [disabled]="!connectivity.online()"
-          (input)="setFactor('percent', $event)"
-        />
-      </label>
+    @if (weightsFailed()) {
+      <p class="targets__help" role="status" data-testid="weights-failed">
+        {{ weightsFailedHint }}
+      </p>
     } @else {
+      <p class="targets__help">Usado nas metas por kg.</p>
+    }
+  </fieldset>
+  <fieldset class="targets__card" data-testid="targets">
+    <legend class="targets__label">Metas nutricionais</legend>
+    @if (editable() && reference() !== null) {
+      @if (calorimetry() !== null) {
+        <div class="targets__options" data-testid="formula-options">
+          @for (f of formulaOptions; track f) {
+            <label class="targets__option">
+              <input
+                type="radio"
+                name="formula"
+                class="targets__checkbox"
+                [checked]="formula() === f"
+                [disabled]="!connectivity.online()"
+                [attr.data-formula]="f"
+                (change)="chooseFormula(f)"
+              />
+              <span class="targets__option-text">{{ formulaLabels[f] }}</span>
+            </label>
+          }
+        </div>
+      }
+      @if (calorimetryFailed()) {
+        <p class="targets__help" role="status" data-testid="calorimetry-failed">
+          {{ calorimetryFailedHint }}
+        </p>
+      }
+      @if (formula() === 'indirect-calorimetry' && calorimetry() !== null) {
+        <label class="targets__field">
+          <span class="targets__help">Percentual da calorimetria (%)</span>
+          <input
+            class="targets__input"
+            inputmode="decimal"
+            data-input="percent"
+            [value]="percent()"
+            [disabled]="!connectivity.online()"
+            (input)="setFactor('percent', $event)"
+          />
+        </label>
+      } @else {
+        <label class="targets__field">
+          <span class="targets__help">Calorias (kcal/kg)</span>
+          <input
+            class="targets__input"
+            inputmode="decimal"
+            data-input="kcal"
+            [value]="kcalFactor()"
+            [disabled]="!connectivity.online()"
+            (input)="setFactor('kcal', $event)"
+          />
+        </label>
+      }
       <label class="targets__field">
-        <span class="targets__help">Calorias (kcal/kg)</span>
+        <span class="targets__help">Proteína (g/kg)</span>
         <input
           class="targets__input"
           inputmode="decimal"
-          data-input="kcal"
-          [value]="kcalFactor()"
+          data-input="protein"
+          [value]="proteinFactor()"
           [disabled]="!connectivity.online()"
-          (input)="setFactor('kcal', $event)"
+          (input)="setFactor('protein', $event)"
         />
       </label>
     }
-    <label class="targets__field">
-      <span class="targets__help">Proteína (g/kg)</span>
-      <input
-        class="targets__input"
-        inputmode="decimal"
-        data-input="protein"
-        [value]="proteinFactor()"
-        [disabled]="!connectivity.online()"
-        (input)="setFactor('protein', $event)"
-      />
-    </label>
-  }
-  @if (draft().error !== null && editable()) {
-    <p class="targets__help" role="alert" data-testid="targets-error">
-      {{ draft().error }}
-    </p>
-  }
-  @if (shownTargets(); as t) {
-    <p class="targets__value" data-testid="target-kcal">
-      Meta calórica: {{ formatNumber(t.kcalPerDay) }} kcal/dia ({{
-        formatNumber(t.kcalPerKg)
-      }}
-      kcal/kg)
-    </p>
-    <p class="targets__value" data-testid="target-protein">
-      Meta proteica: {{ formatNumber(t.proteinPerDay, 0, 1) }} g/dia ({{
-        formatNumber(t.proteinPerKg)
-      }}
-      g/kg)
-    </p>
-    <p class="targets__help" data-testid="target-basis">
-      Base: {{ referenceWeightLabel(t.referenceWeight) }}.
-      @if (t.calorimetry; as c) {
-        {{ formatNumber(c.percent) }}% de {{ formatNumber(c.kcal) }} kcal/dia
-        (calorimetria indireta).
-      } @else {
-        {{ formulaLabels[t.formula] }}.
-      }
-    </p>
-  } @else if (draft().error === null) {
-    <p class="targets__help" data-testid="targets-empty">
-      @if (editable()) {
-        {{ noReferenceHint }}
-      } @else {
-        Sem metas definidas.
-      }
-    </p>
-  }
-</fieldset>
+    @if (draft().error !== null && editable()) {
+      <p class="targets__help" role="alert" data-testid="targets-error">
+        {{ draft().error }}
+      </p>
+    }
+    @if (shownTargets(); as t) {
+      <p class="targets__value" data-testid="target-kcal">
+        Meta calórica: {{ formatNumber(t.kcalPerDay) }} kcal/dia ({{
+          formatNumber(t.kcalPerKg)
+        }}
+        kcal/kg)
+      </p>
+      <p class="targets__value" data-testid="target-protein">
+        Meta proteica: {{ formatNumber(t.proteinPerDay, 0, 1) }} g/dia ({{
+          formatNumber(t.proteinPerKg)
+        }}
+        g/kg)
+      </p>
+      <p class="targets__help" data-testid="target-basis">
+        Base: {{ referenceWeightLabel(t.referenceWeight) }}.
+        @if (t.calorimetry; as c) {
+          {{ formatNumber(c.percent) }}% de {{ formatNumber(c.kcal) }} kcal/dia
+          (calorimetria indireta).
+        } @else {
+          {{ formulaLabels[t.formula] }}.
+        }
+      </p>
+    } @else if (draft().error === null) {
+      <p class="targets__help" data-testid="targets-empty">
+        @if (editable()) {
+          {{ noReferenceHint }}
+        } @else {
+          Sem metas definidas.
+        }
+      </p>
+    }
+  </fieldset>
+}

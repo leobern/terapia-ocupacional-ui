@@ -113,3 +113,7 @@
 .hospital-links__status--revoked {
   color: tokens.c(content-4);
 }
+
+.hospital-links__cta {
+  display: inline-flex;
+}

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 
 import { FieldCardComponent } from '../../../shared/components/field-card/field-card.component';
 import { AiAssistantService } from '../../../shared/services/ai-assistant.service';
@@ -67,6 +67,14 @@ export class NutritionalFunctionalEditorComponent {
   private readonly assessment = signal<NutritionFunctionalAssessment | null>(null);
   /** Valores em edição (começam da avaliação carregada); campo ausente = vazio. */
   private readonly draft = signal<Partial<Record<AssessmentFieldId, string>>>({});
+  private readonly edited = signal(false);
+  private readonly canSave = computed(
+    () =>
+      this.edited() &&
+      Object.entries(this.draft()).some(
+        ([id, value]) => value.trim() !== '' && id !== 'energyExpenditure' && id !== 'energySource',
+      ),
+  );
   private weightKg: number | null = null;
   private readonly source = inject(AssessmentSource);
   private readonly writer = inject(AssessmentWriter);
@@ -89,8 +97,9 @@ export class NutritionalFunctionalEditorComponent {
       }
     });
     effect(onCleanup => {
-      const actions = signal<readonly EditorAction[]>([
-        { id: 'save', label: 'Salvar', primary: true },
+      // O atalho verde só aparece depois de informar ao menos um campo (Thiago, 2026-12-07).
+      const actions = computed<readonly EditorAction[]>(() => [
+        ...(this.canSave() ? [{ finish: true, id: 'save', label: 'Salvar avaliação' }] : []),
         { id: 'cancel', label: 'Cancelar' },
       ]);
 
@@ -115,6 +124,7 @@ export class NutritionalFunctionalEditorComponent {
   }
 
   protected edit(id: AssessmentFieldId, value: string): void {
+    this.edited.set(true);
     this.draft.update(current => ({ ...current, [id]: value }));
   }
 

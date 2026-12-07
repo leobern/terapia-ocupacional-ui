@@ -106,16 +106,23 @@
             class="bottom-sheet__shortcut"
             [label]="shortcut.label"
             [primary]="shortcut.primary ?? false"
+            [finish]="shortcut.finish ?? false"
             (click)="onShortcut(shortcut)"
           />
         }
         @if (hint()) {
-          <span
-            class="bottom-sheet__hint"
-            [class.bottom-sheet__hint--visible]="hintVisible()"
-            [class.bottom-sheet__hint--center]="hintCentered()"
-            >{{ hint() }}</span
+          <!-- A legenda não reserva espaço enquanto oculta: a linha cresce (e os atalhos sobem) só quando ela aparece. -->
+          <div
+            class="bottom-sheet__hint-row"
+            [class.bottom-sheet__hint-row--visible]="hintVisible()"
           >
+            <span
+              class="bottom-sheet__hint"
+              [class.bottom-sheet__hint--visible]="hintVisible()"
+              [class.bottom-sheet__hint--center]="hintCentered()"
+              >{{ hint() }}</span
+            >
+          </div>
         }
       </div>
     }

@@ -6,6 +6,8 @@ export interface EditorAction {
   readonly label: string;
   /** Ação principal do cadastro (ex.: "Salvar"): chip preenchido; as demais são o chip outline. */
   readonly primary?: boolean;
+  /** Finalizar cadastro (chip verde com ✓, último da linha, na extrema direita), ex.: "Salvar paciente". */
+  readonly finish?: boolean;
 }
 
 /** O que o rodapé do painel precisa saber do editor aberto. */

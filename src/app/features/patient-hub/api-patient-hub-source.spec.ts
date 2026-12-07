@@ -64,9 +64,12 @@ describe('ApiPatientHubSource', () => {
     expect(await result).toEqual({
       bed: '12',
       birthDate: '1980-02-03',
+      fullName: 'Fulana de Tal',
       id: '42',
+      medicalRecordNumber: null,
       name: 'Fulana de Tal',
       responsibleDoctor: null,
+      sex: null,
       therapy: null,
       therapyStartDate: '2026-11-10',
       ward: 'Ala 2',
@@ -135,5 +138,12 @@ describe('toHubProfile', () => {
 
     expect(toHubProfile(base).ward).toBe('');
     expect(toHubProfile({ ...base, internacao: { unit: 'UTI', ward: ' ' } }).ward).toBe('UTI');
+  });
+
+  it('sem nome nem nascimento (nada é obrigatório): chama pelo leito e o nascimento fica nulo', () => {
+    const profile = toHubProfile({ birthDate: null, fullName: null, id: 2, internacao: { bedNumber: '12' } });
+
+    expect(profile.name).toBe('Paciente do leito 12');
+    expect(profile.birthDate).toBeNull();
   });
 });

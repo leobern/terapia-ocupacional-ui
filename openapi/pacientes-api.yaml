@@ -249,6 +249,55 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+    put:
+      operationId: updatePaciente
+      x-implemented: true
+      summary: Edita ou insere dados da identificação do paciente (atualização parcial)
+      description: >
+        Lápis do card do paciente (Thiago, 2026-12-07). Só o que vier preenchido muda; campo nulo ou
+        em branco mantém o valor atual. Mesmas validações do cadastro: nome acima de 150 caracteres
+        (MSG-05), nascimento inválido ou futuro (MSG-02), sexo inválido (MSG-03) e SAME já usado por
+        outro paciente do hospital (409). Mesma regra de acesso de getPaciente.
+      parameters:
+        - name: pacienteId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePacienteRequest"
+      responses:
+        "200":
+          description: Paciente atualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Paciente"
+        "401":
+          $ref: "#/components/responses/Error"
+        "404":
+          description: Paciente inexistente ou de hospital sem vínculo aprovado do profissional
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: SAME já cadastrado em outro paciente do hospital
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Campo inválido (MSG-02, MSG-03 ou MSG-05)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /api/v1/pacientes/{pacienteId}/diagnostico:
     get:
       operationId: getDiagnosticoPaciente
@@ -626,9 +675,23 @@ components:
         phone:
           type: string
           description: Telefone com DDD, 10 a 13 dígitos (MSG-22); aceita máscara
+    UpdatePacienteRequest:
+      type: object
+      properties:
+        fullName:
+          type: string
+          maxLength: 150
+        birthDate:
+          type: string
+          format: date
+        sex:
+          $ref: "#/components/schemas/Sex"
+        medicalRecordNumber:
+          type: string
+          maxLength: 30
     CreatePacienteRequest:
       type: object
-      required: [hospitalId, fullName, birthDate, sex, responsibleDoctorId]
+      required: [hospitalId]
       properties:
         hospitalId:
           type: integer
@@ -638,29 +701,33 @@ components:
           type: integer
           format: int64
           description: >
-            Médico responsável (quem atendeu o paciente primeiro), obrigatório. Id de um item de
+            Médico responsável (quem atendeu o paciente primeiro), opcional. Id de um item de
             GET /api/v1/medicos (médico da plataforma ou contato externo criado em POST /api/v1/medicos).
-            Ausente ou inexistente gera MSG-23.
+            Inexistente gera MSG-23.
         fullName:
           type: string
           maxLength: 150
-          description: Não vazio (MSG-01); acima de 150 caracteres gera MSG-05
+          description: Opcional (jornada do médico, 2026-12-07); acima de 150 caracteres gera MSG-05
         birthDate:
           type: string
           format: date
-          description: Data válida, não futura (MSG-02)
+          description: Opcional; se informada, data válida e não futura (MSG-02)
         sex:
-          $ref: "#/components/schemas/Sex"
+          allOf:
+            - $ref: "#/components/schemas/Sex"
+          nullable: true
         medicalRecordNumber:
           type: string
           maxLength: 30
           description: SAME, opcional, sem formato fixo
     Paciente:
       type: object
-      required: [id, hospitalId, fullName, birthDate, sex, createdAt, responsibleDoctor]
+      required: [id, hospitalId, createdAt]
       properties:
         responsibleDoctor:
-          $ref: "#/components/schemas/MedicoContato"
+          allOf:
+            - $ref: "#/components/schemas/MedicoContato"
+          nullable: true
         id:
           type: integer
           format: int64
@@ -669,11 +736,15 @@ components:
           format: int64
         fullName:
           type: string
+          nullable: true
         birthDate:
           type: string
           format: date
+          nullable: true
         sex:
-          $ref: "#/components/schemas/Sex"
+          allOf:
+            - $ref: "#/components/schemas/Sex"
+          nullable: true
         medicalRecordNumber:
           type: string
           nullable: true
@@ -722,18 +793,22 @@ components:
             $ref: "#/components/schemas/CensoPaciente"
     CensoPaciente:
       type: object
-      required: [id, fullName, birthDate, sex, internacaoId]
+      required: [id, internacaoId]
       properties:
         id:
           type: integer
           format: int64
         fullName:
           type: string
+          nullable: true
         birthDate:
           type: string
           format: date
+          nullable: true
         sex:
-          $ref: "#/components/schemas/Sex"
+          allOf:
+            - $ref: "#/components/schemas/Sex"
+          nullable: true
         medicalRecordNumber:
           type: string
           nullable: true
@@ -770,15 +845,20 @@ components:
             protein:
               type: integer
               nullable: true
+        therapy:
+          type: string
+          nullable: true
+          enum: [VO, NE, NP, MISTA, null]
+          description: Via do plano nutricional vigente (MISTA quando há mais de uma). Nula sem plano.
     PacienteDetalhe:
       type: object
-      required: [id, hospitalId, fullName, birthDate, sex, createdAt]
+      required: [id, hospitalId, createdAt]
       properties:
         responsibleDoctor:
           allOf:
             - $ref: "#/components/schemas/MedicoContato"
           nullable: true
-          description: Nulo só nos pacientes anteriores à obrigatoriedade do médico responsável
+          description: Nulo quando o médico responsável não foi informado
         id:
           type: integer
           format: int64
@@ -787,11 +867,15 @@ components:
           format: int64
         fullName:
           type: string
+          nullable: true
         birthDate:
           type: string
           format: date
+          nullable: true
         sex:
-          $ref: "#/components/schemas/Sex"
+          allOf:
+            - $ref: "#/components/schemas/Sex"
+          nullable: true
         medicalRecordNumber:
           type: string
           nullable: true

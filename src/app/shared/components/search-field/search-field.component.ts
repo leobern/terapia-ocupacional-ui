@@ -13,7 +13,7 @@ import { PhIconComponent } from '../../icons/ph-icon/ph-icon.component';
   selector: 'app-search-field',
   styleUrl: './search-field.component.scss',
   template: `
-    <label class="search-field">
+    <label class="search-field" [class.search-field--form]="variant() === 'form'">
       <ph-icon name="magnifying-glass" [size]="20" />
       <input
         type="search"
@@ -29,6 +29,8 @@ import { PhIconComponent } from '../../icons/ph-icon/ph-icon.component';
 export class SearchFieldComponent {
   readonly placeholder = input.required<string>();
   readonly ariaLabel = input('');
+  /** `form`: no padrão dos campos de formulário (48px, raio 16, fonte dos inputs), em largura total. */
+  readonly variant = input<'default' | 'form'>('default');
   readonly value = model('');
 
   protected onInput(event: Event): void {
