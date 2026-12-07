@@ -246,21 +246,11 @@ describe('NotificationsComponent', () => {
       expect(store.dispatch).toHaveBeenCalledWith(NotificationsActions.answerStarted({ notificationId: 2 }));
     });
 
-    it('notificações não lidas exibidas são marcadas como lidas; já lidas não disparam marcação', async () => {
+    it('visualizar a lista não marca nenhuma notificação como lida (o selo só some ao concluir)', async () => {
       await configureStore({
         pendingItems: [notification(1), notification(2, { read: true }), notification(3)],
         status: 'success',
       });
-      const dispatch = jasmine.createSpy('dispatch');
-
-      store.dispatch = dispatch;
-      createComponent();
-
-      expect(dispatch).toHaveBeenCalledWith(NotificationsActions.markAsReadRequested({ notificationIds: [1, 3] }));
-    });
-
-    it('com tudo lido não dispara nenhuma marcação', async () => {
-      await configureStore({ pendingItems: [notification(1, { read: true })], status: 'success' });
       const dispatch = jasmine.createSpy('dispatch');
 
       store.dispatch = dispatch;
@@ -585,7 +575,9 @@ describe('NotificationsComponent', () => {
       expect(cards[0].querySelector('.card-notify__patient')).toBeNull();
 
       expect(cards[0].textContent).toContain('Texto approved do hospital');
-      expect(fixture.componentInstance.isParticipant(link(1, 'approved'))).toBeFalse();
+      // Aviso de leitura: sem resposta, mas o ✓ do card o conclui.
+      expect(fixture.componentInstance.isParticipant(link(1, 'approved'))).toBeTrue();
+      expect(cards[0].querySelector('app-icon-button[ariaLabel="Resolver"], [aria-label="Resolver"]')).not.toBeNull();
     });
 
     it('aprovado: seleciona o hospital e abre o Painel (Home)', async () => {
@@ -620,7 +612,7 @@ describe('NotificationsComponent', () => {
       const cards = await openCards([bare as unknown as Notification]);
 
       expect(cards[0].querySelector('.card-notify__name')?.textContent?.trim()).toBe('');
-      expect(fixture.componentInstance.isParticipant(bare as unknown as Notification)).toBeFalse();
+      expect(fixture.componentInstance.isParticipant(bare as unknown as Notification)).toBeTrue();
 
       (cards[0].querySelector('article') as HTMLElement).click();
       await fixture.whenStable();

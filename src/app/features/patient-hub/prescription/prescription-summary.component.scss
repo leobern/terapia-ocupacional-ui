@@ -19,6 +19,13 @@
   @include typography.title-md;
 }
 
+// Título da via (ex.: "NP · Nutrição parenteral"): 16px acima, 8px à esquerda e 8px até o card (Thiago, 2026-12-07);
+// o espaço até o card é o gap de 8px da seção, por isso sem padding embaixo.
+.rx-summary__route {
+  margin: 0;
+  padding: tokens.$space-16 0 0 tokens.$space-8;
+}
+
 // Médico que prescreveu e quando (Figma 4784:32504).
 .rx-summary__author {
   display: flex;
@@ -63,7 +70,8 @@
   background: tokens.c(surface-2);
 
   &:first-child,
-  &:last-child:nth-child(odd) {
+  &:last-child:nth-child(odd),
+  &--wide {
     grid-column: 1 / -1;
   }
 
