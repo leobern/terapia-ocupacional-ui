@@ -1,7 +1,8 @@
 import { computed, inject, Injectable, type Signal, signal } from '@angular/core';
 
-import { recognizeAction, resolveAction } from './assistant-action-router';
+import { hasRegistrationData, recognizeAction, resolveAction } from './assistant-action-router';
 import { AssistantConversationService } from './assistant-conversation.service';
+import { AssistantEditorController } from './assistant-editor-controller.service';
 import {
   ASSISTANT_QUERY_RESOLVERS,
   type AssistantAnswer,
@@ -81,6 +82,7 @@ export class AiAssistantService {
   private readonly screenActions = inject(ScreenActionsService);
   private readonly connectivity = inject(ConnectivityService);
   private readonly flow = inject(AssistantConversationService);
+  private readonly editor = inject(AssistantEditorController);
   private lastCommand: ScreenCommand | null = null;
   private readonly resolvers = inject(ASSISTANT_QUERY_RESOLVERS);
   private readonly conversationSignal = signal<AssistantConversation | null>(null);
@@ -142,6 +144,10 @@ export class AiAssistantService {
       // O pedido já traz a resposta da primeira pergunta (ex.: o leito): responde-a sem perguntar de novo.
       if (action.conversation?.seedFromMessage) {
         this.flow.answer(action.conversation.seedFromMessage(question), question);
+      }
+      // Cadastro com editor próprio: a mesma frase preenche os campos quando ele nascer (FR-020). Nada é salvo.
+      if (action.editor && hasRegistrationData(question)) {
+        this.editor.queue(question);
       }
 
       return;
@@ -242,6 +248,7 @@ export class AiAssistantService {
   }
 
   closePanel(): void {
+    this.editor.discardQueued();
     this.contentDirtySignal.set(false);
     this.requestId++;
     this.flow.reset();
@@ -306,6 +313,7 @@ export class AiAssistantService {
   }
 
   private show(view: AssistantView, action: ScreenAction | null): void {
+    this.editor.discardQueued();
     this.viewSignal.set(view);
     this.activeActionSignal.set(action);
     if (!this.isOpenSignal()) {

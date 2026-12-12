@@ -4,6 +4,7 @@ import { createBdd } from 'playwright-bdd';
 const { Given, When, Then } = createBdd();
 
 const saved: string[] = [];
+const received: string[] = [];
 
 /** Token só com o formato de um JWT: o app lê o perfil dele; quem autoriza é o backend (aqui, simulado). */
 function fakeToken(): string {
@@ -14,8 +15,9 @@ function fakeToken(): string {
 
 const field = (page: Page, label: string): Locator => page.getByRole('textbox', { exact: true, name: label });
 
-Given('que estou com o cadastro de paciente aberto', async ({ page }) => {
+async function openPatientList(page: Page): Promise<void> {
   saved.length = 0;
+  received.length = 0;
   await page.addInitScript(token => {
     localStorage.setItem('session.accessToken', token);
     localStorage.setItem('session.refreshToken', token);
@@ -27,6 +29,11 @@ Given('que estou com o cadastro de paciente aberto', async ({ page }) => {
     }
   });
   await page.goto('patients');
+  await expect(page.getByRole('heading', { name: 'Pacientes' }).first()).toBeVisible();
+}
+
+Given('que estou com o cadastro de paciente aberto', async ({ page }) => {
+  await openPatientList(page);
   await page.getByRole('button', { name: 'Cadastrar paciente' }).first().click();
   await expect(field(page, 'Nome completo')).toBeVisible();
 });
@@ -55,6 +62,34 @@ When('eu envio a mensagem {string}', async ({ page }, text: string) => {
 
   await composer.fill(text);
   await composer.press('Enter');
+});
+
+Given('que estou na lista de pacientes', async ({ page }) => {
+  await openPatientList(page);
+});
+
+Given(
+  'que a IA responde ao chat com o nome {string} e o leito {string}',
+  async ({ page }, fullName: string, bedNumber: string) => {
+    await page.route('**/api/v1/assistente/preenchimentos', route => {
+      received.push((route.request().postDataJSON() as { texto: string }).texto);
+
+      return route.fulfill({ json: { avisos: [], valores: { bedNumber, fullName }, versao: '1' } });
+    });
+  },
+);
+
+When('eu peço no chat {string}', async ({ page }, text: string) => {
+  // no celular o primeiro é o logo do menu fechado; o último é o que está à vista nos dois tamanhos
+  await page.getByRole('button', { name: 'Abrir assistente de IA' }).last().click();
+  const composer = page.getByRole('textbox', { name: 'Escreva a sua mensagem' });
+
+  await composer.fill(text);
+  await composer.press('Enter');
+});
+
+Then('a IA recebeu o texto {string}', ({}, text: string) => {
+  expect(received).toEqual([text]);
 });
 
 When('eu aceito o valor da IA', async ({ page }) => {

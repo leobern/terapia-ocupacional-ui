@@ -31,3 +31,12 @@ Funcionalidade: Ditar o cadastro do paciente
     Quando eu envio a mensagem "leito 14"
     Então vejo o aviso de que a IA não conseguiu preencher
     E o campo "Nome completo" mostra "Ana"
+
+  Cenário: Pedir o cadastro pelo chat abre a tela preenchida, sem salvar
+    Dado que estou na lista de pacientes
+    E que a IA responde ao chat com o nome "João" e o leito "3"
+    Quando eu peço no chat "cadastrar o paciente João, leito 3"
+    Então o campo "Nome completo" mostra "João"
+    E o campo "Leito" mostra "3"
+    E a IA recebeu o texto "cadastrar o paciente João, leito 3"
+    E nenhum paciente foi salvo

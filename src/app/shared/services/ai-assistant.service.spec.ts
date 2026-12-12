@@ -1,6 +1,8 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { AiAssistantService, COMMAND_TIMEOUT_MS } from './ai-assistant.service';
+import { AssistantEditorController, EDITOR_ASSIST_UNAVAILABLE_HINT } from './assistant-editor-controller.service';
 import { ASSISTANT_QUERY_RESOLVERS, type AssistantQueryResolver } from './assistant-query-resolver';
 import { ConnectivityService } from './connectivity.service';
 import { type ScreenAction, ScreenActionsService } from './screen-actions.service';
@@ -155,6 +157,103 @@ describe('AiAssistantService', () => {
       service.closePanel();
 
       expect([service.view(), service.activeAction()]).toEqual(['chat', null]);
+    });
+  });
+
+  describe('pedido de cadastro pelo chat (FR-020)', () => {
+    const editorAction: ScreenAction = {
+      editor: { component: class {}, description: '', title: 'Cadastrar paciente' },
+      id: 'register-patient',
+      label: 'Cadastrar paciente',
+    };
+    const phrase = 'cadastrar o paciente João, leito 3';
+    let screenActions: ScreenActionsService;
+    let editor: AssistantEditorController;
+    let send: jasmine.Spy;
+    const mount = (withSend = true): (() => void) =>
+      editor.attach({
+        actions: signal([]),
+        placeholder: 'M',
+        run: (): void => undefined,
+        ...(withSend ? { send } : {}),
+      });
+
+    beforeEach(() => {
+      screenActions = TestBed.inject(ScreenActionsService);
+      editor = TestBed.inject(AssistantEditorController);
+      send = jasmine.createSpy('send');
+      screenActions.register([editorAction]);
+    });
+
+    it('abre o cadastro e entrega a frase ao editor quando ele se registra, uma vez só', () => {
+      service.ask(phrase);
+
+      expect([service.view(), service.activeAction()]).toEqual(['editor', editorAction]);
+      expect(send).not.toHaveBeenCalled();
+      mount()();
+      mount();
+
+      expect(send).toHaveBeenCalledOnceWith(phrase);
+    });
+
+    it('pedido com ala abre o cadastro, mesmo em tela que trata comandos da IA', () => {
+      const handler = jasmine.createSpy('handler');
+
+      screenActions.registerCommandHandler(handler);
+      service.ask('cadastrar paciente Maria, ala 2, leito 14');
+      mount();
+
+      expect(handler).not.toHaveBeenCalled();
+      expect(send).toHaveBeenCalledOnceWith('cadastrar paciente Maria, ala 2, leito 14');
+    });
+
+    it('pedido sem dado nenhum só abre o cadastro', () => {
+      service.ask('Cadastrar um novo paciente.');
+      mount();
+
+      expect(service.view()).toBe('editor');
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it('frase ambígua não abre nem guarda nada', () => {
+      service.ask('cadastrar paciente e mover leito');
+      mount();
+
+      expect(service.view()).toBe('chat');
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it('tela sem a ação avisa que está indisponível e não guarda a frase', () => {
+      screenActions.register([]);
+      service.ask(phrase);
+      mount();
+
+      expect(service.view()).toBe('unavailable');
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it('fechar, voltar ou trocar de visão antes do editor descarta a frase', () => {
+      for (const leave of [
+        (): void => service.closePanel(),
+        (): void => service.back(),
+        (): void => service.openShortcuts(),
+      ]) {
+        service.ask(phrase);
+        leave();
+        mount()();
+      }
+
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it('editor que não recebe mensagem avisa, e a frase não vai para o próximo', () => {
+      service.ask(phrase);
+      mount(false);
+
+      expect(editor.hint()).toBe(EDITOR_ASSIST_UNAVAILABLE_HINT);
+      mount();
+
+      expect(send).not.toHaveBeenCalled();
     });
   });
 

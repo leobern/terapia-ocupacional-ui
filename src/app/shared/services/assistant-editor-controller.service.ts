@@ -1,4 +1,4 @@
-import { Injectable, type Signal, signal } from '@angular/core';
+import { Injectable, type Signal, signal, untracked } from '@angular/core';
 
 /** Ação do editor mostrada como chip acima do campo de mensagem (ex.: "Adicionar novo item", "Salvar"). */
 export interface EditorAction {
@@ -39,6 +39,8 @@ export class AssistantEditorController {
 
   private readonly activeSignal = signal<ActiveAssistantEditor | null>(null);
   private readonly hintSignal = signal<string | null>(null);
+  /** Frase do chat à espera do editor, que só nasce depois do texto de abertura do painel. */
+  private queued: string | null = null;
 
   constructor() {
     this.active = this.activeSignal.asReadonly();
@@ -49,6 +51,13 @@ export class AssistantEditorController {
   attach(editor: ActiveAssistantEditor): () => void {
     this.activeSignal.set(editor);
     this.hintSignal.set(null);
+    const queued = this.queued;
+
+    if (queued !== null) {
+      this.queued = null;
+      // `attach` roda no efeito do editor: sem `untracked`, o que o envio lê faria o efeito registrar tudo de novo.
+      untracked(() => this.message(queued));
+    }
 
     return (): void => {
       if (this.activeSignal() === editor) {
@@ -56,6 +65,15 @@ export class AssistantEditorController {
         this.hintSignal.set(null);
       }
     };
+  }
+
+  /** Guarda a frase para o próximo editor que se registrar. */
+  queue(message: string): void {
+    this.queued = message;
+  }
+
+  discardQueued(): void {
+    this.queued = null;
   }
 
   run(id: string): void {

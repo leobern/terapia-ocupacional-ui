@@ -15,11 +15,21 @@ export const LOCATION_ACTION_ID = 'change-location';
 const REGISTER_PATIENT = /\b(cadastr\w*|registr\w*|criar|adicionar|incluir)\b.*\bpaciente\b/;
 const MOVE_BED = /\b(mov\w+|trocar|transferir|mudar|mudanca|alterar)\b.*\bleito\b|\bmudar\b.*\b(coisa|aqui|algo)\b/;
 const CHANGE_LOCATION = /\b(unidade|ala)\b/;
+/** Verbo seguido do paciente ("cadastrar o paciente", "cadastre uma nova paciente"): a ordem é cadastrar. */
+const REGISTER_ORDER =
+  /\b(cadastrar|cadastre|cadastra|registrar|registre|registra|criar|crie|adicionar|adicione|incluir|inclua) ((o|a|um|uma|novo|nova) )*paciente\b/;
+/** O pedido inteiro, sem nenhum dado do paciente. */
+const REGISTER_ONLY = new RegExp(`^((quero|preciso|pode|vamos|por favor),? )*${REGISTER_ORDER.source}[ .!?]*$`);
 
 /** Ações conhecidas, em ordem de prioridade. Roteamento simples e substituível pelo motor de IA. */
 export const KNOWN_ASSISTANT_ACTIONS: readonly KnownAssistantAction[] = [
   { id: MOVE_BED_ACTION_ID, label: 'Movimentar leito', matches: m => MOVE_BED.test(m) },
-  { id: LOCATION_ACTION_ID, label: 'Alterar unidade/ala', matches: m => CHANGE_LOCATION.test(m) },
+  {
+    id: LOCATION_ACTION_ID,
+    label: 'Alterar unidade/ala',
+    // No pedido de cadastro, a ala e a unidade são dados do paciente.
+    matches: m => CHANGE_LOCATION.test(m) && !REGISTER_ORDER.test(m),
+  },
   { id: REGISTER_PATIENT_ACTION_ID, label: 'Cadastrar paciente', matches: m => REGISTER_PATIENT.test(m) },
 ];
 
@@ -33,6 +43,11 @@ export function recognizeAction(message: string): KnownAssistantAction | null {
   const found = KNOWN_ASSISTANT_ACTIONS.filter(action => action.matches(text));
 
   return found.length === 1 ? found[0] : null;
+}
+
+/** O pedido de cadastro traz algum dado além da própria ordem de cadastrar. */
+export function hasRegistrationData(message: string): boolean {
+  return !REGISTER_ONLY.test(normalize(message));
 }
 
 /** Ação a abrir: a registrada pela tela (mesma definição do atalho) ou um aviso de indisponível. */
