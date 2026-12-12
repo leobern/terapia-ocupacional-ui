@@ -48,7 +48,7 @@ export default defineConfig({
     },
     {
       command: 'npm run serve:production',
-      timeout: 60 * 1000,
+      timeout: 300 * 1000,
       reuseExistingServer: !process.env['PW_CI'],
       ignoreHTTPSErrors: true,
       port: 4200,
