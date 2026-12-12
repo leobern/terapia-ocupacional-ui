@@ -249,6 +249,8 @@ export class InputChatComponent {
     this.pendingSnapshot = null;
     const session = ++this.dictation;
 
+    this.warmUpEngine();
+
     try {
       const handle = await this.audioCapture.start(snapshot => this.onSnapshot(session, snapshot));
 
@@ -309,6 +311,21 @@ export class InputChatComponent {
 
   private dictates(): boolean {
     return this.dictate() && this.transcriber !== null;
+  }
+
+  /** O motor desliga quando ocioso: liga já, e as parciais esperam na fila até ele responder. */
+  private warmUpEngine(): void {
+    if (!this.dictates() || this.inFlight || !this.transcriber?.warmUp) {
+      return;
+    }
+
+    this.inFlight = this.transcriber
+      .warmUp()
+      .catch(() => undefined)
+      .finally(() => {
+        this.inFlight = null;
+        this.transcribePending();
+      });
   }
 
   private onSnapshot(session: number, snapshot: Blob): void {

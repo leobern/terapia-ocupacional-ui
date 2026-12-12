@@ -12,65 +12,32 @@ import {
 
 import { type AudioCaptureHandle, WAVEFORM_BAR_COUNT } from '../../../services/audio-capture.service';
 
-/** Altura mínima em px — a barra nunca some, mesmo em silêncio absoluto. */
-export const BAR_HEIGHT_MIN = 4;
+/** Altura em silêncio: um ponto. A barra nunca some. */
+export const BAR_HEIGHT_MIN = 2;
 /** Altura do grupo no Figma (nó 4054:3375) — teto da barra. */
 export const BAR_HEIGHT_MAX = 26;
-/** Suavização exponencial por barra: evita estroboscopia entre quadros. */
-const SMOOTHING = 0.35;
-/** RMS a partir do qual o ganho global satura. */
+/** Quantas amostras de volume cabem na linha do tempo. */
+export const HISTORY_BAR_COUNT = 48;
+/** RMS a partir do qual a barra chega ao teto. */
 const RMS_REFERENCE = 0.25;
-/** Teto de 30fps — metade do custo de 60fps, imperceptível em barras. */
-const FRAME_INTERVAL_MS = 1000 / 30;
 
-/** 6 grupos de 5 barras (research.md §3) — só para o template iterar. */
-export const WAVEFORM_GROUPS = [0, 1, 2, 3, 4, 5];
-export const WAVEFORM_BARS_PER_GROUP = [0, 1, 2, 3, 4];
+/** Uma barra nova a cada passo: é a velocidade com que a linha anda. */
+export const STEP_INTERVAL_MS = 100;
 
-/**
- * Núcleo da animação, isolado como função pura para ser verificável em ±1px
- * sem depender de `requestAnimationFrame` nem de layout (SC-005).
- *
- * `smoothed` é lido E escrito: é o estado que carrega a suavização exponencial
- * entre quadros.
- */
-export function computeBarHeights(raw: Float32Array, smoothed: Float32Array, out?: Float32Array): Float32Array {
-  // `out` opcional: o loop de animação passa um buffer de instância para não
-  // alocar 30 `Float32Array` por segundo — o mesmo motivo pelo qual
-  // `audio-capture.service` aloca `bins` uma única vez. Sem `out`, aloca (é o
-  // caminho dos testes, que comparam o retorno diretamente).
-  const heights = out ?? new Float32Array(raw.length);
+/** Só para o template iterar. */
+export const HISTORY_BARS = Array.from({ length: HISTORY_BAR_COUNT }, (_, index) => index);
 
+/** Altura da barra para um quadro de áudio: proporcional ao volume (RMS), entre o ponto e o teto. */
+export function computeLevelHeight(raw: Float32Array): number {
   let energy = 0;
 
   for (const amplitude of raw) {
     energy += amplitude * amplitude;
   }
 
-  // Ganho global: é ele que traduz "quanto mais barulho, mais vibração" — em
-  // silêncio as barras usam no máximo 25% da faixa útil; com voz alta, 100%
-  // (DS-component-input-chat FR-010).
-  const rms = Math.sqrt(energy / raw.length);
-  const gain = Math.min(Math.max(rms / RMS_REFERENCE, 0), 1);
-  const span = BAR_HEIGHT_MAX - BAR_HEIGHT_MIN;
+  const level = Math.min(Math.sqrt(energy / raw.length) / RMS_REFERENCE, 1);
 
-  for (let band = 0; band < raw.length; band += 1) {
-    smoothed[band] = SMOOTHING * raw[band] + (1 - SMOOTHING) * smoothed[band];
-    heights[band] = BAR_HEIGHT_MIN + span * smoothed[band] * (0.25 + 0.75 * gain);
-  }
-
-  return heights;
-}
-
-/**
- * Espelha as bandas a partir do centro do conjunto: a banda 0 (graves, onde a
- * voz tem mais energia) fica no meio e as agudas nas pontas. Sem isso, um lado
- * do desenho ficaria praticamente parado.
- */
-function mirroredIndex(band: number): number {
-  const half = WAVEFORM_BAR_COUNT / 2;
-
-  return band % 2 === 0 ? half + Math.floor(band / 2) : half - 1 - Math.floor(band / 2);
+  return BAR_HEIGHT_MIN + (BAR_HEIGHT_MAX - BAR_HEIGHT_MIN) * level;
 }
 
 function prefersReducedMotion(): boolean {
@@ -78,7 +45,8 @@ function prefersReducedMotion(): boolean {
 }
 
 /**
- * As 30 barras do modo áudio, reagindo à amplitude captada.
+ * Linha do tempo do volume captado, como no ditado: a amostra nova entra à direita e as anteriores andam para a
+ * esquerda; silêncio é uma fileira de pontos, voz faz as barras crescerem.
  *
  * Vive num componente separado porque tem ciclo de vida próprio
  * (`requestAnimationFrame`, cleanup) e é a única parte cujo teste depende de
@@ -97,16 +65,13 @@ function prefersReducedMotion(): boolean {
 export class InputChatWaveformComponent {
   readonly handle = input<AudioCaptureHandle | null>(null);
 
-  protected readonly groups = WAVEFORM_GROUPS;
-  protected readonly barsPerGroup = WAVEFORM_BARS_PER_GROUP;
+  protected readonly slots = HISTORY_BARS;
 
   private readonly bars = viewChildren<ElementRef<HTMLElement>>('bar');
   private readonly zone = inject(NgZone);
 
   private readonly raw = new Float32Array(WAVEFORM_BAR_COUNT);
-  private readonly smoothed = new Float32Array(WAVEFORM_BAR_COUNT);
-  // Buffer de saída reusado a cada quadro — ver nota em `computeBarHeights`.
-  private readonly heights = new Float32Array(WAVEFORM_BAR_COUNT);
+  private readonly history = new Float32Array(HISTORY_BAR_COUNT).fill(BAR_HEIGHT_MIN);
 
   private frameId: number | null = null;
   private lastFrameAt = 0;
@@ -118,6 +83,7 @@ export class InputChatWaveformComponent {
       const handle = this.handle();
 
       this.stopLoop();
+      this.history.fill(BAR_HEIGHT_MIN);
 
       // Sob `prefers-reduced-motion`, NENHUM loop roda e nenhum keyframe fica
       // ativo — regra dura (FR-013), não degradação parcial. O CSS fixa as
@@ -132,9 +98,9 @@ export class InputChatWaveformComponent {
     const tick = (now: number): void => {
       this.frameId = requestAnimationFrame(tick);
 
-      // Throttle a 30fps e pausa quando a aba não está visível (FR-011) — sem
+      // Um passo por STEP_INTERVAL_MS e pausa quando a aba não está visível (FR-011) — sem
       // isto o loop consumiria bateria com o componente fora de vista.
-      if (now - this.lastFrameAt < FRAME_INTERVAL_MS || document.visibilityState !== 'visible') {
+      if (now - this.lastFrameAt < STEP_INTERVAL_MS || document.visibilityState !== 'visible') {
         return;
       }
       this.lastFrameAt = now;
@@ -161,15 +127,12 @@ export class InputChatWaveformComponent {
   }
 
   private paint(): void {
-    const bars = this.bars();
-    const heights = computeBarHeights(this.raw, this.smoothed, this.heights);
+    this.history.copyWithin(0, 1);
+    this.history[HISTORY_BAR_COUNT - 1] = computeLevelHeight(this.raw);
 
-    for (let band = 0; band < WAVEFORM_BAR_COUNT; band += 1) {
-      const bar = bars[mirroredIndex(band)];
-
-      // Só `transform` — nunca `height`: mantém a animação no compositor, sem
-      // layout nem paint por quadro.
-      bar?.nativeElement.style.setProperty('transform', `scaleY(${heights[band] / BAR_HEIGHT_MAX})`);
-    }
+    this.bars().forEach((bar, index) => {
+      // Só `transform` — nunca `height`: mantém a animação no compositor, sem layout nem paint por quadro.
+      bar.nativeElement.style.setProperty('transform', `scaleY(${this.history[index] / BAR_HEIGHT_MAX})`);
+    });
   }
 }

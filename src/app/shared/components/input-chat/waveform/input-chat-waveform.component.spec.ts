@@ -4,7 +4,8 @@ import { type AudioCaptureHandle, WAVEFORM_BAR_COUNT } from '../../../services/a
 import {
   BAR_HEIGHT_MAX,
   BAR_HEIGHT_MIN,
-  computeBarHeights,
+  computeLevelHeight,
+  HISTORY_BAR_COUNT,
   InputChatWaveformComponent,
 } from './input-chat-waveform.component';
 
@@ -24,79 +25,16 @@ function stubVisibility(state: DocumentVisibilityState): void {
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: state });
 }
 
-/** Converge a suavização exponencial para o nível de entrada. */
-function settle(level: number, frames = 60): Float32Array {
-  const raw = new Float32Array(WAVEFORM_BAR_COUNT).fill(level);
-  const smoothed = new Float32Array(WAVEFORM_BAR_COUNT);
+const frame = (level: number): Float32Array => new Float32Array(WAVEFORM_BAR_COUNT).fill(level);
 
-  let heights = computeBarHeights(raw, smoothed);
-
-  for (let i = 1; i < frames; i += 1) {
-    heights = computeBarHeights(raw, smoothed);
-  }
-
-  return heights;
-}
-
-describe('computeBarHeights (SC-005 — FR-010)', () => {
-  it('mantem a altura minima em silencio absoluto', () => {
-    const heights = settle(0);
-
-    heights.forEach(h => {
-      expect(h).toBeCloseTo(BAR_HEIGHT_MIN, 5);
-    });
+describe('computeLevelHeight', () => {
+  it('silêncio é o ponto, voz alta é o teto e nunca passa dele', () => {
+    expect(computeLevelHeight(frame(0))).toBe(BAR_HEIGHT_MIN);
+    expect(computeLevelHeight(frame(1))).toBe(BAR_HEIGHT_MAX);
   });
 
-  it('nunca ultrapassa o teto de 26px, nem no nivel maximo', () => {
-    const heights = settle(1);
-
-    heights.forEach(h => {
-      expect(h).toBeLessThanOrEqual(BAR_HEIGHT_MAX + 1e-6);
-    });
-  });
-
-  it('atinge exatamente o teto no nivel maximo (ganho saturado)', () => {
-    const heights = settle(1);
-
-    heights.forEach(h => {
-      expect(Math.abs(h - BAR_HEIGHT_MAX)).toBeLessThanOrEqual(1);
-    });
-  });
-
-  it('escala com o nivel captado nos 4 pontos da tabela de faixas', () => {
-    // h = 4 + 22 · nivel · (0.25 + 0.75 · min(nivel/0.25, 1))
-    const expected: [number, number][] = [
-      [0, 4],
-      [0.25, 4 + 22 * 0.25 * 1],
-      [0.6, 4 + 22 * 0.6 * 1],
-      [1, 4 + 22 * 1 * 1],
-    ];
-
-    expected.forEach(([level, want]) => {
-      settle(level).forEach(h => {
-        expect(Math.abs(h - want)).toBeLessThanOrEqual(1);
-      });
-    });
-  });
-
-  it('usa no maximo 25% da faixa util quando o ruido e baixo (ganho nao saturado)', () => {
-    // Nivel 0.05 ⇒ RMS 0.05 ⇒ ganho 0.2 ⇒ fator 0.4
-    const heights = settle(0.05);
-    const want = BAR_HEIGHT_MIN + (BAR_HEIGHT_MAX - BAR_HEIGHT_MIN) * 0.05 * (0.25 + 0.75 * 0.2);
-
-    heights.forEach(h => {
-      expect(Math.abs(h - want)).toBeLessThanOrEqual(1);
-    });
-  });
-
-  it('suaviza entre quadros — um unico quadro nao salta para o valor final', () => {
-    const raw = new Float32Array(WAVEFORM_BAR_COUNT).fill(1);
-    const smoothed = new Float32Array(WAVEFORM_BAR_COUNT);
-
-    const first = computeBarHeights(raw, smoothed);
-
-    expect(first[0]).toBeLessThan(BAR_HEIGHT_MAX);
-    expect(first[0]).toBeGreaterThan(BAR_HEIGHT_MIN);
+  it('cresce com o volume', () => {
+    expect(computeLevelHeight(frame(0.125))).toBeCloseTo((BAR_HEIGHT_MIN + BAR_HEIGHT_MAX) / 2, 5);
   });
 });
 
@@ -105,10 +43,6 @@ describe('InputChatWaveformComponent', () => {
 
   function bars(): HTMLElement[] {
     return Array.from(fixture.nativeElement.querySelectorAll('.input-chat-waveform__bar'));
-  }
-
-  function groups(): HTMLElement[] {
-    return Array.from(fixture.nativeElement.querySelectorAll('.input-chat-waveform__group'));
   }
 
   beforeEach(async () => {
@@ -123,10 +57,8 @@ describe('InputChatWaveformComponent', () => {
   // conforme a ordem sorteada.
   afterEach(() => delete (document as unknown as Record<string, unknown>)['visibilityState']);
 
-  it('renderiza 6 grupos de 5 barras (geometria medida no SVG — research.md §3)', () => {
-    expect(groups().length).toBe(6);
-    expect(bars().length).toBe(WAVEFORM_BAR_COUNT);
-    expect(bars().length).toBe(30);
+  it('desenha uma barra por amostra da linha do tempo', () => {
+    expect(bars().length).toBe(HISTORY_BAR_COUNT);
   });
 
   it('marca as ondas como decorativas para leitores de tela', () => {
@@ -211,6 +143,15 @@ describe('InputChatWaveformComponent', () => {
       expect(bar.style.transform).toMatch(/^scaleY\(/);
       expect(bar.style.height).toBe('');
     });
+  });
+
+  it('a amostra nova entra à direita e as anteriores seguem como estavam', () => {
+    runOneFrame();
+
+    const styled = bars().map(bar => bar.style.transform);
+
+    expect(styled[0]).toMatch(/^scaleY\(0\.0769/);
+    expect(styled.at(-1)).toMatch(/^scaleY\(1\)$|^scaleY\(0\.[0-9]+\)$/);
   });
 
   it('pausa o trabalho por quadro quando a aba nao esta visivel (FR-011)', () => {

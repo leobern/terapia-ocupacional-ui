@@ -608,6 +608,22 @@ describe('InputChatComponent', () => {
       expect(sentAudio.length).toBe(1);
     });
 
+    it('liga o motor ao abrir o microfone e segura a parcial até ele responder', async () => {
+      let ready!: () => void;
+      const port = TestBed.inject(AudioTranscriber);
+
+      port.warmUp = (): Promise<void> => new Promise<void>(resolve => (ready = resolve));
+      await enterAudioMode();
+      snapshot(chunk);
+
+      expect(transcribe).not.toHaveBeenCalled();
+
+      ready();
+      await flush();
+
+      expect(fieldEl().value).toBe('bom dia');
+    });
+
     it('concluir deixa o texto para revisar e o envio manda só texto', async () => {
       await enterAudioMode();
       transcribe.and.resolveTo('bom dia, paciente estável');
