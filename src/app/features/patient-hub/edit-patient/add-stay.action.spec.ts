@@ -41,6 +41,19 @@ describe('AddStayAction ("+" da localização do paciente)', () => {
     expect(saved).toHaveBeenCalledTimes(1);
   });
 
+  it('grava a ala com a palavra mesmo quando só o número é digitado', async () => {
+    const submit = submitOf('7');
+
+    await submit({ bedNumber: '14', ward: '7' });
+
+    expect(create).toHaveBeenCalledOnceWith(7, {
+      bedNumber: '14',
+      locations: [{ locationType: 'ALA', locationValue: 'Ala 7' }],
+    });
+
+    expect(saved).toHaveBeenCalledTimes(1);
+  });
+
   it('só a unidade basta', async () => {
     const submit = submitOf('7');
 
