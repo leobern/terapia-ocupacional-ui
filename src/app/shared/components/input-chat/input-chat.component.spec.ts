@@ -5,6 +5,7 @@ import {
   type AudioCaptureHandle,
   AudioCaptureService,
 } from '../../services/audio-capture.service';
+import { AudioTranscriber } from '../../services/audio-transcriber';
 import { InputChatComponent } from './input-chat.component';
 
 /**
@@ -531,6 +532,140 @@ describe('InputChatComponent', () => {
       expect(outputs.length).toBe(5);
       expect('audioStream' in fixture.componentInstance).toBeFalse();
       expect('audioLevel' in fixture.componentInstance).toBeFalse();
+    });
+  });
+
+  describe('ditado no campo', () => {
+    let transcribe: jasmine.Spy<(audio: Blob) => Promise<string>>;
+    let sent: string[];
+    let sentAudio: Blob[];
+    let snapshot: (blob: Blob) => void;
+    const chunk = new Blob([new Uint8Array(2048)]);
+    const flush = async (): Promise<void> => {
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      transcribe = jasmine.createSpy('transcribe').and.resolveTo('bom dia');
+      TestBed.resetTestingModule();
+      const start = capture.start.bind(capture);
+
+      capture.start = (onChunk?: (blob: Blob) => void): Promise<AudioCaptureHandle> => {
+        snapshot = onChunk ?? ((): void => undefined);
+
+        return start();
+      };
+      TestBed.configureTestingModule({
+        imports: [InputChatComponent],
+        providers: [
+          { provide: AudioCaptureService, useValue: capture },
+          { provide: AudioTranscriber, useValue: { transcribe } },
+        ],
+      });
+      fixture = TestBed.createComponent(InputChatComponent);
+      fixture.componentRef.setInput('placeholder', 'Escreva a sua mensagem');
+      sent = [];
+      sentAudio = [];
+      fixture.componentInstance.send.subscribe(text => sent.push(text));
+      fixture.componentInstance.audioSend.subscribe(blob => sentAudio.push(blob));
+      fixture.detectChanges();
+    });
+
+    it('mostra o texto parcial no campo enquanto grava, sem enviar', async () => {
+      await enterAudioMode();
+      snapshot(chunk);
+      await flush();
+
+      expect(fieldEl().value).toBe('bom dia');
+      expect(fieldEl().readOnly).toBeTrue();
+      expect([sent, sentAudio]).toEqual([[], []]);
+    });
+
+    it('com texto, o campo fica acima das ondas e o botão segue na base', async () => {
+      attachToDom(360);
+      await enterAudioMode();
+      snapshot(chunk);
+      await flush();
+
+      const audio = fixture.nativeElement.querySelector('.input-chat__audio').getBoundingClientRect();
+      const shell = shellEl().getBoundingClientRect();
+      const button = mainButtonEl().getBoundingClientRect();
+
+      expect(shell.height).toBeGreaterThanOrEqual(40);
+      expect(shell.bottom).toBeLessThanOrEqual(audio.top + 1);
+      expect(Math.abs(button.bottom - audio.bottom)).toBeLessThanOrEqual(1);
+    });
+
+    it('concluir deixa o texto para revisar e o envio manda só texto', async () => {
+      await enterAudioMode();
+      transcribe.and.resolveTo('bom dia, paciente estável');
+      mainButtonEl().click();
+      await flush();
+
+      expect(fixture.componentInstance.mode()).toBe('text');
+      expect(fieldEl().value).toBe('bom dia, paciente estável');
+      expect(sent).toEqual([]);
+
+      mainButtonEl().click();
+
+      expect(sent).toEqual(['bom dia, paciente estável']);
+      expect(sentAudio).toEqual([]);
+    });
+
+    it('cancelar descarta o texto ditado e ignora a resposta atrasada', async () => {
+      let resolve!: (text: string) => void;
+
+      transcribe.and.returnValue(new Promise(res => (resolve = res)));
+      await enterAudioMode();
+      snapshot(chunk);
+      cancelButtonEl()?.click();
+      resolve('tarde demais');
+      await flush();
+
+      expect(fieldEl().value).toBe('');
+    });
+
+    it('com uma parcial em andamento, só o snapshot mais recente espera a vez', async () => {
+      let resolve!: (text: string) => void;
+
+      transcribe.and.returnValue(new Promise(res => (resolve = res)));
+      await enterAudioMode();
+      snapshot(chunk);
+      snapshot(new Blob([new Uint8Array(3000)]));
+      snapshot(new Blob([new Uint8Array(4000)]));
+
+      expect(transcribe).toHaveBeenCalledTimes(1);
+
+      resolve('um');
+      await flush();
+
+      expect(transcribe).toHaveBeenCalledTimes(2);
+      expect(transcribe.calls.mostRecent().args[0].size).toBe(4000);
+    });
+
+    it('falha só no trecho final mantém o parcial e mostra o aviso', async () => {
+      await enterAudioMode();
+      snapshot(chunk);
+      await flush();
+      transcribe.and.rejectWith(new Error('fora do ar'));
+      mainButtonEl().click();
+      await flush();
+
+      const warning: HTMLElement = fixture.nativeElement.querySelector('.input-chat__status--warning');
+
+      expect(fieldEl().value).toBe('bom dia');
+      expect(warning.textContent).toContain('O final da fala não foi transcrito');
+    });
+
+    it('falha na transcrição final avisa e deixa o campo para digitar', async () => {
+      transcribe.and.rejectWith(new Error('fora do ar'));
+      await enterAudioMode();
+      mainButtonEl().click();
+      await flush();
+
+      expect(fieldEl().placeholder).toBe('Não foi possível transcrever. Digite a mensagem.');
+      expect(fieldEl().readOnly).toBeFalse();
     });
   });
 

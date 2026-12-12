@@ -43,7 +43,7 @@ describe('AudioCaptureService', () => {
       stop(): void {
         this.state = 'inactive';
         releaseOrder.push('recorder.stop');
-        recorderListeners['stop']?.forEach(h => h());
+        queueMicrotask(() => recorderListeners['stop']?.forEach(h => h()));
       }
     };
 
@@ -154,6 +154,32 @@ describe('AudioCaptureService', () => {
     const blob = await handle.stopAndCollect();
 
     expect(blob.size).toBe(3);
+  });
+
+  const emit = (data: Blob): void =>
+    recorderListeners['dataavailable']?.forEach(h => (h as unknown as (e: { data: Blob }) => void)({ data }));
+
+  it('emite o audio acumulado a cada bloco enquanto grava', async () => {
+    installFakes();
+    const sizes: number[] = [];
+
+    await service.start(snapshot => sizes.push(snapshot.size));
+    emit(new Blob(['abc']));
+    emit(new Blob(['de']));
+
+    expect(sizes).toEqual([3, 5]);
+  });
+
+  it('o ultimo bloco, ao encerrar, entra no Blob final sem virar snapshot', async () => {
+    installFakes();
+    const onChunk = jasmine.createSpy('onChunk');
+    const handle = await service.start(onChunk);
+    const pending = handle.stopAndCollect();
+
+    emit(new Blob(['abc']));
+
+    expect((await pending).size).toBe(3);
+    expect(onChunk).not.toHaveBeenCalled();
   });
 
   it('ignora chunks vazios', async () => {

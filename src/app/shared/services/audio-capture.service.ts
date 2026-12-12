@@ -36,8 +36,10 @@ const BINS_PER_BAND = 3;
  * forçar um mimeType inválido (que faria o `MediaRecorder` lançar).
  */
 const PREFERRED_MIME_TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+/** Envia snapshots enquanto a pessoa fala para habilitar a transcrição parcial. */
+const STREAM_CHUNK_INTERVAL_MS = 2000;
 
-function createHandle(stream: MediaStream): AudioCaptureHandle {
+function createHandle(stream: MediaStream, onChunk?: (snapshot: Blob) => void): AudioCaptureHandle {
   const context = new AudioContext();
   const analyser = context.createAnalyser();
 
@@ -51,13 +53,17 @@ function createHandle(stream: MediaStream): AudioCaptureHandle {
   const chunks: Blob[] = [];
   const mimeType = PREFERRED_MIME_TYPES.find(type => MediaRecorder.isTypeSupported(type));
   const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+  let discardPendingChunks = false;
 
   recorder.addEventListener('dataavailable', event => {
     if (event.data.size > 0) {
       chunks.push(event.data);
+      if (!discardPendingChunks) {
+        onChunk?.(new Blob(chunks, { type: mimeType ?? recorder.mimeType }));
+      }
     }
   });
-  recorder.start();
+  recorder.start(STREAM_CHUNK_INTERVAL_MS);
 
   let released = false;
 
@@ -77,7 +83,10 @@ function createHandle(stream: MediaStream): AudioCaptureHandle {
   }
 
   return {
-    dispose: release,
+    dispose(): void {
+      discardPendingChunks = true;
+      release();
+    },
 
     readFrame(out: Float32Array): void {
       analyser.getByteFrequencyData(bins);
@@ -96,6 +105,9 @@ function createHandle(stream: MediaStream): AudioCaptureHandle {
     },
 
     stopAndCollect(): Promise<Blob> {
+      // O último bloco vai só no Blob final: emiti-lo como snapshot transcreveria o áudio inteiro duas vezes.
+      discardPendingChunks = true;
+
       return new Promise<Blob>(resolve => {
         const finish = (): void => {
           const blob = new Blob(chunks, { type: mimeType ?? recorder.mimeType });
@@ -128,7 +140,7 @@ function createHandle(stream: MediaStream): AudioCaptureHandle {
  */
 @Injectable({ providedIn: 'root' })
 export class AudioCaptureService {
-  async start(): Promise<AudioCaptureHandle> {
+  async start(onChunk?: (snapshot: Blob) => void): Promise<AudioCaptureHandle> {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       throw new AudioCaptureFailure('unavailable');
     }
@@ -141,6 +153,6 @@ export class AudioCaptureService {
       throw new AudioCaptureFailure('permission-denied');
     }
 
-    return createHandle(stream);
+    return createHandle(stream, onChunk);
   }
 }

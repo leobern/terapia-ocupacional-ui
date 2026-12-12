@@ -1,13 +1,16 @@
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  type ElementRef,
   inject,
   input,
   model,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import { AutoResizeTextareaDirective } from '../../directives/auto-resize-textarea.directive';
@@ -17,6 +20,7 @@ import {
   type AudioCaptureHandle,
   AudioCaptureService,
 } from '../../services/audio-capture.service';
+import { AudioTranscriber } from '../../services/audio-transcriber';
 import { KeyboardFocusService } from '../../services/keyboard-focus.service';
 import {
   type IconButtonAppearance,
@@ -27,6 +31,9 @@ import { InputChatWaveformComponent } from './waveform/input-chat-waveform.compo
 
 /** Modo ativo do campo. Não há sub-estados: o componente é indiferente à rede. */
 export type InputChatMode = 'text' | 'audio';
+
+/** Abaixo disso o bloco só tem o cabeçalho do contêiner de áudio: não vale uma chamada. */
+const MIN_SNAPSHOT_BYTES = 1024;
 
 export type { AudioCaptureErrorReason as InputChatAudioError };
 
@@ -44,10 +51,9 @@ interface MainButtonFace {
  *  - `text`  — `<textarea>` que cresce até `maxHeight` e então rola;
  *  - `audio` — grava a fala com as ondas reagindo à amplitude captada.
  *
- * O modo áudio é **gravar-e-enviar**, não conversa contínua: o componente
- * captura, grava e emite o `Blob`; quem transcreve e conduz a conversa é o
- * consumidor. A conversa de voz contínua ficou para uma evolução futura, por
- * decisão registrada em spec.md § Clarifications.
+ * O modo áudio é **ditado**: enquanto a pessoa fala, o texto reconhecido aparece no próprio campo; concluir
+ * encerra a gravação e deixa o texto para revisar. Só o texto é enviado, por `send`. Sem `AudioTranscriber`
+ * registrado, o campo grava e entrega o `Blob` em `audioSend`.
  *
  * O componente é **indiferente à conectividade** (FR-018): não consulta
  * `navigator.onLine` nem escuta eventos de rede. Ele também não persiste nada
@@ -87,12 +93,16 @@ export class InputChatComponent {
   readonly send = output<string>();
   readonly audioModeStart = output();
   readonly audioModeStop = output();
+  /** Gravação crua: só é emitida quando não há `AudioTranscriber` para ditar no campo. */
   readonly audioSend = output<Blob>();
   readonly audioModeError = output<AudioCaptureErrorReason>();
 
   protected readonly focused = signal(false);
   /** Handle da captura ativa; `null` enquanto a permissão não resolveu. */
   protected readonly captureHandle = signal<AudioCaptureHandle | null>(null);
+  /** Gravação encerrada, esperando a transcrição do trecho final. */
+  protected readonly finishing = signal(false);
+  protected readonly dictationFailed = signal(false);
 
   // `trim()`: um valor só com espaços/quebras de linha conta como vazio para
   // decidir a face do botão principal (FR-009) — mas NÃO é normalizado no
@@ -101,7 +111,13 @@ export class InputChatComponent {
 
   // Mesmo comportamento do input-select: o placeholder some ao focar (mesmo
   // antes de digitar) e volta só ao perder o foco com o campo vazio.
-  protected readonly displayPlaceholder = computed(() => (this.focused() ? '' : this.placeholder()));
+  protected readonly displayPlaceholder = computed(() => {
+    if (this.dictationFailed()) {
+      return 'Não foi possível transcrever. Digite a mensagem.';
+    }
+
+    return this.focused() ? '' : this.placeholder();
+  });
 
   // Nunca vazio: `placeholder` é obrigatório, então há sempre um nome acessível.
   protected readonly effectiveAriaLabel = computed(() => this.ariaLabel() || this.placeholder());
@@ -113,7 +129,9 @@ export class InputChatComponent {
    */
   protected readonly mainButtonFace = computed<MainButtonFace>(() => {
     if (this.mode() === 'audio') {
-      return { appearance: 'solid', ariaLabel: 'Enviar áudio', icon: 'paper-plane-tilt', kind: 'primary' };
+      return this.transcriber
+        ? { appearance: 'solid', ariaLabel: 'Concluir ditado', icon: 'check', kind: 'primary' }
+        : { appearance: 'solid', ariaLabel: 'Enviar áudio', icon: 'paper-plane-tilt', kind: 'primary' };
     }
 
     if (this.hasValue()) {
@@ -128,11 +146,30 @@ export class InputChatComponent {
 
   private readonly keyboardFocusService = inject(KeyboardFocusService);
   private readonly audioCapture = inject(AudioCaptureService);
+  private readonly transcriber = inject(AudioTranscriber, { optional: true });
+  private readonly shell = viewChild<ElementRef<HTMLElement>>('shell');
+
+  /** Identifica a gravação corrente: respostas de uma gravação cancelada ou antiga são ignoradas. */
+  private dictation = 0;
+  private pendingSnapshot: Blob | null = null;
+  private inFlight: Promise<void> | null = null;
+  private valueBeforeDictation = '';
 
   constructor() {
     // Sair da página com o microfone aberto deixaria o indicador de gravação do
     // navegador aceso indefinidamente (FR-011).
-    inject(DestroyRef).onDestroy(() => this.releaseCapture());
+    inject(DestroyRef).onDestroy(() => {
+      this.dictation += 1;
+      this.releaseCapture();
+    });
+    // Durante o ditado o texto cresce sozinho: mantém o fim à vista.
+    afterRenderEffect(() => {
+      const shell = this.shell()?.nativeElement;
+
+      if (shell && this.value() && this.mode() === 'audio') {
+        shell.scrollTop = shell.scrollHeight;
+      }
+    });
   }
 
   protected onInput(event: Event): void {
@@ -182,15 +219,21 @@ export class InputChatComponent {
   /** Cancelar: descarta a gravação. Nunca envia (FR-020). */
   protected onCancelAudio(): void {
     this.releaseCapture();
+    if (this.transcriber) {
+      this.dictation += 1;
+      this.pendingSnapshot = null;
+      this.value.set(this.valueBeforeDictation);
+    }
     this.mode.set('text');
     this.audioModeStop.emit();
   }
 
   private submitText(): void {
-    if (!this.hasValue() || this.disabled()) {
+    if (!this.hasValue() || this.disabled() || this.mode() === 'audio' || this.finishing()) {
       return;
     }
 
+    this.dictationFailed.set(false);
     this.send.emit(this.value());
     this.value.set('');
   }
@@ -199,9 +242,21 @@ export class InputChatComponent {
     // Entra no modo áudio ANTES de a permissão resolver: assim as ondas já
     // aparecem no fallback canônico em vez de um campo vazio piscando (FR-005).
     this.mode.set('audio');
+    this.dictationFailed.set(false);
+    this.valueBeforeDictation = this.value();
+    this.pendingSnapshot = null;
+    const session = ++this.dictation;
 
     try {
-      this.captureHandle.set(await this.audioCapture.start());
+      const handle = await this.audioCapture.start(snapshot => this.onSnapshot(session, snapshot));
+
+      // Cancelado enquanto a permissão era pedida: o microfone não pode ficar aberto.
+      if (session !== this.dictation) {
+        handle.dispose();
+
+        return;
+      }
+      this.captureHandle.set(handle);
       this.audioModeStart.emit();
     } catch (error) {
       const reason: AudioCaptureErrorReason = error instanceof AudioCaptureFailure ? error.reason : 'unavailable';
@@ -223,21 +278,91 @@ export class InputChatComponent {
 
     this.captureHandle.set(null);
 
-    // `try/finally`: se `stopAndCollect()` rejeitar, o handle já saiu do signal e
-    // ninguém mais chamaria `dispose()` — o microfone ficaria aberto com o
-    // indicador de gravação do navegador aceso (FR-011), e o componente travado em
-    // `mode="audio"` sem caminho de saída além do cancelar. O `finally` garante os
-    // dois: libera a captura e volta ao modo texto em qualquer desfecho.
-    try {
-      const blob = await handle.stopAndCollect();
+    const session = this.dictation;
+    let blob: Blob;
 
-      this.audioSend.emit(blob);
+    // Se `stopAndCollect()` rejeitar, o handle já saiu do signal: sem o `dispose()` aqui o microfone ficaria
+    // aberto (FR-011).
+    try {
+      blob = await handle.stopAndCollect();
     } catch {
       handle.dispose();
-      this.audioModeError.emit('unavailable');
-    } finally {
       this.mode.set('text');
+      this.audioModeError.emit('unavailable');
+
+      return;
+    }
+
+    this.mode.set('text');
+
+    if (!this.transcriber) {
+      this.audioSend.emit(blob);
       this.value.set('');
+
+      return;
+    }
+
+    await this.finishDictation(session, blob);
+  }
+
+  private onSnapshot(session: number, snapshot: Blob): void {
+    if (session !== this.dictation || snapshot.size < MIN_SNAPSHOT_BYTES) {
+      return;
+    }
+
+    // Só o mais recente importa: cada snapshot contém os anteriores.
+    this.pendingSnapshot = snapshot;
+    this.transcribePending();
+  }
+
+  /** Uma transcrição parcial por vez; o que chegar durante ela espera a próxima rodada. */
+  private transcribePending(): void {
+    const snapshot = this.pendingSnapshot;
+
+    if (this.inFlight || !snapshot) {
+      return;
+    }
+
+    this.pendingSnapshot = null;
+    this.inFlight = this.transcribePartial(this.dictation, snapshot).finally(() => {
+      this.inFlight = null;
+      this.transcribePending();
+    });
+  }
+
+  private async transcribePartial(session: number, snapshot: Blob): Promise<void> {
+    try {
+      const text = (await this.transcriber?.transcribe(snapshot))?.trim();
+
+      if (text && session === this.dictation) {
+        this.value.set(text);
+      }
+    } catch {
+      // Falha intermediária não encerra a gravação: o trecho final ainda será transcrito.
+    }
+  }
+
+  /** O fim da fala ainda não passou por nenhuma parcial: transcreve o áudio completo para o campo. */
+  private async finishDictation(session: number, audio: Blob): Promise<void> {
+    this.pendingSnapshot = null;
+    this.finishing.set(true);
+
+    try {
+      await this.inFlight;
+      const text = (await this.transcriber?.transcribe(audio))?.trim();
+
+      if (session !== this.dictation) {
+        return;
+      }
+      if (text) {
+        this.value.set(text);
+      } else {
+        this.dictationFailed.set(!this.hasValue());
+      }
+    } catch {
+      this.dictationFailed.set(true);
+    } finally {
+      this.finishing.set(false);
     }
   }
 

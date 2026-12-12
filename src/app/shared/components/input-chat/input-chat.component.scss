@@ -38,6 +38,20 @@
   }
 }
 
+.input-chat__body {
+  align-self: stretch;
+  display: flex;
+  flex: 1 0 0;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 0;
+
+  > .input-chat__shell,
+  > .input-chat__audio {
+    flex: 0 0 auto;
+  }
+}
+
 .input-chat__shell {
   // Sem borda própria: quem tem a borda é o `.input-chat` (o botão fica dentro dela).
   align-self: stretch;
@@ -163,4 +177,16 @@
   position: absolute;
   white-space: nowrap;
   width: 1px;
+}
+
+// Falha só no trecho final, com texto parcial no campo: sem aviso visível, a mensagem seguiria incompleta.
+.input-chat__status.input-chat__status--warning {
+  @include input-shell.field-typography;
+
+  bottom: 100%;
+  clip-path: none;
+  height: auto;
+  left: 0;
+  white-space: normal;
+  width: 100%;
 }

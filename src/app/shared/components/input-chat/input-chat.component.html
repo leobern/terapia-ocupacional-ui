@@ -7,56 +7,64 @@
   [class.input-chat--disabled]="disabled()"
   [class.keyboard-focus]="keyboardFocused()"
 >
-  @if (mode() === 'audio') {
-    <!--
-      Barra de ondas (nó 4054:3382). O botão de cancelar é posicionado
-      absolutamente à esquerda DENTRO dela (nó 4054:3363) e vem antes do botão
-      principal no DOM — assim a ordem de Tab já nasce cancelar → enviar (ação
-      destrutiva antes da construtiva) sem nenhum `tabindex` explícito.
-    -->
-    <div class="input-chat__audio">
-      <app-input-chat-waveform [handle]="captureHandle()" />
+  <!--
+    Coluna do campo: no ditado, o texto reconhecido fica acima da barra de ondas.
+  -->
+  <div class="input-chat__body">
+    @if (mode() !== 'audio' || hasValue()) {
+      <!--
+        Shell rolável. O padding VERTICAL fica aqui e o HORIZONTAL na row interna
+        (FR-002): é isso que faz a barra de rolagem aparecer dentro da borda
+        arredondada, com folga em cima/embaixo, sem passar por cima do texto.
+      -->
+      <div #shell class="input-chat__shell" [style.max-height.px]="maxHeight()">
+        <div class="input-chat__content">
+          <textarea
+            class="input-chat__field"
+            rows="1"
+            [appAutoResizeTextarea]="value()"
+            [class.input-chat__field--filled]="hasValue()"
+            [attr.aria-label]="effectiveAriaLabel()"
+            [value]="value()"
+            [placeholder]="displayPlaceholder()"
+            [disabled]="disabled()"
+            [readOnly]="mode() === 'audio' || finishing()"
+            (input)="onInput($event)"
+            (keydown)="onKeydown($event)"
+            (focus)="onFocus()"
+            (blur)="onBlur()"
+          ></textarea>
+        </div>
+      </div>
+    }
 
-      <div class="input-chat__cancel">
-        <!--
-          `kind="primary"` com `appearance="icon"` resolve para o ícone em
-          `content-1` (#002233) — medido no SVG do nó 4054:3363 após o ajuste do
-          usuário; antes era `secondary`/`content-2`.
-        -->
-        <app-icon-button
-          kind="primary"
-          appearance="icon"
-          icon="stop"
-          ariaLabel="Cancelar gravação"
-          (click)="onCancelAudio()"
-        />
+    @if (mode() === 'audio') {
+      <!--
+        Barra de ondas (nó 4054:3382). O botão de cancelar é posicionado
+        absolutamente à esquerda DENTRO dela (nó 4054:3363) e vem antes do botão
+        principal no DOM — assim a ordem de Tab já nasce cancelar → concluir
+        (ação destrutiva antes da construtiva) sem nenhum `tabindex` explícito.
+      -->
+      <div class="input-chat__audio">
+        <app-input-chat-waveform [handle]="captureHandle()" />
+
+        <div class="input-chat__cancel">
+          <!--
+            `kind="primary"` com `appearance="icon"` resolve para o ícone em
+            `content-1` (#002233) — medido no SVG do nó 4054:3363 após o ajuste do
+            usuário; antes era `secondary`/`content-2`.
+          -->
+          <app-icon-button
+            kind="primary"
+            appearance="icon"
+            icon="stop"
+            ariaLabel="Cancelar gravação"
+            (click)="onCancelAudio()"
+          />
+        </div>
       </div>
-    </div>
-  } @else {
-    <!--
-      Shell rolável. O padding VERTICAL fica aqui e o HORIZONTAL na row interna
-      (FR-002): é isso que faz a barra de rolagem aparecer dentro da borda
-      arredondada, com folga em cima/embaixo, sem passar por cima do texto.
-    -->
-    <div class="input-chat__shell" [style.max-height.px]="maxHeight()">
-      <div class="input-chat__content">
-        <textarea
-          class="input-chat__field"
-          rows="1"
-          [appAutoResizeTextarea]="value()"
-          [class.input-chat__field--filled]="hasValue()"
-          [attr.aria-label]="effectiveAriaLabel()"
-          [value]="value()"
-          [placeholder]="displayPlaceholder()"
-          [disabled]="disabled()"
-          (input)="onInput($event)"
-          (keydown)="onKeydown($event)"
-          (focus)="onFocus()"
-          (blur)="onBlur()"
-        ></textarea>
-      </div>
-    </div>
-  }
+    }
+  </div>
 
   <!--
     UMA única instância, três faces (gravar / enviar mensagem / enviar áudio).
@@ -70,7 +78,7 @@
     [appearance]="mainButtonFace().appearance"
     [icon]="mainButtonFace().icon"
     [ariaLabel]="mainButtonFace().ariaLabel"
-    [disabled]="disabled()"
+    [disabled]="disabled() || finishing()"
     (click)="onMainButtonClick()"
   />
 
@@ -78,10 +86,22 @@
     As ondas são decorativas (`aria-hidden`), então esta região é o ÚNICO canal
     do modo áudio para tecnologia assistiva — obrigatória, não um extra.
   -->
-  <p class="input-chat__status" aria-live="polite">
+  <p
+    class="input-chat__status"
+    [class.input-chat__status--warning]="dictationFailed() && hasValue()"
+    aria-live="polite"
+  >
     @if (mode() === 'audio') {
-      Gravando. Toque em enviar áudio para mandar, ou em cancelar gravação para
-      voltar a escrever.
+      Gravando. O que você falar aparece no campo. Toque em concluir ditado para
+      revisar o texto, ou em cancelar gravação para descartar.
+    } @else if (finishing()) {
+      Transcrevendo o final da fala.
+    } @else if (dictationFailed()) {
+      {{
+        hasValue()
+          ? 'O final da fala não foi transcrito. Revise o texto.'
+          : 'Não foi possível transcrever o áudio.'
+      }}
     }
   </p>
 </div>
