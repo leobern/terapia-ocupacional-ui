@@ -11,7 +11,7 @@
     Coluna do campo: no ditado, o texto reconhecido fica acima da barra de ondas.
   -->
   <div class="input-chat__body">
-    @if (mode() !== 'audio' || hasValue()) {
+    @if (mode() !== 'audio' || dictates()) {
       <!--
         Shell rolável. O padding VERTICAL fica aqui e o HORIZONTAL na row interna
         (FR-002): é isso que faz a barra de rolagem aparecer dentro da borda

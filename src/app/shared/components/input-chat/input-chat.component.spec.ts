@@ -32,6 +32,7 @@ class FakeAudioCaptureService {
     this.handle = {
       dispose: this.disposed,
       readFrame: (out: Float32Array): Float32Array => out.fill(0.5),
+      readLevel: (): number => 0.1,
       stopAndCollect: (): Promise<Blob> => {
         this.collected();
 
@@ -622,6 +623,16 @@ describe('InputChatComponent', () => {
       await flush();
 
       expect(fieldEl().value).toBe('bom dia');
+    });
+
+    it('mostra o campo acima das ondas já no começo, antes de qualquer texto', async () => {
+      attachToDom(360);
+      await enterAudioMode();
+
+      expect(fieldEl().placeholder).toBe('Ouvindo…');
+      expect(shellEl().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        fixture.nativeElement.querySelector('.input-chat__audio').getBoundingClientRect().top + 1,
+      );
     });
 
     it('concluir deixa o texto para revisar e o envio manda só texto', async () => {

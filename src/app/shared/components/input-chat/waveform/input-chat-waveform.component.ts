@@ -10,7 +10,7 @@ import {
   viewChildren,
 } from '@angular/core';
 
-import { type AudioCaptureHandle, WAVEFORM_BAR_COUNT } from '../../../services/audio-capture.service';
+import type { AudioCaptureHandle } from '../../../services/audio-capture.service';
 
 /** Altura em silêncio: um ponto. A barra nunca some. */
 export const BAR_HEIGHT_MIN = 2;
@@ -18,8 +18,10 @@ export const BAR_HEIGHT_MIN = 2;
 export const BAR_HEIGHT_MAX = 26;
 /** Quantas amostras de volume cabem na linha do tempo. */
 export const HISTORY_BAR_COUNT = 48;
-/** RMS a partir do qual a barra chega ao teto. */
-const RMS_REFERENCE = 0.25;
+/** Abaixo disso é ruído de fundo: fica no ponto. */
+const RMS_NOISE_FLOOR = 0.01;
+/** RMS de fala alta: a barra chega ao teto. */
+const RMS_REFERENCE = 0.2;
 
 /** Uma barra nova a cada passo: é a velocidade com que a linha anda. */
 export const STEP_INTERVAL_MS = 100;
@@ -27,15 +29,9 @@ export const STEP_INTERVAL_MS = 100;
 /** Só para o template iterar. */
 export const HISTORY_BARS = Array.from({ length: HISTORY_BAR_COUNT }, (_, index) => index);
 
-/** Altura da barra para um quadro de áudio: proporcional ao volume (RMS), entre o ponto e o teto. */
-export function computeLevelHeight(raw: Float32Array): number {
-  let energy = 0;
-
-  for (const amplitude of raw) {
-    energy += amplitude * amplitude;
-  }
-
-  const level = Math.min(Math.sqrt(energy / raw.length) / RMS_REFERENCE, 1);
+/** Altura da barra para um volume (RMS): do ponto, no ruído de fundo, até o teto. */
+export function computeLevelHeight(rms: number): number {
+  const level = Math.min(Math.max((rms - RMS_NOISE_FLOOR) / (RMS_REFERENCE - RMS_NOISE_FLOOR), 0), 1);
 
   return BAR_HEIGHT_MIN + (BAR_HEIGHT_MAX - BAR_HEIGHT_MIN) * level;
 }
@@ -70,7 +66,6 @@ export class InputChatWaveformComponent {
   private readonly bars = viewChildren<ElementRef<HTMLElement>>('bar');
   private readonly zone = inject(NgZone);
 
-  private readonly raw = new Float32Array(WAVEFORM_BAR_COUNT);
   private readonly history = new Float32Array(HISTORY_BAR_COUNT).fill(BAR_HEIGHT_MIN);
 
   private frameId: number | null = null;
@@ -105,8 +100,7 @@ export class InputChatWaveformComponent {
       }
       this.lastFrameAt = now;
 
-      handle.readFrame(this.raw);
-      this.paint();
+      this.paint(handle.readLevel());
     };
 
     // FORA da zona do Angular, deliberadamente: dentro dela, cada quadro
@@ -126,9 +120,9 @@ export class InputChatWaveformComponent {
     }
   }
 
-  private paint(): void {
+  private paint(rms: number): void {
     this.history.copyWithin(0, 1);
-    this.history[HISTORY_BAR_COUNT - 1] = computeLevelHeight(this.raw);
+    this.history[HISTORY_BAR_COUNT - 1] = computeLevelHeight(rms);
 
     this.bars().forEach((bar, index) => {
       // Só `transform` — nunca `height`: mantém a animação no compositor, sem layout nem paint por quadro.

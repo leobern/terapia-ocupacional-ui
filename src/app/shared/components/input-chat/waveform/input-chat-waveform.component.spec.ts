@@ -1,6 +1,6 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { type AudioCaptureHandle, WAVEFORM_BAR_COUNT } from '../../../services/audio-capture.service';
+import { type AudioCaptureHandle } from '../../../services/audio-capture.service';
 import {
   BAR_HEIGHT_MAX,
   BAR_HEIGHT_MIN,
@@ -17,6 +17,7 @@ function fakeHandle(level: number): AudioCaptureHandle {
   return {
     dispose: () => undefined,
     readFrame: (out: Float32Array) => out.fill(level),
+    readLevel: () => level,
     stopAndCollect: () => Promise.resolve(new Blob()),
   };
 }
@@ -25,16 +26,14 @@ function stubVisibility(state: DocumentVisibilityState): void {
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: state });
 }
 
-const frame = (level: number): Float32Array => new Float32Array(WAVEFORM_BAR_COUNT).fill(level);
-
 describe('computeLevelHeight', () => {
-  it('silêncio é o ponto, voz alta é o teto e nunca passa dele', () => {
-    expect(computeLevelHeight(frame(0))).toBe(BAR_HEIGHT_MIN);
-    expect(computeLevelHeight(frame(1))).toBe(BAR_HEIGHT_MAX);
+  it('ruído de fundo é o ponto, fala alta é o teto e nunca passa dele', () => {
+    expect(computeLevelHeight(0.008)).toBe(BAR_HEIGHT_MIN);
+    expect(computeLevelHeight(1)).toBe(BAR_HEIGHT_MAX);
   });
 
   it('cresce com o volume', () => {
-    expect(computeLevelHeight(frame(0.125))).toBeCloseTo((BAR_HEIGHT_MIN + BAR_HEIGHT_MAX) / 2, 5);
+    expect(computeLevelHeight(0.105)).toBeCloseTo((BAR_HEIGHT_MIN + BAR_HEIGHT_MAX) / 2, 5);
   });
 });
 
@@ -100,7 +99,7 @@ describe('InputChatWaveformComponent', () => {
   function runOneFrame(visibility: DocumentVisibilityState = 'visible'): jasmine.Spy {
     // Helper de teste: o espião vive só nesta chamada e é devolvido ao teste que a usou.
     // eslint-disable-next-line jasmine/no-unsafe-spy
-    const readFrame = jasmine.createSpy('readFrame');
+    const readLevel = jasmine.createSpy('readLevel').and.returnValue(0);
     const scheduled: FrameRequestCallback[] = [];
 
     // O Chrome headless reporta `visibilityState: 'hidden'`, e a guarda de
@@ -113,18 +112,18 @@ describe('InputChatWaveformComponent', () => {
       return scheduled.length;
     });
 
-    fixture.componentRef.setInput('handle', { ...fakeHandle(0.5), readFrame });
+    fixture.componentRef.setInput('handle', { ...fakeHandle(0.5), readLevel });
     fixture.detectChanges();
 
     // `1e9` como timestamp: qualquer valor bem acima do intervalo de 30fps
     // serve para o throttle não descartar este quadro.
     scheduled.at(-1)?.(1e9);
 
-    return readFrame;
+    return readLevel;
   }
 
   it('roda o loop de animacao ao receber um handle', () => {
-    expect(runOneFrame()).toHaveBeenCalledWith(jasmine.any(Float32Array));
+    expect(runOneFrame()).toHaveBeenCalledWith();
   });
 
   it('NAO executa nenhum quadro sob prefers-reduced-motion (SC-007, regra dura)', () => {
@@ -151,7 +150,7 @@ describe('InputChatWaveformComponent', () => {
     const styled = bars().map(bar => bar.style.transform);
 
     expect(styled[0]).toMatch(/^scaleY\(0\.0769/);
-    expect(styled.at(-1)).toMatch(/^scaleY\(1\)$|^scaleY\(0\.[0-9]+\)$/);
+    expect(styled.at(-1)).toMatch(/^scaleY\(1\)$|^scaleY\(0\.\d+\)$/);
   });
 
   it('pausa o trabalho por quadro quando a aba nao esta visivel (FR-011)', () => {
