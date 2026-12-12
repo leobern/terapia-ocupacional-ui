@@ -243,7 +243,7 @@ describe('RecordFormComponent com preenchimento por IA (spec 002, US1)', () => {
   let warmUp: jasmine.Spy;
   let controller: AssistantEditorController;
 
-  function setup(formId: string | null = 'cadastrar-paciente'): void {
+  function setup(formId: string | null = 'cadastrar-paciente', saved: Record<string, unknown> = {}): void {
     submit = jasmine.createSpy('submit').and.resolveTo();
     fill = jasmine.createSpy('fill');
     warmUp = jasmine.createSpy('warmUp');
@@ -260,6 +260,9 @@ describe('RecordFormComponent com preenchimento por IA (spec 002, US1)', () => {
     fixture.componentRef.setInput('submit', submit);
     if (formId !== null) {
       fixture.componentRef.setInput('formId', formId);
+    }
+    for (const [name, value] of Object.entries(saved)) {
+      fixture.componentRef.setInput(name, value);
     }
     fixture.detectChanges();
   }
@@ -352,6 +355,23 @@ describe('RecordFormComponent com preenchimento por IA (spec 002, US1)', () => {
 
     expect(field('bedNumber').value).toBe('7');
     expect(el().querySelector('.rf__suggestion')).toBeNull();
+  });
+
+  it('o que já está salvo no paciente só troca com aceite', async () => {
+    setup('alterar-paciente', {
+      fields: [{ id: 'healthInsurance', kind: 'text', label: 'Convênio' }],
+      initial: { healthInsurance: 'Unimed' },
+    });
+    fill.and.resolveTo(answer({ healthInsurance: 'Cassi' }));
+
+    await say('convênio Cassi');
+
+    expect(field('healthInsurance').value).toBe('Unimed');
+
+    tip('Usar o valor da IA');
+
+    expect(field('healthInsurance').value).toBe('Cassi');
+    expect(submit).not.toHaveBeenCalled();
   });
 
   it('editar o campo da IA tira a marca', async () => {

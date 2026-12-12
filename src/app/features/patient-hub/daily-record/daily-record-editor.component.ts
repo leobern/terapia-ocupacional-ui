@@ -70,6 +70,8 @@ export class DailyRecordEditorComponent {
   private labSequence = 0;
 
   constructor() {
+    const isDoctor = this.professional.read().role === 'doctor';
+
     effect(onCleanup => {
       const actions = computed<readonly EditorAction[]>(() => [
         ...(this.showParameters() ? [] : [{ id: 'parameters', label: 'Inserir parâmetros assistenciais' }]),
@@ -81,6 +83,8 @@ export class DailyRecordEditorComponent {
         this.editor.attach({
           actions,
           placeholder: 'Escreva a sua mensagem',
+          // Só o médico escreve a evolução: para os demais o rodapé segue avisando que não recebe mensagem.
+          ...(isDoctor ? { send: (text: string): boolean => this.evolution()?.dictate(text) === true } : {}),
           run: (action): void => {
             if (action === 'parameters') {
               this.showParameters.set(true);

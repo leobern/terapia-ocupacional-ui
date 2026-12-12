@@ -7,6 +7,7 @@ import {
 } from '../../../shared/components/record-form/record-form.component';
 import { I18nService } from '../../../shared/services/i18n.service';
 import { type ScreenAction } from '../../../shared/services/screen-actions.service';
+import { wardName } from '../../../shared/utils/ward-name';
 import {
   type CreateInternacaoRequest,
   InternacaoCreationPort,
@@ -63,7 +64,7 @@ export class AddStayAction {
     }
     const locations = [
       ...(unit ? [{ locationType: 'UNIDADE' as const, locationValue: unit }] : []),
-      ...(ward ? [{ locationType: 'ALA' as const, locationValue: ward }] : []),
+      ...(ward ? [{ locationType: 'ALA' as const, locationValue: wardName(ward) }] : []),
     ];
     const request: CreateInternacaoRequest = {
       ...(bedNumber ? { bedNumber } : {}),

@@ -117,6 +117,19 @@ describe('DailyRecordEditorComponent', () => {
     expect(actionIds()).toEqual(['lab', 'save']);
   });
 
+  it('o ditado do rodapé vai literal para a evolução do dia, mesmo só com números', async () => {
+    const area = (): HTMLTextAreaElement => root().querySelector('#evolution-text') as HTMLTextAreaElement;
+
+    expect(controller().message('peso 70')).toBeTrue();
+    await settle();
+    controller().message('estável');
+    await settle();
+
+    expect(area().value).toBe('peso 70 estável');
+    expect(writer.recorded).toEqual([]);
+    expect(actionIds()).toContain('save');
+  });
+
   it('salva só os parâmetros preenchidos e fecha o painel', async () => {
     const assistant = TestBed.inject(AiAssistantService);
 

@@ -13,6 +13,7 @@ import {
   type EditorAction,
 } from '../../../shared/services/assistant-editor-controller.service';
 import { ConnectivityService } from '../../../shared/services/connectivity.service';
+import { appendDictation } from '../../../shared/utils/append-dictation';
 import { NOW, ProfessionalProfileReader } from '../../home/professional-profile';
 import { DoctorContactPort } from '../../patient-registration/doctor-contact.port';
 import { MEDICAL_SPECIALTIES } from '../../patient-registration/medical-specialties';
@@ -36,6 +37,7 @@ export const DIAGNOSIS_SYNTH_FAILED_HINT =
 export const DOCTOR_LIST_FAILED_HINT = 'Não foi possível carregar os médicos. Tente de novo.';
 export const DOCTOR_SAVE_FAILED_HINT = 'Não foi possível trocar o médico responsável. Tente novamente.';
 export const DOCTOR_FIELDS_HINT = 'Informe nome e sobrenome, a especialidade e um contato com DDD.';
+export const DIAGNOSIS_TOO_LONG_HINT = 'O texto não cabe no prontuário. Encurte antes de acrescentar.';
 export const DIAGNOSIS_SAVE_FAILED_HINT =
   'Não foi possível salvar o diagnóstico. O texto foi mantido; tente novamente.';
 
@@ -146,6 +148,7 @@ export class DiagnosisEditorComponent implements OnInit {
         this.editor.attach({
           actions,
           placeholder: 'Escreva a sua mensagem',
+          send: (message: string): boolean => this.dictate(message),
           run: (action): void => {
             if (action === 'synthesize') {
               void this.synthesize();
@@ -276,6 +279,23 @@ export class DiagnosisEditorComponent implements OnInit {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** Mensagem ou ditado do rodapé: vai literal para o prontuário. `false` = não entrou, o texto segue no campo. */
+  private dictate(message: string): boolean {
+    if (this.busy()) {
+      return false;
+    }
+    const text = appendDictation(this.text(), message);
+
+    if (text.length > DIAGNOSIS_MAX_LENGTH) {
+      this.hint.set(DIAGNOSIS_TOO_LONG_HINT);
+
+      return false;
+    }
+    this.edit(text);
+
+    return true;
   }
 
   /** Lê a lista de médicos e contatos ao abrir o cadastro (a busca já vem aberta). */

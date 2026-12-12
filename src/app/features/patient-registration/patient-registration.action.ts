@@ -6,6 +6,7 @@ import { type RecordField } from '../../shared/components/record-form/record-for
 import { REGISTER_PATIENT_ACTION_ID } from '../../shared/services/assistant-action-router';
 import { I18nService } from '../../shared/services/i18n.service';
 import { type ScreenAction } from '../../shared/services/screen-actions.service';
+import { wardName } from '../../shared/utils/ward-name';
 import { HospitalContextService } from '../home/hospital-context.service';
 import { HypothesisWriter } from '../patient-hub/patient-hub-source';
 import { DoctorContactPort } from './doctor-contact.port';
@@ -224,7 +225,7 @@ export class PatientRegistrationAction {
     const ward = check(values['ward'], validateLocationValue);
     const locations = [
       ...(unit ? [{ locationType: 'UNIDADE' as const, locationValue: unit }] : []),
-      ...(ward ? [{ locationType: 'ALA' as const, locationValue: ward }] : []),
+      ...(ward ? [{ locationType: 'ALA' as const, locationValue: wardName(ward) }] : []),
     ];
 
     return {

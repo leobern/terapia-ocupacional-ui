@@ -14,6 +14,7 @@ import {
   DIAGNOSIS_OFFLINE_HINT,
   DIAGNOSIS_SAVE_FAILED_HINT,
   DIAGNOSIS_SYNTH_FAILED_HINT,
+  DIAGNOSIS_TOO_LONG_HINT,
   DiagnosisEditorComponent,
   DOCTOR_FIELDS_HINT,
   DOCTOR_LIST_FAILED_HINT,
@@ -170,6 +171,27 @@ describe('DiagnosisEditorComponent', () => {
     await type('   ');
 
     expect(actionIds()).toEqual([]);
+  });
+
+  it('o ditado do rodapé vai literal para o prontuário, depois do que já havia', async () => {
+    await type('AVC.');
+
+    expect(controller().message('disfagia leve')).toBeTrue();
+    await settle();
+
+    expect(area().value).toBe('AVC. disfagia leve');
+    expect(synth.calls).toEqual([]);
+    expect(writer.saved).toEqual([]);
+  });
+
+  it('ditado que passa do limite fica no campo de mensagem, com aviso', async () => {
+    await type('a'.repeat(DIAGNOSIS_MAX_LENGTH));
+
+    expect(controller().message('mais')).toBeFalse();
+    await settle();
+
+    expect(area().value.length).toBe(DIAGNOSIS_MAX_LENGTH);
+    expect(text()).toContain(DIAGNOSIS_TOO_LONG_HINT);
   });
 
   it('abre já com o texto atual na edição', async () => {

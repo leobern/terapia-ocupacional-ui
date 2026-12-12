@@ -6,6 +6,7 @@ import { IconButtonComponent } from '../../../shared/components/icon-button/icon
 import { InputChatAudioError, InputChatComponent } from '../../../shared/components/input-chat/input-chat.component';
 import { PhIconComponent } from '../../../shared/icons/ph-icon/ph-icon.component';
 import { ConnectivityService } from '../../../shared/services/connectivity.service';
+import { appendDictation } from '../../../shared/utils/append-dictation';
 import { NOW, ProfessionalProfileReader } from '../../home/professional-profile';
 import { DailyEvolutionSource } from './daily-evolution-source';
 import {
@@ -159,6 +160,17 @@ export class DailyEvolutionComponent {
     }
 
     return ok;
+  }
+
+  /** Mensagem ou ditado do rodapé: vai literal para o texto do dia. `false` = ainda não dá para receber. */
+  dictate(message: string): boolean {
+    if (!this.isDoctor || this.state() === 'idle' || this.state() === 'loading') {
+      return false;
+    }
+    this.touched.set(true);
+    this.draft.update(text => appendDictation(text, message));
+
+    return true;
   }
 
   protected addRow(): void {

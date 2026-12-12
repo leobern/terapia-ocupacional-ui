@@ -141,7 +141,7 @@ describe('ChangeLocationAction (US-002-2-06)', () => {
     flow.answer('ala Sul');
     await settle();
 
-    expect(resolve).toHaveBeenCalledWith(5, 'ALA', 'Sul');
+    expect(resolve).toHaveBeenCalledWith(5, 'ALA', 'Ala Sul');
   });
 
   it('MSG-11 shows the server message or the fallback', async () => {

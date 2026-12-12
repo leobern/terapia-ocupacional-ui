@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 
+import { spokenWardName } from '../../../shared/utils/ward-name';
 import { LocationExtractor, type LocationRequest } from './location-change.port';
 
 const KEYWORD = /\b(unidade|ala)\b/i;
@@ -21,6 +22,8 @@ export class ProvisionalLocationExtractor extends LocationExtractor {
       .replace(LINK, '')
       .replace(ARTICLE, '');
 
-    return { type: found[1].toLowerCase() === 'ala' ? 'ALA' : 'UNIDADE', value: rest.trim() };
+    return found[1].toLowerCase() === 'ala'
+      ? { type: 'ALA', value: spokenWardName(rest) }
+      : { type: 'UNIDADE', value: rest.trim() };
   }
 }
