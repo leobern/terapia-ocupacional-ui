@@ -52,8 +52,8 @@ interface MainButtonFace {
  *  - `audio` — grava a fala com as ondas reagindo à amplitude captada.
  *
  * O modo áudio é **ditado**: enquanto a pessoa fala, o texto reconhecido aparece no próprio campo; concluir
- * encerra a gravação e deixa o texto para revisar. Só o texto é enviado, por `send`. Sem `AudioTranscriber`
- * registrado, o campo grava e entrega o `Blob` em `audioSend`.
+ * encerra a gravação e deixa o texto para revisar. Só o texto é enviado, por `send`. Com `dictate` desligado (ou
+ * sem `AudioTranscriber`), o campo grava e entrega o `Blob` em `audioSend`.
  *
  * O componente é **indiferente à conectividade** (FR-018): não consulta
  * `navigator.onLine` nem escuta eventos de rede. Ele também não persiste nada
@@ -79,6 +79,8 @@ export class InputChatComponent {
   // sidebar desktop pode querer outro teto.
   readonly maxHeight = input<number>(160);
   readonly disabled = input<boolean>(false);
+  /** `false` quando quem consome precisa da gravação (ex.: a IA que sugere a evolução a partir do áudio). */
+  readonly dictate = input<boolean>(true);
 
   /**
    * Nome acessível do `<textarea>` (Princípio X). Opcional porque cai no
@@ -129,7 +131,7 @@ export class InputChatComponent {
    */
   protected readonly mainButtonFace = computed<MainButtonFace>(() => {
     if (this.mode() === 'audio') {
-      return this.transcriber
+      return this.dictates()
         ? { appearance: 'solid', ariaLabel: 'Concluir ditado', icon: 'check', kind: 'primary' }
         : { appearance: 'solid', ariaLabel: 'Enviar áudio', icon: 'paper-plane-tilt', kind: 'primary' };
     }
@@ -219,7 +221,7 @@ export class InputChatComponent {
   /** Cancelar: descarta a gravação. Nunca envia (FR-020). */
   protected onCancelAudio(): void {
     this.releaseCapture();
-    if (this.transcriber) {
+    if (this.dictates()) {
       this.dictation += 1;
       this.pendingSnapshot = null;
       this.value.set(this.valueBeforeDictation);
@@ -295,7 +297,7 @@ export class InputChatComponent {
 
     this.mode.set('text');
 
-    if (!this.transcriber) {
+    if (!this.dictates()) {
       this.audioSend.emit(blob);
       this.value.set('');
 
@@ -305,8 +307,12 @@ export class InputChatComponent {
     await this.finishDictation(session, blob);
   }
 
+  private dictates(): boolean {
+    return this.dictate() && this.transcriber !== null;
+  }
+
   private onSnapshot(session: number, snapshot: Blob): void {
-    if (session !== this.dictation || snapshot.size < MIN_SNAPSHOT_BYTES) {
+    if (!this.dictates() || session !== this.dictation || snapshot.size < MIN_SNAPSHOT_BYTES) {
       return;
     }
 

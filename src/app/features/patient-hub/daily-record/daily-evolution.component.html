@@ -125,6 +125,7 @@
         @if (connectivity.online()) {
           <app-input-chat
             class="evolution__chat"
+            [dictate]="false"
             placeholder="Grave um áudio com a evolução do dia"
             [disabled]="aiProcessing() || state() === 'loading'"
             (audioSend)="onAudio($event)"

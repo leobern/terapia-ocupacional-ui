@@ -597,6 +597,17 @@ describe('InputChatComponent', () => {
       expect(Math.abs(button.bottom - audio.bottom)).toBeLessThanOrEqual(1);
     });
 
+    it('com `dictate` desligado, entrega a gravação sem transcrever no campo', async () => {
+      fixture.componentRef.setInput('dictate', false);
+      await enterAudioMode();
+      snapshot(chunk);
+      mainButtonEl().click();
+      await flush();
+
+      expect(transcribe).not.toHaveBeenCalled();
+      expect(sentAudio.length).toBe(1);
+    });
+
     it('concluir deixa o texto para revisar e o envio manda só texto', async () => {
       await enterAudioMode();
       transcribe.and.resolveTo('bom dia, paciente estável');
