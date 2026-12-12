@@ -2,7 +2,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { AiAssistantService } from '../../services/ai-assistant.service';
 import { AssistantFormController } from '../../services/assistant-form-controller.service';
-import { FormAssistant } from '../../services/form-assistant';
+import { FormAssistant, type FormAssistResult } from '../../services/form-assistant';
 import { type FormActionDefinition, FormSubmitError, type FormValues } from '../../services/screen-actions.service';
 import { type DirectoryUser, UserDirectory } from '../../services/user-directory';
 import { AssistantFormComponent } from './assistant-form.component';
@@ -34,10 +34,10 @@ class FakeAssistant extends FormAssistant {
   result: FormValues | null = null;
   calls: unknown[] = [];
 
-  fill(_: FormActionDefinition, input: unknown): Promise<FormValues | null> {
-    this.calls.push(input);
+  fill(_: string, text: string): Promise<FormAssistResult | null> {
+    this.calls.push(text);
 
-    return Promise.resolve(this.result);
+    return Promise.resolve(this.result && { values: this.result, version: '1', warnings: [] });
   }
 }
 
@@ -64,6 +64,7 @@ describe('AssistantFormComponent', () => {
       }
       saved = values;
     },
+    formId: 'x',
     submitLabel: 'Criar',
     title: 'Criar',
   });

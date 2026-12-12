@@ -1,6 +1,7 @@
 import { inject, Injectable, type Signal, signal } from '@angular/core';
 
-import { FormAssistant, type FormAssistInput } from './form-assistant';
+import { AudioTranscriber } from './audio-transcriber';
+import { FormAssistant, type FormAssistInput, type FormAssistResult } from './form-assistant';
 import { type FormActionDefinition, type FormValues } from './screen-actions.service';
 
 /** O que o rodapé do painel precisa saber do formulário aberto para acioná-lo. */
@@ -28,6 +29,7 @@ export class AssistantFormController {
   private readonly hintSignal = signal<string | null>(null);
   private readonly assistingSignal = signal(false);
   private readonly assistant = inject(FormAssistant, { optional: true });
+  private readonly transcriber = inject(AudioTranscriber, { optional: true });
 
   constructor() {
     this.active = this.activeSignal.asReadonly();
@@ -58,14 +60,14 @@ export class AssistantFormController {
     this.hintSignal.set(null);
     this.assistingSignal.set(true);
     try {
-      const values = this.assistant ? await this.assistant.fill(form.definition(), input) : null;
+      const result = await this.fill(form.definition().formId, input);
 
-      if (values === null) {
+      if (result === null) {
         this.hintSignal.set(ASSIST_UNAVAILABLE_HINT);
 
         return false;
       }
-      form.apply(values);
+      form.apply(result.values);
 
       return true;
     } catch {
@@ -75,5 +77,14 @@ export class AssistantFormController {
     } finally {
       this.assistingSignal.set(false);
     }
+  }
+
+  private async fill(formId: string | undefined, input: FormAssistInput): Promise<FormAssistResult | null> {
+    if (!formId || !this.assistant) {
+      return null;
+    }
+    const text = input.text ?? (input.audio ? await this.transcriber?.transcribe(input.audio) : undefined);
+
+    return text?.trim() ? this.assistant.fill(formId, text) : null;
   }
 }

@@ -6,20 +6,30 @@ import {
   ASSIST_UNAVAILABLE_HINT,
   AssistantFormController,
 } from './assistant-form-controller.service';
-import { FormAssistant } from './form-assistant';
+import { AudioTranscriber } from './audio-transcriber';
+import { FormAssistant, type FormAssistResult } from './form-assistant';
 import { type FormActionDefinition, type FormValues } from './screen-actions.service';
 
-const definition: FormActionDefinition = { fields: [], submit: (): void => undefined, submitLabel: 'x', title: 'x' };
+const definition: FormActionDefinition = {
+  fields: [],
+  formId: 'x',
+  submit: (): void => undefined,
+  submitLabel: 'x',
+  title: 'x',
+};
 
 class FakeAssistant extends FormAssistant {
   mode: 'values' | 'null' | 'throw' = 'values';
 
-  fill(): Promise<FormValues | null> {
+  calls: [string, string][] = [];
+
+  fill(formId: string, text: string): Promise<FormAssistResult | null> {
+    this.calls.push([formId, text]);
     if (this.mode === 'throw') {
       return Promise.reject(new Error('x'));
     }
 
-    return Promise.resolve(this.mode === 'null' ? null : { text: 'ok' });
+    return Promise.resolve(this.mode === 'null' ? null : { values: { text: 'ok' }, version: '1', warnings: [] });
   }
 }
 
@@ -90,6 +100,38 @@ describe('AssistantFormController', () => {
 
     expect(await controller.assist({ audio: new Blob(['a']) })).toBeFalse();
     expect(controller.assistHint()).toBe(ASSIST_UNAVAILABLE_HINT);
+  });
+
+  it('audio is transcribed and the AI receives the text with the form id', async () => {
+    TestBed.overrideProvider(AudioTranscriber, {
+      useValue: { transcribe: (): Promise<string> => Promise.resolve('leito dois') },
+    });
+    const controller = TestBed.inject(AssistantFormController);
+
+    controller.attach(make());
+
+    expect(await controller.assist({ audio: new Blob(['a']) })).toBeTrue();
+    expect((TestBed.inject(FormAssistant) as FakeAssistant).calls).toEqual([['x', 'leito dois']]);
+  });
+
+  it('a form without formId is not sent to the AI', async () => {
+    const controller = TestBed.inject(AssistantFormController);
+
+    controller.attach({ ...make(), definition: signal({ ...definition, formId: undefined }) });
+
+    expect(await controller.assist({ text: 'oi' })).toBeFalse();
+    expect((TestBed.inject(FormAssistant) as FakeAssistant).calls).toEqual([]);
+  });
+
+  it('input with nothing said, or audio without a transcriber, is not sent to the AI', async () => {
+    const controller = TestBed.inject(AssistantFormController);
+
+    controller.attach(make());
+
+    expect(await controller.assist({})).toBeFalse();
+    expect(await controller.assist({ text: '  ' })).toBeFalse();
+    expect(await controller.assist({ audio: new Blob(['a']) })).toBeFalse();
+    expect((TestBed.inject(FormAssistant) as FakeAssistant).calls).toEqual([]);
   });
 
   it('assist without an open form does nothing', async () => {

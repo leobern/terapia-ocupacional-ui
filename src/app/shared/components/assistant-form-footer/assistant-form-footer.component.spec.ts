@@ -3,7 +3,8 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
 import { AssistantFormController } from '../../services/assistant-form-controller.service';
-import { FormAssistant } from '../../services/form-assistant';
+import { AudioTranscriber } from '../../services/audio-transcriber';
+import { FormAssistant, type FormAssistResult } from '../../services/form-assistant';
 import { type FormActionDefinition, type FormValues } from '../../services/screen-actions.service';
 import { AssistantFormFooterComponent } from './assistant-form-footer.component';
 
@@ -11,10 +12,10 @@ class FakeAssistant extends FormAssistant {
   result: FormValues | null = { text: 'x' };
   calls: unknown[] = [];
 
-  fill(_: FormActionDefinition, input: unknown): Promise<FormValues | null> {
-    this.calls.push(input);
+  fill(_: string, text: string): Promise<FormAssistResult | null> {
+    this.calls.push(text);
 
-    return Promise.resolve(this.result);
+    return Promise.resolve(this.result && { values: this.result, version: '1', warnings: [] });
   }
 }
 
@@ -26,6 +27,7 @@ describe('AssistantFormFooterComponent', () => {
   const form = (extra: Partial<FormActionDefinition> = {}): FormActionDefinition => ({
     fields: [],
     submit: (): void => undefined,
+    formId: 'x',
     submitLabel: 'Criar',
     title: 'Criar',
     ...extra,
@@ -44,7 +46,10 @@ describe('AssistantFormFooterComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AssistantFormFooterComponent],
-      providers: [{ provide: FormAssistant, useClass: FakeAssistant }],
+      providers: [
+        { provide: FormAssistant, useClass: FakeAssistant },
+        { provide: AudioTranscriber, useValue: { transcribe: (): Promise<string> => Promise.resolve('oi') } },
+      ],
     }).compileComponents();
     assistant = TestBed.inject(FormAssistant) as FakeAssistant;
     controller = TestBed.inject(AssistantFormController);
@@ -70,7 +75,7 @@ describe('AssistantFormFooterComponent', () => {
     (el().querySelector('app-tip button') as HTMLButtonElement).click();
     await settle();
 
-    expect(assistant.calls).toEqual([{ text: 'Avisar Rafael' }]);
+    expect(assistant.calls).toEqual(['Avisar Rafael']);
   });
 
   it('mensagem enviada com sucesso limpa o campo; sem IA avisa e mantém o texto', async () => {

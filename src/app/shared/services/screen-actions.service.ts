@@ -59,6 +59,8 @@ export interface FormActionDefinition {
   /** Texto digitado abaixo do título, antes de surgirem os campos; ausente = texto padrão do cadastro. */
   readonly description?: string;
   readonly submitLabel: string;
+  /** Identificador do cadastro no backend do assistente; ausente = sem preenchimento por IA. */
+  readonly formId?: string;
   readonly fields: readonly FormFieldDefinition[];
   /** Placeholder do campo de mensagem/áudio do rodapé (ex.: "Fale ou escreva a notificação"). */
   readonly messagePlaceholder?: string;
