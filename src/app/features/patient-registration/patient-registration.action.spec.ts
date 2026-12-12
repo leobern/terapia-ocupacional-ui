@@ -54,6 +54,22 @@ describe('PatientRegistrationAction (formulário com todos os campos)', () => {
     expect(fields.length).toBe(13);
   });
 
+  it('informa o cadastro ao assistente e aponta datas inválidas pela regra do salvamento', () => {
+    const fields = (
+      action.editor?.inputs?.['fields'] as () => { id: string; check?: (value: string) => string | null }[]
+    )();
+    const check = (id: string, value: string): string | null | undefined =>
+      fields.find(f => f.id === id)?.check?.(value);
+
+    expect(action.editor?.inputs?.['formId']).toBe('cadastrar-paciente');
+    // o início da terapia nutricional pode ser futuro; só a data ilegível é erro nele
+    expect(check('nutritionalTherapyStartDate', '99/99/9999')).toBeTruthy();
+    for (const id of ['birthDate', 'hospitalAdmissionDate']) {
+      expect(check(id, '01/01/2999')).toBeTruthy();
+      expect(check(id, '01/01/2020')).toBeNull();
+    }
+  });
+
   it('um dado só já cadastra o paciente e abre a tela dele', async () => {
     await submit()({ fullName: 'Maria da Silva' });
 

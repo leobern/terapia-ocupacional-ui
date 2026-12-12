@@ -9,6 +9,8 @@ import { type FormActionDefinition, type FormValues } from '../../services/scree
 import { AssistantFormFooterComponent } from './assistant-form-footer.component';
 
 class FakeAssistant extends FormAssistant {
+  readonly warmUp = jasmine.createSpy('warmUp');
+
   result: FormValues | null = { text: 'x' };
   calls: unknown[] = [];
 

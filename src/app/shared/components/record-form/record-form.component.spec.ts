@@ -2,7 +2,12 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { AiAssistantService } from '../../services/ai-assistant.service';
 import { AssistantEditorController } from '../../services/assistant-editor-controller.service';
+import { FormAssistant, type FormAssistResult } from '../../services/form-assistant';
 import {
+  RECORD_FORM_AI_MARK,
+  RECORD_FORM_ASSIST_BUSY,
+  RECORD_FORM_ASSIST_FAILED,
+  RECORD_FORM_ASSIST_NOTHING,
   RECORD_FORM_EMPTY_HINT,
   RECORD_FORM_FAILED_HINT,
   type RecordField,
@@ -219,5 +224,228 @@ describe('RecordFormComponent', () => {
     setup([{ id: 'x', kind: 'select', label: 'X' }]);
 
     expect(el().querySelector('#rf-x')).not.toBeNull();
+  });
+});
+
+const AI_FIELDS: readonly RecordField[] = [
+  { id: 'fullName', kind: 'text', label: 'Nome' },
+  { check: value => (value === '01/01/2999' ? 'Data inválida.' : null), id: 'birthDate', kind: 'text', label: 'Data' },
+  { id: 'bedNumber', kind: 'text', label: 'Leito' },
+  { id: 'diagnosis', kind: 'area', label: 'Diagnóstico' },
+  { id: 'doctor', kind: 'select', label: 'Médico', options: [{ label: 'Dra. Ana', value: '4' }] },
+  { id: 'tags', kind: 'multi', label: 'Etiquetas', options: [{ label: 'A', value: 'a' }] },
+];
+
+describe('RecordFormComponent com preenchimento por IA (spec 002, US1)', () => {
+  let fixture: ComponentFixture<RecordFormComponent>;
+  let submit: jasmine.Spy;
+  let fill: jasmine.Spy;
+  let warmUp: jasmine.Spy;
+  let controller: AssistantEditorController;
+
+  function setup(formId: string | null = 'cadastrar-paciente'): void {
+    submit = jasmine.createSpy('submit').and.resolveTo();
+    fill = jasmine.createSpy('fill');
+    warmUp = jasmine.createSpy('warmUp');
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AiAssistantService, useValue: { closePanel: jasmine.createSpy('closePanel') } },
+        { provide: FormAssistant, useValue: { fill, warmUp } },
+      ],
+    });
+    controller = TestBed.inject(AssistantEditorController);
+    fixture = TestBed.createComponent(RecordFormComponent);
+    fixture.componentRef.setInput('fields', AI_FIELDS);
+    fixture.componentRef.setInput('submitLabel', 'Salvar');
+    fixture.componentRef.setInput('submit', submit);
+    if (formId !== null) {
+      fixture.componentRef.setInput('formId', formId);
+    }
+    fixture.detectChanges();
+  }
+
+  const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const settle = async (): Promise<void> => {
+    await new Promise(resolve => setTimeout(resolve));
+    fixture.detectChanges();
+  };
+  const field = (id: string): HTMLInputElement => el().querySelector<HTMLInputElement>(`#rf-${id}`) as HTMLInputElement;
+  const type = (id: string, text: string): void => {
+    field(id).value = text;
+    field(id).dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  };
+  const answer = (
+    values: FormAssistResult['values'],
+    warnings: FormAssistResult['warnings'] = [],
+  ): FormAssistResult => ({ values, version: '1', warnings });
+  const say = async (text: string): Promise<void> => {
+    controller.message(text);
+    await settle();
+  };
+  const status = (): string => el().querySelector('[role="status"]')?.textContent ?? '';
+  const marks = (): number => el().querySelectorAll('.rf__ai').length;
+  const tip = (label: string): void => {
+    Array.from(el().querySelectorAll<HTMLButtonElement>('button'))
+      .find(button => button.textContent.trim() === label)
+      ?.click();
+    fixture.detectChanges();
+  };
+
+  it('acorda o serviço ao abrir', () => {
+    setup();
+
+    expect(warmUp).toHaveBeenCalledOnceWith('cadastrar-paciente');
+  });
+
+  it('sem formId não há preenchimento por IA nem aquecimento', () => {
+    setup(null);
+
+    expect(warmUp).not.toHaveBeenCalled();
+    expect(controller.active()?.send).toBeUndefined();
+    expect(el().querySelector('[role="status"]')).toBeNull();
+  });
+
+  it('preenche, converte a data, marca com texto e não salva nada', async () => {
+    setup();
+    fill.and.resolveTo(answer({ birthDate: '1958-03-03', doctor: '4', fullName: 'Maria da Silva' }));
+
+    await say('Maria da Silva, nascida em 3 de março de 1958');
+
+    expect(field('fullName').value).toBe('Maria da Silva');
+    expect(field('birthDate').value).toBe('03/03/1958');
+    expect(marks()).toBe(3);
+    expect(el().textContent).toContain(RECORD_FORM_AI_MARK);
+    expect(status()).toContain('3 campos preenchidos pela IA');
+    expect(status()).toContain('Você disse: “Maria da Silva, nascida em 3 de março de 1958”');
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('anuncia que está entendendo e segura a mensagem seguinte no campo', async () => {
+    setup();
+    fill.and.returnValue(new Promise<FormAssistResult>(() => undefined));
+
+    await say('leito 3');
+
+    expect(status()).toContain(RECORD_FORM_ASSIST_BUSY);
+    expect(controller.message('leito 4')).toBeFalse();
+    expect(fill).toHaveBeenCalledTimes(1);
+  });
+
+  it('não troca em silêncio o que já foi digitado; o profissional aceita ou mantém', async () => {
+    setup();
+    type('bedNumber', '7');
+    type('fullName', 'Ana');
+    fill.and.resolveTo(answer({ bedNumber: '14', fullName: 'Maria' }));
+
+    await say('Maria, leito 14');
+
+    expect(field('bedNumber').value).toBe('7');
+    expect(status()).toContain('2 campos já preenchidos têm outro valor');
+    expect(el().textContent).toContain('A IA entendeu “14”');
+
+    tip('Usar o valor da IA');
+
+    expect(field('fullName').value).toBe('Maria');
+    expect(marks()).toBe(1);
+    tip('Manter o atual');
+
+    expect(field('bedNumber').value).toBe('7');
+    expect(el().querySelector('.rf__suggestion')).toBeNull();
+  });
+
+  it('editar o campo da IA tira a marca', async () => {
+    setup();
+    fill.and.resolveTo(answer({ bedNumber: '14' }));
+    await say('leito 14');
+
+    type('bedNumber', '15');
+
+    expect(marks()).toBe(0);
+  });
+
+  it('valor inválido da IA aponta o erro no campo pela regra do cadastro manual', async () => {
+    setup();
+    fill.and.resolveTo(answer({ birthDate: '2999-01-01' }));
+
+    await say('nasceu em 2999');
+
+    expect(el().textContent).toContain('Data inválida.');
+    type('birthDate', '01/01/2999');
+
+    expect(el().textContent).not.toContain('Data inválida.');
+  });
+
+  it('descarta o que o formulário não oferece', async () => {
+    setup();
+    fill.and.resolveTo(
+      answer({ bedNumber: '  ', doctor: '99', inventado: 'x', tags: 'a', unit: [] as unknown as string }),
+    );
+
+    await say('x');
+
+    expect(marks()).toBe(0);
+    expect(status()).toContain(RECORD_FORM_ASSIST_NOTHING);
+    expect(status()).not.toContain('campo preenchido');
+  });
+
+  it('número vira texto e o singular é anunciado', async () => {
+    setup();
+    fill.and.resolveTo(answer({ bedNumber: 8 as unknown as string }));
+
+    await say('leito 8');
+
+    expect(field('bedNumber').value).toBe('8');
+    expect(status()).toContain('1 campo preenchido pela IA');
+  });
+
+  it('mostra os avisos no campo e no ditado', async () => {
+    setup();
+    type('bedNumber', '2');
+    fill.and.resolveTo(
+      answer({ bedNumber: '8' }, [
+        { code: 'NOME_AMBIGUO', field: 'doctor' },
+        { code: 'CONFIRA_CORRECAO', field: null },
+      ]),
+    );
+
+    await say('leito 8');
+
+    expect(el().textContent).toContain('serve para mais de uma opção');
+    expect(status()).toContain('confira os campos');
+    expect(status()).toContain('1 campo já preenchido tem outro valor');
+  });
+
+  for (const [caso, resultado] of [
+    ['rejeita', (): Promise<null> => Promise.reject(new Error('503'))],
+    ['não consegue', (): Promise<null> => Promise.resolve(null)],
+  ] as const) {
+    it(`quando a IA ${caso}, o formulário fica como estava e o aviso aparece`, async () => {
+      setup();
+      type('fullName', 'Ana');
+      fill.and.callFake(resultado);
+
+      await say('x');
+
+      expect(field('fullName').value).toBe('Ana');
+      expect(status()).toContain(RECORD_FORM_ASSIST_FAILED);
+    });
+  }
+
+  it('resposta que chega depois de o formulário fechar é descartada', async () => {
+    setup();
+    let resolve!: (result: FormAssistResult) => void;
+
+    fill.and.returnValue(new Promise<FormAssistResult>(done => (resolve = done)));
+    controller.message('leito 3');
+    const signal = fill.calls.mostRecent().args[2] as AbortSignal;
+    const component = fixture.componentInstance as unknown as { values: () => Record<string, string> };
+
+    fixture.destroy();
+    resolve(answer({ bedNumber: '3' }));
+    await new Promise(done => setTimeout(done));
+
+    expect(signal.aborted).toBeTrue();
+    expect(component.values()).toEqual({});
   });
 });

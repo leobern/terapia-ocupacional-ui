@@ -24,6 +24,20 @@ describe('EditPatientAction (formulário da identificação)', () => {
     return { fields: inputs['fields'], initial: inputs['initial'], submit: inputs['submit'] };
   }
 
+  it('informa o cadastro ao assistente e aponta nascimento inválido', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const action = TestBed.inject(EditPatientAction).build(
+      { birthDate: null, fullName: null, id: '7', medicalRecordNumber: null, sex: null },
+      () => undefined,
+    );
+    const fields = action.editor?.inputs?.['fields'] as { id: string; check?: (value: string) => string | null }[];
+    const birth = fields.find(f => f.id === 'birthDate');
+
+    expect(action.editor?.inputs?.['formId']).toBe('alterar-paciente');
+    expect(birth?.check?.('31/02/2000')).toBeTruthy();
+    expect(birth?.check?.('01/02/2000')).toBeNull();
+  });
+
   it('abre com os campos já preenchidos (sem os vazios)', () => {
     const { fields, initial } = build();
 

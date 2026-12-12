@@ -59,3 +59,90 @@
 
   @include typography.body-md;
 }
+
+// Marcas do preenchimento por IA (spec 002): sempre com texto, nunca só cor.
+.rf__ai {
+  display: flex;
+  align-items: center;
+  gap: tokens.$space-4;
+  margin: 0;
+  padding-inline: tokens.$space-8;
+  color: tokens.c(secondary);
+
+  @include typography.caption;
+}
+
+.rf__warning,
+.rf__sent {
+  margin: 0;
+  padding-inline: tokens.$space-8;
+  color: tokens.c(content-1);
+  overflow-wrap: anywhere;
+
+  @include typography.caption;
+}
+
+.rf__sent {
+  color: tokens.c(content-4);
+}
+
+.rf__suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: tokens.$space-8;
+
+  .rf__warning {
+    flex-basis: 100%;
+  }
+}
+
+// Fica à vista acima do campo de mensagem, mesmo com o formulário rolado.
+.rf__status {
+  position: sticky;
+  bottom: 0;
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-4;
+  padding: tokens.$space-16 tokens.$space-8;
+  border: 1px solid tokens.c(border);
+  border-radius: tokens.$radius-md;
+  background: tokens.c(surface);
+
+  &--empty {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+.rf__status-text {
+  display: flex;
+  align-items: center;
+  gap: tokens.$space-8;
+  margin: 0;
+  padding-inline: tokens.$space-8;
+  color: tokens.c(content-1);
+
+  @include typography.body-md;
+}
+
+.rf__status-icon--busy {
+  animation: rf-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes rf-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rf__status-icon--busy {
+    animation: none;
+  }
+}

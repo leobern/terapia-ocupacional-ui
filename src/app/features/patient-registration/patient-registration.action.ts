@@ -53,6 +53,7 @@ export class PatientRegistrationAction {
         description: t('formDescription'),
         inputs: {
           fields: (): readonly RecordField[] => this.fields(t),
+          formId: 'cadastrar-paciente',
           submit: (values: Readonly<Record<string, string>>): Promise<void> => this.submit(values, t),
           submitLabel: t('savePatient'),
         },
@@ -66,7 +67,14 @@ export class PatientRegistrationAction {
   private fields(t: (key: string) => string): readonly RecordField[] {
     return [
       { id: 'fullName', kind: 'text', label: 'Nome completo', placeholder: 'Ex.: Maria da Silva Santos' },
-      { half: true, id: 'birthDate', kind: 'text', label: 'Data de nascimento', placeholder: 'dd/mm/aaaa' },
+      {
+        check: this.check(t, raw => validateBirthDate(raw, new Date())),
+        half: true,
+        id: 'birthDate',
+        kind: 'text',
+        label: 'Data de nascimento',
+        placeholder: 'dd/mm/aaaa',
+      },
       {
         half: true,
         id: 'sex',
@@ -95,14 +103,33 @@ export class PatientRegistrationAction {
       { id: 'bedNumber', kind: 'text', label: 'Leito', placeholder: 'Ex.: 14' },
       { id: 'healthInsurance', kind: 'text', label: 'Convênio', placeholder: 'Ex.: Unimed' },
       { id: 'admissionNumber', kind: 'text', label: 'Número de atendimento', placeholder: 'Ex.: 20260001234' },
-      { id: 'hospitalAdmissionDate', kind: 'text', label: 'Data de internação', placeholder: 'dd/mm/aaaa' },
       {
+        check: this.check(t, raw => validateHospitalAdmissionDate(raw, new Date())),
+        id: 'hospitalAdmissionDate',
+        kind: 'text',
+        label: 'Data de internação',
+        placeholder: 'dd/mm/aaaa',
+      },
+      {
+        check: this.check(t, raw => validateNutritionalTherapyStartDate(raw, new Date())),
         id: 'nutritionalTherapyStartDate',
         kind: 'text',
         label: 'Início da terapia nutricional',
         placeholder: 'dd/mm/aaaa',
       },
     ];
+  }
+
+  /** A mesma regra do salvamento, para o campo apontar o erro do que veio da IA. */
+  private check<T>(
+    t: (key: string) => string,
+    rule: (text: string) => RuleResult<T>,
+  ): (value: string) => string | null {
+    return value => {
+      const result = rule(value);
+
+      return 'code' in result ? t(`messages.${result.code}`) : null;
+    };
   }
 
   private async loadDoctors(): Promise<void> {

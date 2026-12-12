@@ -25,8 +25,13 @@
             [placeholder]="field.placeholder ?? 'Selecione'"
             [options]="labels(field)"
             [value]="selectedLabel(field)"
+            [error]="errorOf(field)"
             (valueChange)="pick(field, $event)"
-          />
+          >
+            <ng-container
+              *ngTemplateOutlet="assist; context: { $implicit: field }"
+            />
+          </app-field-card>
         }
         @case ('area') {
           <app-field-card
@@ -35,8 +40,13 @@
             [placeholder]="field.placeholder ?? ''"
             [rows]="4"
             [value]="value(field)"
+            [error]="errorOf(field)"
             (valueChange)="set(field, $event)"
-          />
+          >
+            <ng-container
+              *ngTemplateOutlet="assist; context: { $implicit: field }"
+            />
+          </app-field-card>
         }
         @default {
           <app-field-card
@@ -44,8 +54,13 @@
             [inputId]="'rf-' + field.id"
             [placeholder]="field.placeholder ?? ''"
             [value]="value(field)"
+            [error]="errorOf(field)"
             (valueChange)="set(field, $event)"
-          />
+          >
+            <ng-container
+              *ngTemplateOutlet="assist; context: { $implicit: field }"
+            />
+          </app-field-card>
         }
       }
     </div>
@@ -53,4 +68,51 @@
   @if (hint(); as message) {
     <p class="rf__hint" role="alert">{{ message }}</p>
   }
+  @if (formId()) {
+    <!-- Região sempre presente: o leitor de tela anuncia início, fim e falha. -->
+    <div
+      class="rf__status"
+      role="status"
+      [class.rf__status--empty]="status() === ''"
+    >
+      @if (status(); as message) {
+        <p class="rf__status-text">
+          <ph-icon
+            name="sparkle"
+            [class.rf__status-icon--busy]="assisting()"
+            [size]="16"
+            [attr.aria-hidden]="true"
+          />
+          {{ message }}
+        </p>
+        <p class="rf__sent">Você disse: “{{ sentText() }}”</p>
+        @for (warning of generalWarnings(); track warning) {
+          <p class="rf__warning">{{ warning }}</p>
+        }
+      }
+    </div>
+  }
 </div>
+
+<ng-template #assist let-field>
+  @if (fromAi().has(field.id)) {
+    <p class="rf__ai">
+      <ph-icon name="sparkle" [size]="16" [attr.aria-hidden]="true" />
+      {{ aiMark }}
+    </p>
+  }
+  @if (warningOf(field); as warning) {
+    <p class="rf__warning">{{ warning }}</p>
+  }
+  @if (suggestions()[field.id]) {
+    <div class="rf__suggestion">
+      <p class="rf__warning">A IA entendeu “{{ suggestionLabel(field) }}”.</p>
+      <app-tip
+        label="Usar o valor da IA"
+        [primary]="true"
+        (click)="accept(field)"
+      />
+      <app-tip label="Manter o atual" (click)="dismiss(field)" />
+    </div>
+  }
+</ng-template>

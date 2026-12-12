@@ -29,7 +29,7 @@ export class AddStayAction {
     const fields: readonly RecordField[] = [
       { id: 'unit', kind: 'text', label: t('kinds.unidade'), placeholder: 'Ex.: UTI Adulto' },
       { id: 'ward', kind: 'text', label: t('kinds.ala'), placeholder: 'Ex.: Ala 2' },
-      { id: 'bed', kind: 'text', label: t('kinds.leito'), placeholder: 'Ex.: 14' },
+      { id: 'bedNumber', kind: 'text', label: t('kinds.leito'), placeholder: 'Ex.: 14' },
     ];
 
     return {
@@ -38,6 +38,7 @@ export class AddStayAction {
         description: t('description'),
         inputs: {
           fields,
+          formId: 'nova-internacao',
           submit: (values: Readonly<Record<string, string>>): Promise<void> =>
             this.submit(patientId, values, onSaved, t),
           submitLabel: t('save'),
@@ -55,9 +56,9 @@ export class AddStayAction {
     onSaved: () => void,
     t: Translate,
   ): Promise<void> {
-    const { unit, ward, bed } = values;
+    const { unit, ward, bedNumber } = values;
 
-    if (!unit && !ward && !bed) {
+    if (!unit && !ward && !bedNumber) {
       throw new RecordFormError(t('messages.empty'));
     }
     const locations = [
@@ -65,7 +66,7 @@ export class AddStayAction {
       ...(ward ? [{ locationType: 'ALA' as const, locationValue: ward }] : []),
     ];
     const request: CreateInternacaoRequest = {
-      ...(bed ? { bedNumber: bed } : {}),
+      ...(bedNumber ? { bedNumber } : {}),
       ...(locations.length > 0 ? { locations } : {}),
     };
 

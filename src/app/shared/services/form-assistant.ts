@@ -25,5 +25,9 @@ export interface FormAssistResult {
  * (sem IA ou sem internet). Devolver `null` (ou rejeitar) = a IA não conseguiu: o formulário fica como está.
  */
 export abstract class FormAssistant {
-  abstract fill(formId: string, text: string): Promise<FormAssistResult | null>;
+  /** `signal` abortado = a resposta não interessa mais (o formulário fechou). */
+  abstract fill(formId: string, text: string, signal?: AbortSignal): Promise<FormAssistResult | null>;
+
+  /** Ao abrir um cadastro: acorda o serviço de IA sem bloquear a tela. */
+  abstract warmUp(formId: string): void;
 }

@@ -16,7 +16,8 @@ export interface ActiveAssistantEditor {
   readonly run: (id: string) => void;
   readonly placeholder: string;
   /** Recebe o texto do campo de mensagem; ausente = o editor ainda não aceita pedidos por mensagem. */
-  readonly send?: (message: string) => void;
+  /** Devolver `false` = não pode receber agora: o texto continua no campo. */
+  readonly send?: (message: string) => unknown;
   /**
    * Rótulo do CTA que substitui os chips enquanto há texto no campo de mensagem (ex.: "Buscar fórmulas"): digitar em
    * qualquer entrada do painel troca os atalhos pelo CTA da ação (Thiago, 2026-11-29). Exige `send`.
@@ -71,9 +72,8 @@ export class AssistantEditorController {
 
     if (send && text.trim()) {
       this.hintSignal.set(null);
-      send(text.trim());
 
-      return true;
+      return send(text.trim()) !== false;
     }
     this.hintSignal.set(EDITOR_ASSIST_UNAVAILABLE_HINT);
 

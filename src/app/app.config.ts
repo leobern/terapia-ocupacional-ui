@@ -36,6 +36,7 @@ import { DailyPatientsSource } from './features/home/daily-patients';
 import { HomeHospitalsApiService } from './features/home/data-access/home-hospitals-api.service';
 import { HomeNotificationsApiService } from './features/home/data-access/home-notifications-api.service';
 import { HomeNotificationsSource } from './features/home/home-notifications-source';
+import { HospitalContextService } from './features/home/hospital-context.service';
 import { LinkRevocationChecker } from './features/home/link-revocation-checker';
 import { LinkedHospitalsReader } from './features/home/linked-hospitals';
 import { LocalProfessionalProfileReader } from './features/home/local-professional-profile-reader';
@@ -165,14 +166,22 @@ import { WelcomeSource } from './features/welcome/welcome-source';
 import { JwtSessionRoleReader } from './shared/auth/jwt-session-role-reader';
 import { SessionRoleReader } from './shared/auth/session-role';
 import { devTokenInterceptor } from './shared/dev-backend/dev-token.interceptor';
+import { ActiveHospital } from './shared/services/active-hospital';
 import { ASSISTANT_QUERY_RESOLVERS } from './shared/services/assistant-query-resolver';
 import { AudioTranscriber } from './shared/services/audio-transcriber';
 import { FormAssistant } from './shared/services/form-assistant';
 import { HttpAudioTranscriber } from './shared/services/http-audio-transcriber';
+import { HttpFormAssistant } from './shared/services/http-form-assistant';
 import { PrivacyOverlayService } from './shared/services/privacy-overlay.service';
-import { ProvisionalFormAssistant } from './shared/services/provisional-form-assistant';
 import { ProvisionalUserDirectory } from './shared/services/provisional-user-directory';
 import { UserDirectory } from './shared/services/user-directory';
+
+/** O hospital escolhido pelo profissional, para quem em `shared/` precisa dele. */
+function activeHospital(): ActiveHospital {
+  const context = inject(HospitalContextService);
+
+  return { id: (): number | null => context.selected()?.id ?? null };
+}
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -254,7 +263,8 @@ export const appConfig: ApplicationConfig = {
     { provide: InfusedIntakeSource, useClass: PrescribedIntakeSource },
     { provide: FoodRecallSource, useClass: ProvisionalFoodRecallSource },
     { provide: AudioTranscriber, useClass: HttpAudioTranscriber },
-    { provide: FormAssistant, useClass: ProvisionalFormAssistant },
+    { provide: ActiveHospital, useFactory: activeHospital },
+    { provide: FormAssistant, useClass: HttpFormAssistant },
     { provide: PriorStaysSource, useClass: ProvisionalPriorStaysSource },
     { provide: PriorStaysSynthesizer, useClass: ProvisionalPriorStaysSynthesizer },
     { provide: HomeNotificationsSource, useClass: HomeNotificationsApiService },

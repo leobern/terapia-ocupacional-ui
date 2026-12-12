@@ -31,6 +31,8 @@ class FakeDirectory extends UserDirectory {
 }
 
 class FakeAssistant extends FormAssistant {
+  readonly warmUp = jasmine.createSpy('warmUp');
+
   result: FormValues | null = null;
   calls: unknown[] = [];
 

@@ -19,6 +19,8 @@ const definition: FormActionDefinition = {
 };
 
 class FakeAssistant extends FormAssistant {
+  readonly warmUp = jasmine.createSpy('warmUp');
+
   mode: 'values' | 'null' | 'throw' = 'values';
 
   calls: [string, string][] = [];

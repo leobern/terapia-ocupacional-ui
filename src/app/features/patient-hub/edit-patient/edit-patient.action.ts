@@ -40,7 +40,14 @@ export class EditPatientAction {
     const t = this.t();
     const fields: readonly RecordField[] = [
       { id: 'fullName', kind: 'text', label: t('fields.name'), placeholder: 'Ex.: Maria da Silva Santos' },
-      { half: true, id: 'birthDate', kind: 'text', label: t('fields.birthDate'), placeholder: 'dd/mm/aaaa' },
+      {
+        check: value => (parseBirthDate(value) === null ? t('messages.invalidBirthDate') : null),
+        half: true,
+        id: 'birthDate',
+        kind: 'text',
+        label: t('fields.birthDate'),
+        placeholder: 'dd/mm/aaaa',
+      },
       {
         half: true,
         id: 'sex',
@@ -65,6 +72,7 @@ export class EditPatientAction {
         description: t('description'),
         inputs: {
           fields,
+          formId: 'alterar-paciente',
           initial,
           submit: (values: Readonly<Record<string, string>>): Promise<void> =>
             this.submit(patient.id, values, onSaved, t),

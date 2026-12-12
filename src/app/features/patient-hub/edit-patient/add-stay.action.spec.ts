@@ -24,13 +24,14 @@ describe('AddStayAction ("+" da localização do paciente)', () => {
     const action = TestBed.inject(AddStayAction).build('7', () => undefined);
     const fields = action.editor?.inputs?.['fields'] as { id: string }[];
 
-    expect(fields.map(f => f.id)).toEqual(['unit', 'ward', 'bed']);
+    expect(fields.map(f => f.id)).toEqual(['unit', 'ward', 'bedNumber']);
+    expect(action.editor?.inputs?.['formId']).toBe('nova-internacao');
   });
 
   it('cria a internação com o que foi informado', async () => {
     const submit = submitOf('7');
 
-    await submit({ bed: '14', ward: 'Ala 2' });
+    await submit({ bedNumber: '14', ward: 'Ala 2' });
 
     expect(create).toHaveBeenCalledOnceWith(7, {
       bedNumber: '14',
@@ -66,7 +67,7 @@ describe('AddStayAction ("+" da localização do paciente)', () => {
   it('só o leito não envia localizações', async () => {
     const submit = submitOf('7');
 
-    await submit({ bed: '3' });
+    await submit({ bedNumber: '3' });
 
     expect(create).toHaveBeenCalledOnceWith(7, { bedNumber: '3' });
   });
