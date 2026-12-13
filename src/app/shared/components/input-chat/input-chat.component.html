@@ -88,8 +88,8 @@
   -->
   <p
     class="input-chat__status"
-    [class.input-chat__status--warning]="dictationFailed() && hasValue()"
     aria-live="polite"
+    [class.input-chat__status--warning]="dictationFailed() && hasValue()"
   >
     @if (mode() === 'audio') {
       Gravando. O que você falar aparece no campo. Toque em concluir ditado para

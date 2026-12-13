@@ -242,6 +242,19 @@ describe('DiagnosisEditorComponent', () => {
     expect(assistant.closePanel).toHaveBeenCalledWith();
   });
 
+  it('salva mesmo quando a tela não pede para ser avisada', async () => {
+    fixture = TestBed.createComponent(DiagnosisEditorComponent);
+    fixture.componentRef.setInput('patientId', 'p1');
+    fixture.componentRef.setInput('initialText', '');
+    fixture.componentRef.setInput('responsibleName', 'Dr. Wanderson Romualdo');
+    fixture.componentRef.setInput('responsibleRole', 'Médico assistente');
+    await settle();
+    await type('Sem quem avisar');
+    await run('save');
+
+    expect(writer.saved[0]).toEqual(jasmine.objectContaining({ text: 'Sem quem avisar' }));
+  });
+
   it('na falha da IA avisa em texto e mantém o texto para salvar à mão', async () => {
     synth.result = Promise.reject(new Error('fora do ar'));
     await type('colado');
