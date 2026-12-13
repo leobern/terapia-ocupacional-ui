@@ -1,27 +1,19 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { createBdd } from 'playwright-bdd';
 
+import { signIn } from '../support/session';
+
 const { Given, When, Then } = createBdd();
 
 const saved: string[] = [];
 const received: string[] = [];
-
-/** Token só com o formato de um JWT: o app lê o perfil dele; quem autoriza é o backend (aqui, simulado). */
-function fakeToken(): string {
-  const part = (value: object): string => Buffer.from(JSON.stringify(value)).toString('base64url');
-
-  return `${part({ alg: 'none' })}.${part({ exp: 4_102_444_800, groups: ['TERAPEUTA'], usuarioId: 1 })}.e2e`;
-}
 
 const field = (page: Page, label: string): Locator => page.getByRole('textbox', { exact: true, name: label });
 
 async function openPatientList(page: Page): Promise<void> {
   saved.length = 0;
   received.length = 0;
-  await page.addInitScript(token => {
-    localStorage.setItem('session.accessToken', token);
-    localStorage.setItem('session.refreshToken', token);
-  }, fakeToken());
+  await signIn(page);
   await page.route('**/api/v1/assistente/aquecer', route => route.fulfill({ status: 204 }));
   page.on('request', request => {
     if (request.method() === 'POST' && request.url().endsWith('/api/v1/pacientes')) {
@@ -32,8 +24,12 @@ async function openPatientList(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Pacientes' }).first()).toBeVisible();
 }
 
-Given('que estou com o cadastro de paciente aberto', async ({ page }) => {
+Given('que estou com o cadastro de paciente aberto', async ({ isMobile, page }) => {
   await openPatientList(page);
+  // no celular o cadastro não fica no cabeçalho: é um atalho da barra inferior
+  if (isMobile) {
+    await page.getByRole('button', { name: 'Ações desta tela' }).click();
+  }
   await page.getByRole('button', { name: 'Cadastrar paciente' }).first().click();
   await expect(field(page, 'Nome completo')).toBeVisible();
 });
