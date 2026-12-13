@@ -21,16 +21,29 @@ const REGISTER_ORDER =
 /** O pedido inteiro, sem nenhum dado do paciente. */
 const REGISTER_ONLY = new RegExp(`^((quero|preciso|pode|vamos|por favor),? )*${REGISTER_ORDER.source}[ .!?]*$`);
 
+/** Sinais de mensagem encaminhada pedindo avaliação de um paciente, colada no chat sem a ordem de cadastrar. */
+const BED_NUMBER = /\bleito \d/;
+const REFERRAL =
+  /\b(solicitei|solicito|solicitada|pedi|segue (os )?dados|para aval\w*|pode(ria)? avaliar)\b|\b\d{6,}\b/;
+
+function isReferral(normalizedMessage: string): boolean {
+  return BED_NUMBER.test(normalizedMessage) && REFERRAL.test(normalizedMessage);
+}
+
 /** Ações conhecidas, em ordem de prioridade. Roteamento simples e substituível pelo motor de IA. */
 export const KNOWN_ASSISTANT_ACTIONS: readonly KnownAssistantAction[] = [
   { id: MOVE_BED_ACTION_ID, label: 'Movimentar leito', matches: m => MOVE_BED.test(m) },
   {
     id: LOCATION_ACTION_ID,
     label: 'Alterar unidade/ala',
-    // No pedido de cadastro, a ala e a unidade são dados do paciente.
-    matches: m => CHANGE_LOCATION.test(m) && !REGISTER_ORDER.test(m),
+    // No pedido de cadastro e no encaminhamento, a ala e a unidade são dados do paciente.
+    matches: m => CHANGE_LOCATION.test(m) && !REGISTER_ORDER.test(m) && !isReferral(m),
   },
-  { id: REGISTER_PATIENT_ACTION_ID, label: 'Cadastrar paciente', matches: m => REGISTER_PATIENT.test(m) },
+  {
+    id: REGISTER_PATIENT_ACTION_ID,
+    label: 'Cadastrar paciente',
+    matches: m => REGISTER_PATIENT.test(m) || isReferral(m),
+  },
 ];
 
 function normalize(message: string): string {
