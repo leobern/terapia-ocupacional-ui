@@ -114,6 +114,9 @@ export class InputChatComponent {
   // Mesmo comportamento do input-select: o placeholder some ao focar (mesmo
   // antes de digitar) e volta só ao perder o foco com o campo vazio.
   protected readonly displayPlaceholder = computed(() => {
+    if (this.mode() === 'audio') {
+      return 'Ouvindo…';
+    }
     if (this.dictationFailed()) {
       return 'Não foi possível transcrever. Digite a mensagem.';
     }
@@ -230,6 +233,10 @@ export class InputChatComponent {
     this.audioModeStop.emit();
   }
 
+  protected dictates(): boolean {
+    return this.dictate() && this.transcriber !== null;
+  }
+
   private submitText(): void {
     if (!this.hasValue() || this.disabled() || this.mode() === 'audio' || this.finishing()) {
       return;
@@ -248,6 +255,8 @@ export class InputChatComponent {
     this.valueBeforeDictation = this.value();
     this.pendingSnapshot = null;
     const session = ++this.dictation;
+
+    this.warmUpEngine();
 
     try {
       const handle = await this.audioCapture.start(snapshot => this.onSnapshot(session, snapshot));
@@ -307,8 +316,19 @@ export class InputChatComponent {
     await this.finishDictation(session, blob);
   }
 
-  private dictates(): boolean {
-    return this.dictate() && this.transcriber !== null;
+  /** O motor desliga quando ocioso: liga já, e as parciais esperam na fila até ele responder. */
+  private warmUpEngine(): void {
+    if (!this.dictates() || this.inFlight || !this.transcriber?.warmUp) {
+      return;
+    }
+
+    this.inFlight = this.transcriber
+      .warmUp()
+      .catch(() => undefined)
+      .finally(() => {
+        this.inFlight = null;
+        this.transcribePending();
+      });
   }
 
   private onSnapshot(session: number, snapshot: Blob): void {

@@ -5,4 +5,7 @@
  */
 export abstract class AudioTranscriber {
   abstract transcribe(audio: Blob): Promise<string>;
+
+  /** Acorda o motor antes da primeira fala (ele desliga quando ocioso). Opcional. */
+  warmUp?(): Promise<void>;
 }

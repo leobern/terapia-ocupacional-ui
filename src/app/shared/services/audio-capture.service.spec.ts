@@ -48,6 +48,10 @@ describe('AudioCaptureService', () => {
     };
 
     (globalThis as unknown as { AudioContext: unknown }).AudioContext = class {
+      resume(): Promise<void> {
+        return Promise.resolve();
+      }
+
       close(): Promise<void> {
         releaseOrder.push('context.close');
 
@@ -56,9 +60,10 @@ describe('AudioCaptureService', () => {
 
       createAnalyser(): unknown {
         return {
-          fftSize: 0,
+          fftSize: 256,
           frequencyBinCount: 128,
           getByteFrequencyData: (out: Uint8Array) => out.fill(255),
+          getByteTimeDomainData: (out: Uint8Array) => out.fill(192),
           smoothingTimeConstant: 0,
         };
       }
@@ -140,6 +145,14 @@ describe('AudioCaptureService', () => {
 
     expect(out.length).toBe(30);
     out.forEach(v => expect(v).toBeCloseTo(1, 5));
+  });
+
+  it('readLevel mede o volume pelo sinal no tempo', async () => {
+    installFakes();
+
+    const handle = await service.start();
+
+    expect(handle.readLevel()).toBeCloseTo(0.5, 5);
   });
 
   it('coleta os chunks emitidos pelo recorder no Blob final', async () => {

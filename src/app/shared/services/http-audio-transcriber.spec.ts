@@ -106,4 +106,15 @@ describe('HttpAudioTranscriber', () => {
       jasmine.clock().uninstall();
     }
   });
+
+  it('warmUp envia um WAV curto de silêncio', async () => {
+    const pending = TestBed.inject(AudioTranscriber).warmUp?.();
+    const request = TestBed.inject(HttpTestingController).expectOne(r => r.url.endsWith('/v1/transcricoes'));
+
+    expect((request.request.body as Blob).type).toBe('audio/wav');
+    expect((request.request.body as Blob).size).toBe(3244);
+
+    request.flush({ semFala: true, text: '' });
+    await pending;
+  });
 });

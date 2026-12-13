@@ -18,6 +18,8 @@ export class AudioCaptureFailure extends Error {
 export interface AudioCaptureHandle {
   /** Preenche `out` com as amplitudes normalizadas (0..1) do quadro atual. */
   readFrame(out: Float32Array): void;
+  /** Volume instantâneo (RMS do sinal no tempo), de 0 a 1. */
+  readLevel(): number;
   /** Encerra a gravação e resolve com o áudio capturado. Libera tudo depois. */
   stopAndCollect(): Promise<Blob>;
   /** Descarta a gravação e libera tudo. Idempotente. */
@@ -50,7 +52,11 @@ function createHandle(stream: MediaStream, onChunk?: (snapshot: Blob) => void): 
   // Buffer alocado uma única vez: o loop de animação roda a 30fps e não pode
   // gerar lixo por quadro.
   const bins = new Uint8Array(analyser.frequencyBinCount);
+  const samples = new Uint8Array(analyser.fftSize);
   const chunks: Blob[] = [];
+
+  // O Safari pode entregar o contexto suspenso quando ele nasce depois do pedido de permissão.
+  void context.resume();
   const mimeType = PREFERRED_MIME_TYPES.find(type => MediaRecorder.isTypeSupported(type));
   const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
   let discardPendingChunks = false;
@@ -86,6 +92,19 @@ function createHandle(stream: MediaStream, onChunk?: (snapshot: Blob) => void): 
     dispose(): void {
       discardPendingChunks = true;
       release();
+    },
+
+    readLevel(): number {
+      analyser.getByteTimeDomainData(samples);
+
+      let energy = 0;
+
+      // 128 é o silêncio no sinal de 8 bits.
+      for (const sample of samples) {
+        energy += ((sample - 128) / 128) ** 2;
+      }
+
+      return Math.sqrt(energy / (samples.length || 1));
     },
 
     readFrame(out: Float32Array): void {
