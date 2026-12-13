@@ -53,6 +53,17 @@ app.get('/v1/home/summary', (_req, res) => {
   });
 });
 
+// Censo do dia: a Home conta os pacientes por ele.
+app.get('/v1/hospitais/:hospitalId/pacientes', (_req, res) => {
+  const patients = Array.from({ length: 10 }, (_, i) => ({
+    id: i + 1,
+    fullName: `Paciente de teste ${i + 1}`,
+    ward: 'Ala A',
+    bedNumber: String(i + 1),
+  }));
+  res.json({ patients });
+});
+
 app.get('/v1/home/notifications', (req, res) => {
   const cursor = req.query.cursor;
   if (!cursor) {

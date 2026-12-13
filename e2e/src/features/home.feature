@@ -8,7 +8,7 @@ Funcionalidade: Home
   Cenário: Ver a contagem de pacientes e as notificações ao abrir a Home
     Dado que a Home carrega com sucesso
     Quando eu abro a tela Home
-    Então vejo o card de contagem com "10 Pacientes"
+    Então vejo o card de contagem com "10 pacientes"
     E vejo pelo menos 1 card de notificação
 
   Cenário: Carregar mais notificações ao rolar até o final da lista
@@ -20,5 +20,5 @@ Funcionalidade: Home
   Cenário: Mostrar erro genérico quando o carregamento inicial falha
     Dado que a Home falha ao carregar
     Quando eu abro a tela Home
-    Então vejo a mensagem "Erro ao carregar os dados"
+    Então vejo a mensagem "Não foi possível carregar os dados"
     E vejo o botão "Tentar novamente"
