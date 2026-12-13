@@ -6,7 +6,7 @@ import commonPlaywrightConfig from '../playwright.base.config';
 const testDir = defineBddConfig({
   outputDir: '../dist/e2e/bdd',
   features: ['src/features/*.feature'],
-  steps: ['src/step-definitions/*.steps.ts'],
+  steps: ['src/step-definitions/*.steps.ts', 'src/fixtures/*.fixture.ts'],
 });
 
 const shared = {
