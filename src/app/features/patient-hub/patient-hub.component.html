@@ -9,410 +9,250 @@
       [unreadCount]="unreadCount()"
       (backClick)="back()"
       (bellClick)="openNotifications()"
-    />
+    >
+      @if (status() === 'ready' && !readOnly()) {
+        <app-button
+          pageHeaderActions
+          appearance="outlined"
+          [label]="organizing() ? 'Concluir organização' : 'Organizar tela'"
+          (click)="toggleOrganizing()"
+        />
+      }
+    </app-page-header>
 
     @switch (status()) {
       @case ('ready') {
-        <div class="hub__grid">
-          <div class="hub__col">
-            <!-- Figma 4766:13759: legenda Ala · Leito, cartão do paciente e faixa de datas. -->
-            <div class="hub__group hub__o-1">
-              <div class="hub__bed-row">
-                <p class="hub__bed">{{ header()?.bed || bedHint }}</p>
-                @if (!header()?.bed && !readOnly()) {
+        <!-- Cards fixos da tela: o quadro (grupos dinâmicos) os põe nas colunas e os grupos podem ficar entre eles. -->
+        <ng-template #patientTpl>
+          <div class="hub__group hub__patient">
+            <div class="hub__bed-row">
+              <p class="hub__bed">{{ header()?.bed || bedHint }}</p>
+              @if (!header()?.bed && !readOnly()) {
+                <app-icon-button
+                  kind="primary"
+                  appearance="tonal"
+                  icon="plus"
+                  size="small"
+                  ariaLabel="Informar a localização do paciente"
+                  (click)="addStay()"
+                />
+              }
+            </div>
+            <!-- Mobile: o card cola no topo ao rolar (o voltar entra pela esquerda e o texto desloca); ao voltar ao lugar, sai pela esquerda. -->
+            <section
+              #identity
+              class="hub__identity"
+              aria-label="Identificação do paciente"
+              [class.hub__identity--stuck]="identityStuck()"
+            >
+              <app-icon-button
+                class="hub__identity-back"
+                kind="primary"
+                appearance="tonal"
+                icon="caret-left"
+                ariaLabel="Voltar"
+                [attr.aria-hidden]="!identityStuck()"
+                [attr.inert]="identityStuck() ? null : ''"
+                (click)="back()"
+              />
+              <div class="hub__identity-row">
+                <h2 class="hub__name">{{ profile()?.name }}</h2>
+                @if (!readOnly()) {
                   <app-icon-button
                     kind="primary"
                     appearance="tonal"
-                    icon="plus"
+                    icon="pencil-simple-line"
                     size="small"
-                    ariaLabel="Informar a localização do paciente"
-                    (click)="addStay()"
+                    ariaLabel="Editar paciente"
+                    (click)="editPatient()"
                   />
                 }
               </div>
-              <!-- Mobile: o card cola no topo ao rolar (o voltar entra pela esquerda e o texto desloca); ao voltar ao lugar, sai pela esquerda. -->
-              <section
-                #identity
-                class="hub__identity"
-                aria-label="Identificação do paciente"
-                [class.hub__identity--stuck]="identityStuck()"
-              >
-                <app-icon-button
-                  class="hub__identity-back"
-                  kind="primary"
-                  appearance="tonal"
-                  icon="caret-left"
-                  ariaLabel="Voltar"
-                  [attr.aria-hidden]="!identityStuck()"
-                  [attr.inert]="identityStuck() ? null : ''"
-                  (click)="back()"
-                />
-                <div class="hub__identity-row">
-                  <h2 class="hub__name">{{ profile()?.name }}</h2>
-                  @if (!readOnly()) {
-                    <app-icon-button
-                      kind="primary"
-                      appearance="tonal"
-                      icon="pencil-simple-line"
-                      size="small"
-                      ariaLabel="Editar paciente"
-                      (click)="editPatient()"
-                    />
-                  }
-                </div>
-                @if (header()?.details) {
-                  <p class="hub__details">{{ header()?.details }}</p>
-                }
-                <div class="hub__tags">
-                  <!-- Só no card fixo: entra e sai junto com o botão voltar. -->
-                  <span
-                    class="hub__pill hub__pill--day"
-                    [attr.aria-hidden]="!identityStuck()"
-                    >{{ dayTag() }}</span
-                  >
-                  @if (header()?.therapyDays; as therapyDays) {
-                    <span class="hub__pill">{{ therapyDays }}</span>
-                  }
-                  @if (profile()?.therapy; as therapy) {
-                    <app-therapy-tag [label]="therapy" />
-                  }
-                </div>
-              </section>
-              <!-- Figma 4792:32862: a faixa de datas fica abaixo do card do paciente (sem apertar a legenda Ala · Leito). -->
-              @if (showDates()) {
-                <app-date-strip
-                  class="hub__strip"
-                  [selected]="day()"
-                  [maxDate]="today"
-                  [minDate]="firstDay()"
-                  (dateChange)="day.set($event)"
-                />
+              @if (header()?.details) {
+                <p class="hub__details">{{ header()?.details }}</p>
               }
-            </div>
-
-            <div class="hub__group hub__o-2">
-              <app-section-header
-                title="Diagnóstico"
-                headingId="hypothesis-title"
-                [actionIcon]="diagnosisActionIcon()"
-                [actionLabel]="
-                  diagnosisEditing()
-                    ? 'Salvar diagnóstico'
-                    : 'Editar diagnóstico'
-                "
-                (actionClick)="editDiagnosis()"
-              />
-              @if (mode() === 'empty') {
-                <app-empty-card
-                  [text]="
-                    readOnly()
-                      ? noRecordText
-                      : 'Toque aqui e insira o diagnóstico.'
-                  "
-                  [disabled]="readOnly()"
-                  (activate)="editDiagnosis()"
-                />
-              } @else {
-                <section
-                  class="hub__hypothesis"
-                  aria-labelledby="hypothesis-title"
-                  [class.hub__diag--editing]="diagnosisEditing()"
+              <div class="hub__tags">
+                <!-- Só no card fixo: entra e sai junto com o botão voltar. -->
+                <span
+                  class="hub__pill hub__pill--day"
+                  [attr.aria-hidden]="!identityStuck()"
+                  >{{ dayTag() }}</span
                 >
-                  <p class="hub__hypothesis-text">{{ hypothesis() }}</p>
-                  <hr class="hub__divider" />
-                  @if (responsible(); as doctor) {
-                    <h3 class="hub__card-title">Equipe responsável</h3>
-                    <div class="hub__team">
-                      <app-user-avatar
-                        size="medium"
-                        [name]="doctor.avatarName"
-                        [photoName]="doctor.name"
-                      />
-                      <div class="hub__team-text">
-                        <p class="hub__team-name">{{ doctor.name }}</p>
-                        <p class="hub__team-role">{{ doctor.role }}</p>
-                        @if (doctor.phone) {
-                          <a
-                            class="hub__team-contact"
-                            target="_blank"
-                            rel="noopener"
-                            [href]="whatsappLink(doctor.phone)"
-                            [attr.aria-label]="
-                              'Falar com ' + doctor.name + ' no WhatsApp'
-                            "
-                            >{{ formatPhone(doctor.phone) }}</a
-                          >
-                        }
-                      </div>
+                @if (header()?.therapyDays; as therapyDays) {
+                  <span class="hub__pill">{{ therapyDays }}</span>
+                }
+                @if (profile()?.therapy; as therapy) {
+                  <app-therapy-tag [label]="therapy" />
+                }
+              </div>
+            </section>
+            <!-- Figma 4792:32862: a faixa de datas fica abaixo do card do paciente (sem apertar a legenda Ala · Leito). -->
+            @if (showDates()) {
+              <app-date-strip
+                class="hub__strip"
+                [selected]="day()"
+                [maxDate]="today"
+                [minDate]="firstDay()"
+                (dateChange)="day.set($event)"
+              />
+            }
+          </div>
+        </ng-template>
+        <ng-template #diagnosisTpl>
+          <div class="hub__group">
+            <app-section-header
+              title="Diagnóstico"
+              headingId="hypothesis-title"
+              [actionIcon]="diagnosisActionIcon()"
+              [actionLabel]="
+                diagnosisEditing() ? 'Salvar diagnóstico' : 'Editar diagnóstico'
+              "
+              (actionClick)="editDiagnosis()"
+            />
+            @if (mode() === 'empty') {
+              <app-empty-card
+                [text]="
+                  readOnly()
+                    ? noRecordText
+                    : 'Toque aqui e insira o diagnóstico.'
+                "
+                [disabled]="readOnly()"
+                (activate)="editDiagnosis()"
+              />
+            } @else {
+              <section
+                class="hub__hypothesis"
+                aria-labelledby="hypothesis-title"
+                [class.hub__diag--editing]="diagnosisEditing()"
+              >
+                <p class="hub__hypothesis-text">{{ hypothesis() }}</p>
+                <hr class="hub__divider" />
+                @if (responsible(); as doctor) {
+                  <h3 class="hub__card-title">Equipe responsável</h3>
+                  <div class="hub__team">
+                    <app-user-avatar
+                      size="medium"
+                      [name]="doctor.avatarName"
+                      [photoName]="doctor.name"
+                    />
+                    <div class="hub__team-text">
+                      <p class="hub__team-name">{{ doctor.name }}</p>
+                      <p class="hub__team-role">{{ doctor.role }}</p>
                       @if (doctor.phone) {
-                        <app-icon-button
-                          kind="secondary"
-                          appearance="tonal"
-                          icon="whatsapp-logo"
-                          [ariaLabel]="
+                        <a
+                          class="hub__team-contact"
+                          target="_blank"
+                          rel="noopener"
+                          [href]="whatsappLink(doctor.phone)"
+                          [attr.aria-label]="
                             'Falar com ' + doctor.name + ' no WhatsApp'
                           "
-                          (click)="openWhatsapp(doctor.phone)"
-                        />
+                          >{{ formatPhone(doctor.phone) }}</a
+                        >
                       }
                     </div>
-                  }
-                </section>
-              }
-              <!-- Internações anteriores: logo abaixo do card de Diagnóstico, fechado por padrão. -->
-              @if (profile(); as p) {
-                @if (hospitalId(); as hospital) {
-                  <app-prior-stays-box
-                    [patientId]="p.id"
-                    [hospitalId]="hospital"
-                  />
-                }
-              }
-            </div>
-
-            @if (profile(); as p) {
-              @if (targetTiles(); as tiles) {
-                <div class="hub__group hub__o-5">
-                  <app-section-header
-                    title="Metas nutricionais"
-                    actionLabel="Editar metas nutricionais"
-                    [actionIcon]="readOnly() ? null : 'pencil-simple-line'"
-                    (actionClick)="editNutritionReview()"
-                  />
-                  <!-- Figma 4784:32611: Metas nutricionais = tiles de meta + aporte calórico e proteico no mesmo card. -->
-                  <div class="hub__diag">
-                    <ul class="hub__tiles">
-                      @for (tile of tiles; track tile.label) {
-                        <li
-                          class="hub__tile"
-                          [class.hub__tile--action]="canEditTargets()"
-                          [attr.role]="canEditTargets() ? 'button' : null"
-                          [attr.tabindex]="canEditTargets() ? 0 : null"
-                          [attr.aria-label]="
-                            canEditTargets() ? 'Editar ' + tile.label : null
-                          "
-                          (click)="canEditTargets() && editNutritionReview()"
-                          (keydown.enter)="
-                            canEditTargets() && editNutritionReview()
-                          "
-                        >
-                          <span class="hub__tile-head">
-                            @if (tile.bar; as bar) {
-                              <span
-                                class="hub__tile-dot"
-                                aria-hidden="true"
-                                [attr.data-nutrient]="bar"
-                              ></span>
-                            }
-                            <span class="hub__tile-label">{{
-                              tile.label
-                            }}</span>
-                          </span>
-                          <span class="hub__tile-value"
-                            >{{ tile.value }}
-                            <small>{{ tile.unit }}</small></span
-                          >
-                        </li>
-                      }
-                    </ul>
-                    @if (adequacy(); as a) {
-                      <app-adequacy-summary
-                        [adequacy]="a"
-                        [showTitle]="false"
+                    @if (doctor.phone) {
+                      <app-icon-button
+                        kind="secondary"
+                        appearance="tonal"
+                        icon="whatsapp-logo"
+                        [ariaLabel]="
+                          'Falar com ' + doctor.name + ' no WhatsApp'
+                        "
+                        (click)="openWhatsapp(doctor.phone)"
                       />
                     }
                   </div>
-                </div>
-              } @else {
-                <div class="hub__group hub__o-5">
-                  <app-section-header title="Metas nutricionais" />
-                  <app-empty-card
-                    [text]="
-                      readOnly()
-                        ? noRecordText
-                        : 'Toque aqui e insira as metas nutricionais.'
-                    "
-                    [disabled]="readOnly()"
-                    (activate)="editNutritionReview()"
-                  />
-                </div>
+                }
+              </section>
+            }
+            <!-- Internações anteriores: logo abaixo do card de Diagnóstico, fechado por padrão. -->
+            @if (profile(); as p) {
+              @if (hospitalId(); as hospital) {
+                <app-prior-stays-box
+                  [patientId]="p.id"
+                  [hospitalId]="hospital"
+                />
               }
             }
           </div>
-          <div class="hub__col">
-            @if (profile(); as p) {
-              <!-- Figma 4608:4941: Avaliação clínica = gráficos de Peso e IMC + cards de avaliação em um só card. -->
-              <div class="hub__group hub__o-3">
-                @if (clinicalFilled()) {
-                  <app-section-header
-                    title="Avaliação clínica"
-                    [actionIcon]="clinicalActionIcon()"
-                    [actionLabel]="
-                      clinicalEditing()
-                        ? 'Salvar avaliação clínica'
-                        : 'Editar avaliação clínica'
-                    "
-                    (actionClick)="editClinicalAssessment()"
-                  />
-                  <div
-                    class="hub__diag"
-                    [class.hub__diag--editing]="clinicalEditing()"
-                  >
-                    <app-clinical-tiles
-                      [patientId]="p.id"
-                      [refreshKey]="clinicalVersion()"
-                      [weight]="measures()?.weight ?? null"
-                      [bmi]="measures()?.bmi ?? null"
-                    />
-                  </div>
-                } @else {
-                  <app-section-header title="Avaliação clínica" />
-                  <app-empty-card
-                    [text]="
-                      readOnly()
-                        ? noRecordText
-                        : 'Toque aqui e insira a avaliação clínica.'
-                    "
-                    [disabled]="readOnly()"
-                    (activate)="editClinicalAssessment()"
+        </ng-template>
+        <ng-template #evolutionsTpl>
+          @if (profile(); as p) {
+            <div class="hub__group">
+              <app-section-header title="Evoluções">
+                @if (!readOnly()) {
+                  <app-button
+                    class="hub__evolve hub__evolve--header"
+                    size="md"
+                    label="Evoluir Paciente"
+                    (click)="editDailyRecord()"
                   />
                 }
-              </div>
-            }
-            @if (profile(); as p) {
-              <!-- Figma 4620:16162: Prescrição ativa = prescrição vigente + aporte do dia no mesmo card. -->
-              @if (prescription().length > 0) {
-                <div class="hub__group hub__o-4">
-                  <app-section-header
-                    title="Prescrição ativa"
-                    [actionLabel]="
-                      prescription().length > 0
-                        ? 'Ajustar a prescrição'
-                        : 'Inserir a prescrição'
-                    "
-                    [actionIcon]="prescriptionActionIcon()"
-                    (actionClick)="editPrescription()"
-                  />
-                  <div class="hub__rx">
-                    @if (prescription().length > 0) {
-                      <app-prescription-summary
-                        title=""
-                        [showAuthor]="true"
-                        [prescriptions]="prescription()"
-                      />
-                    }
-                  </div>
-                </div>
-              } @else {
-                <div class="hub__group hub__o-4">
-                  <app-section-header title="Prescrição ativa" />
-                  <app-empty-card
-                    [text]="
-                      readOnly()
-                        ? noRecordText
-                        : 'Toque aqui e insira a prescrição ativa.'
-                    "
-                    [disabled]="readOnly()"
-                    (activate)="editPrescription()"
-                  />
-                </div>
-              }
-            }
-            @if (profile(); as p) {
-              <!-- Avaliação nutricional e funcional: itens fixos, mesmo padrão da Avaliação clínica. -->
-              <div class="hub__group hub__o-6">
-                @if (nutritionalFilled()) {
-                  <app-section-header
-                    title="Avaliação nutricional e funcional"
-                    [actionIcon]="nutritionalActionIcon()"
-                    [actionLabel]="
-                      nutritionalEditing()
-                        ? 'Salvar avaliação nutricional e funcional'
-                        : 'Editar avaliação nutricional e funcional'
-                    "
-                    (actionClick)="editNutritionalFunctional()"
-                  />
-                  <div
-                    class="hub__diag"
-                    [class.hub__diag--editing]="nutritionalEditing()"
-                  >
-                    <app-nutritional-functional-tiles
-                      [patientId]="p.id"
-                      [refreshKey]="nutritionalVersion()"
-                      [interactive]="!readOnly()"
-                      (tileClick)="editNutritionalFunctional($event)"
-                    />
-                  </div>
-                } @else {
-                  <app-section-header
-                    title="Avaliação nutricional e funcional"
-                  />
-                  <app-empty-card
-                    [text]="
-                      readOnly()
-                        ? noRecordText
-                        : 'Toque aqui e insira a avaliação nutricional e funcional.'
-                    "
-                    [disabled]="readOnly()"
-                    (activate)="editNutritionalFunctional()"
-                  />
-                }
-              </div>
-            }
-            @if (profile(); as p) {
-              <!-- Diagnóstico GLIM e Plano de intervenção saíram da tela (estado vazio, Thiago 2026-12-07): o GLIM abre pelos
-                   Atalhos da tela e a via de nutrição é editada nas Metas. -->
-              <app-follow-up-status
-                class="hub__o-9"
+              </app-section-header>
+              <app-patient-evolutions
                 [patientId]="p.id"
-                [canReopen]="hospitalId() !== null"
+                [day]="day()"
+                [readOnly]="readOnly()"
+                [refreshKey]="evolutionsVersion()"
+                (create)="editDailyRecord()"
               />
-            }
-          </div>
-          <div class="hub__col hub__col--evolutions">
-            @if (profile(); as p) {
-              <!-- Figma 4781:31588: o CTA fica ao lado do título (40px); a lista rola à parte e acompanha a faixa de datas. -->
-              <div class="hub__group hub__o-7">
-                <app-section-header title="Evoluções">
-                  @if (!readOnly()) {
-                    <app-button
-                      class="hub__evolve hub__evolve--header"
-                      size="md"
-                      label="Evoluir Paciente"
-                      (click)="editDailyRecord()"
-                    />
-                  }
-                </app-section-header>
-                <app-patient-evolutions
-                  [patientId]="p.id"
-                  [day]="day()"
-                  [readOnly]="readOnly()"
-                  [refreshKey]="evolutionsVersion()"
-                  (create)="editDailyRecord()"
-                />
-              </div>
-              <!-- Mensagens do paciente: abaixo das Evoluções, com rolagem própria; "+" abre o cadastro na sidebar conversacional. -->
-              <div class="hub__group hub__o-8">
-                <app-section-header
-                  headingId="messages-title"
-                  actionLabel="Nova mensagem"
-                  [title]="messagesTitle()"
-                  [actionIcon]="readOnly() ? null : 'plus'"
-                  (actionClick)="editMessage()"
-                />
-                <app-patient-threads
-                  class="hub__threads"
-                  [patientId]="p.id"
-                  [refreshKey]="messagesVersion()"
-                  (countChange)="messageCount.set($event)"
-                />
-              </div>
-            }
-          </div>
+            </div>
+          }
+        </ng-template>
+        <ng-template #messagesTpl>
+          @if (profile(); as p) {
+            <div class="hub__group">
+              <app-section-header
+                headingId="messages-title"
+                actionLabel="Nova mensagem"
+                [title]="messagesTitle()"
+                [actionIcon]="readOnly() ? null : 'plus'"
+                (actionClick)="editMessage()"
+              />
+              <app-patient-threads
+                class="hub__threads"
+                [patientId]="p.id"
+                [refreshKey]="messagesVersion()"
+                (countChange)="messageCount.set($event)"
+              />
+            </div>
+          }
+        </ng-template>
+        <ng-template #followUpTpl>
+          @if (profile(); as p) {
+            <!-- Diagnóstico GLIM e Plano de intervenção saíram da tela (estado vazio, Thiago 2026-12-07): o GLIM abre pelos
+                   Atalhos da tela e a via de nutrição é editada nas Metas. -->
+            <app-follow-up-status
+              [patientId]="p.id"
+              [canReopen]="hospitalId() !== null"
+            />
+          }
+        </ng-template>
+        <div class="hub__grid">
+          @if (profile(); as p) {
+            <!-- Área dinâmica (Figma seção 20): grupos e registros que o usuário organiza. -->
+            <app-dynamic-area
+              [fixed]="{
+                patient: patientTpl,
+                diagnosis: diagnosisTpl,
+                evolutions: evolutionsTpl,
+                messages: messagesTpl,
+                'follow-up': followUpTpl,
+              }"
+              [patientId]="p.id"
+              [day]="dayIso()"
+              [readOnly]="readOnly()"
+              [reloadKey]="dynamicVersion()"
+              [(organizing)]="organizing"
+              (addRecordRequested)="addDynamicRecord($event)"
+              (recordOpened)="openDynamicRecord($event)"
+            />
+          }
           <!-- Mobile: sem CTA na tela; "Evoluir paciente" vira a sugestão sob o botão central da barra inferior (Thiago, 2026-11-25). -->
           @if (!readOnly() && viewport.isDesktop()) {
             <app-button
-              class="hub__evolve hub__evolve--bottom hub__o-10"
+              class="hub__evolve hub__evolve--bottom"
               label="Evoluir Paciente"
               (click)="editDailyRecord()"
             />

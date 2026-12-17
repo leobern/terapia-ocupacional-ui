@@ -1,0 +1,116 @@
+import { type StatusRange } from '../clinical-assessment/clinical-assessment.models';
+import { type DynamicRecord, FREE_TYPE, type TileSize } from './dynamic-layout.models';
+
+/** Tipo pré-pronto: o sistema já sabe o título, a unidade, as faixas e o tamanho que melhor comporta o conteúdo. */
+export interface RecordType {
+  readonly id: string;
+  readonly title: string;
+  readonly unit: string;
+  readonly size: TileSize;
+  readonly ranges: readonly StatusRange[];
+}
+
+const range = (from: number, to: number, label: string, tone: StatusRange['tone']): StatusRange => ({
+  from,
+  label,
+  to,
+  tone,
+});
+
+/** Catálogo dos pré-prontos (faixas simuladas até o catálogo real do backend: `record_type`). */
+export const RECORD_TYPES: readonly RecordType[] = [
+  { id: 'tn', ranges: [], size: 50, title: 'Tipo de TN', unit: '' },
+  { id: 'device', ranges: [], size: 50, title: 'Dispositivo', unit: '' },
+  { id: 'weight', ranges: [], size: 25, title: 'Peso', unit: 'kg' },
+  { id: 'height', ranges: [], size: 25, title: 'Altura', unit: 'cm' },
+  { id: 'bmi', ranges: [], size: 25, title: 'IMC', unit: 'kg/m²' },
+  {
+    id: 'nrs',
+    ranges: [range(0, 2, 'Sem risco', 'success'), range(3, 7, 'Em risco', 'warning')],
+    size: 25,
+    title: 'NRS-2002',
+    unit: 'pontos',
+  },
+  {
+    id: 'sarcf',
+    ranges: [range(0, 3, 'Sem sinal', 'success'), range(4, 10, 'Sugestivo', 'alert')],
+    size: 25,
+    title: 'SARC-F',
+    unit: 'pontos',
+  },
+  {
+    id: 'glim',
+    ranges: [
+      range(0, 0, 'Sem desnutrição', 'success'),
+      range(1, 1, 'Moderado', 'secondary'),
+      range(2, 2, 'Grave', 'alert'),
+    ],
+    size: 25,
+    title: 'GLIM',
+    unit: '',
+  },
+  {
+    id: 'handgrip',
+    ranges: [range(0, 20, 'Baixo', 'alert'), range(21, 100, 'Adequado', 'success')],
+    size: 25,
+    title: 'Handgrip',
+    unit: 'kgf',
+  },
+  {
+    id: 'calf',
+    ranges: [range(0, 30, 'Baixa', 'alert'), range(31, 100, 'Adequada', 'success')],
+    size: 50,
+    title: 'Panturrilha',
+    unit: 'cm',
+  },
+  { id: 'arm', ranges: [], size: 50, title: 'Circunferência braquial', unit: 'cm' },
+  { id: 'calorimetry', ranges: [], size: 50, title: 'Calorimetria indireta', unit: 'kcal/dia' },
+  {
+    id: 'glycemia',
+    ranges: [
+      range(0, 70, 'Abaixo do alvo', 'alert'),
+      range(71, 180, 'No alvo', 'success'),
+      range(181, 1000, 'Acima do alvo', 'warning'),
+    ],
+    size: 50,
+    title: 'Glicemia',
+    unit: 'mg/dL',
+  },
+  { id: 'bowel', ranges: [], size: 25, title: 'Evacuações', unit: 'hoje' },
+  { id: 'diuresis', ranges: [], size: 25, title: 'Diurese', unit: 'mL' },
+  { id: 'kcal-kg', ranges: [], size: 25, title: 'Calorias', unit: 'kcal/kg' },
+  { id: 'kcal-day', ranges: [], size: 25, title: 'Meta calórica', unit: 'kcal/dia' },
+  { id: 'prot-kg', ranges: [], size: 25, title: 'Proteína', unit: 'g/kg' },
+  { id: 'prot-day', ranges: [], size: 25, title: 'Meta proteica', unit: 'g/dia' },
+  { id: 'formula', ranges: [], size: 100, title: 'Fórmula', unit: '' },
+  { id: 'flow', ranges: [], size: 25, title: 'Vazão', unit: 'mL/h' },
+  { id: 'volume', ranges: [], size: 100, title: 'Volume', unit: 'mL/dia' },
+  { id: 'schedule', ranges: [], size: 100, title: 'Horários previstos', unit: '' },
+];
+
+export const recordTypeOf = (id: string): RecordType | null => RECORD_TYPES.find(t => t.id === id) ?? null;
+
+/** Tipos que ainda não estão na lista de ids informada: sugestão ao adicionar registro. */
+export const availableTypes = (usedTypeIds: readonly string[]): readonly RecordType[] =>
+  RECORD_TYPES.filter(t => !usedTypeIds.includes(t.id));
+
+/** Registro novo a partir de um tipo pré-pronto, sem valor ainda. */
+export function recordFromType(type: RecordType, id: string): DynamicRecord {
+  return { id, ranges: type.ranges, size: type.size, title: type.title, typeId: type.id, unit: type.unit, values: {} };
+}
+
+/** Registro livre (do zero): título, unidade e faixas definidos por quem cria; ocupa 25% até o usuário trocar. */
+export function freeRecord(
+  id: string,
+  fields: { readonly title: string; readonly unit: string; readonly ranges: readonly StatusRange[] },
+): DynamicRecord {
+  return {
+    id,
+    ranges: fields.ranges,
+    size: 25,
+    title: fields.title.trim(),
+    typeId: FREE_TYPE,
+    unit: fields.unit.trim(),
+    values: {},
+  };
+}

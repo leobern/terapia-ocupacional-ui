@@ -1,0 +1,130 @@
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+
+import {
+  AssistantEditorController,
+  type EditorAction,
+} from '../../../shared/services/assistant-editor-controller.service';
+import { type DynamicLayout } from './dynamic-layout.models';
+import { addRecord, summarizeChange } from './dynamic-layout.ops';
+import { DynamicLayoutSource } from './dynamic-layout-source';
+import { availableTypes, freeRecord, recordFromType, type RecordType } from './record-types';
+
+/**
+ * Cadastro do registro no painel lateral (padrão conversacional, sem IA por ora): ou escolhe um tipo pré-pronto, ou cria
+ * do zero (título, unidade e valor), ou, com `recordId`, informa o valor do dia de um registro que já está na tela.
+ * Nada é obrigatório além do necessário para existir (um título, ou um tipo escolhido).
+ */
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: 'app-record-editor',
+  styleUrl: './record-editor.component.scss',
+  templateUrl: './record-editor.component.html',
+})
+export class RecordEditorComponent {
+  readonly patientId = input.required<string>();
+  /** Grupo que recebe o registro novo (modo cadastro). */
+  readonly groupId = input<string | null>(null);
+  /** Registro cujo valor do dia é informado (modo valor). */
+  readonly recordId = input<string | null>(null);
+  readonly day = input.required<string>();
+  readonly saved = input<() => void>(() => undefined);
+
+  protected readonly typeId = signal<string | null>(null);
+  protected readonly title = signal('');
+  protected readonly unit = signal('');
+  protected readonly value = signal('');
+  protected readonly failed = signal(false);
+  protected readonly types = signal<readonly RecordType[]>([]);
+  protected readonly heading = signal('');
+  protected readonly mode = computed(() => (this.recordId() === null ? 'add' : 'value'));
+  protected readonly canSave = computed(() =>
+    this.mode() === 'value' ? this.value().trim() !== '' : this.typeId() !== null || this.title().trim() !== '',
+  );
+
+  private readonly source = inject(DynamicLayoutSource);
+  private readonly editor = inject(AssistantEditorController);
+  private readonly actions = computed<readonly EditorAction[]>(() =>
+    this.canSave()
+      ? [{ finish: true, id: 'save', label: this.mode() === 'value' ? 'Salvar valor' : 'Salvar registro' }]
+      : [],
+  );
+
+  constructor() {
+    effect(() => {
+      const id = this.patientId();
+
+      void this.source.load(id).then(layout => this.fill(layout));
+    });
+    effect(onCleanup => {
+      onCleanup(
+        this.editor.attach({
+          actions: this.actions,
+          placeholder: 'Escreva a sua mensagem',
+          run: (action): void => {
+            if (action === 'save') {
+              void this.save();
+            }
+          },
+        }),
+      );
+    });
+  }
+
+  protected pick(type: RecordType): void {
+    this.typeId.set(this.typeId() === type.id ? null : type.id);
+  }
+
+  protected onInput(field: 'title' | 'unit' | 'value', event: Event): void {
+    const text = (event.target as HTMLInputElement).value;
+
+    this[field].set(text);
+  }
+
+  private fill(layout: DynamicLayout): void {
+    const records = layout.groups.flatMap(g => g.records);
+    const record = records.find(r => r.id === this.recordId());
+
+    this.types.set(availableTypes(records.map(r => r.typeId)));
+    this.heading.set(record?.title ?? '');
+    this.unit.set(record?.unit ?? '');
+  }
+
+  private async save(): Promise<void> {
+    if (!this.canSave()) {
+      return;
+    }
+    this.failed.set(false);
+    try {
+      const layout = await this.source.load(this.patientId());
+
+      const recordId = this.recordId();
+
+      if (recordId !== null) {
+        await this.source.saveValue(this.patientId(), recordId, this.day(), this.value());
+      } else {
+        const id = `r-${Date.now().toString(36)}`;
+        const type = this.types().find(t => t.id === this.typeId());
+        const record =
+          type === undefined
+            ? freeRecord(id, { ranges: [], title: this.title(), unit: this.unit() })
+            : recordFromType(type, id);
+        const groups = addRecord(layout.groups, this.groupId() ?? '', record);
+
+        await this.source.save(
+          this.patientId(),
+          groups,
+          layout.columns,
+          layout.version,
+          summarizeChange(layout.groups, groups),
+        );
+
+        if (this.value().trim() !== '') {
+          await this.source.saveValue(this.patientId(), record.id, this.day(), this.value());
+        }
+      }
+      this.saved()();
+    } catch {
+      this.failed.set(true);
+    }
+  }
+}

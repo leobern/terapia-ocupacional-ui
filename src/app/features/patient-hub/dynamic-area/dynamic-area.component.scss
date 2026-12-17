@@ -1,0 +1,352 @@
+@use '../../../shared/styles/tokens';
+@use '../../../shared/styles/tones';
+@use '../../../shared/styles/typography';
+
+:host {
+  display: block;
+}
+
+// Quadro das colunas (Thiago, 2026-12-14): cards fixos e grupos dividem as colunas; um grupo pode ir para qualquer coluna,
+// entre quaisquer cards. A grade responde à largura do Hub (container "hub"): 3 colunas, 2 (a 3ª desce à direita) ou 1.
+$hub-two-columns: 700px;
+$hub-three-columns: 1100px;
+
+.board {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-16;
+}
+
+.board__col {
+  display: contents;
+}
+
+.board__item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.board__item--patient {
+  display: contents;
+}
+
+@container hub (width >= #{$hub-two-columns}) {
+  .board {
+    display: grid;
+    /* stylelint-disable declaration-block-no-redundant-longhand-properties -- a forma curta é inválida no Chrome com repeat() */
+    grid-template-areas:
+      'first second'
+      'first third';
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+    /* stylelint-enable declaration-block-no-redundant-longhand-properties */
+    align-items: stretch;
+  }
+
+  .board__col {
+    display: flex;
+    flex-direction: column;
+    gap: tokens.$space-16;
+    min-width: 0;
+    // Coluna vazia ainda recebe um grupo solto no modo organizar.
+    min-height: 56px;
+
+    &:nth-child(1) {
+      grid-area: first;
+      position: relative;
+    }
+
+    &:nth-child(2) {
+      grid-area: second;
+    }
+
+    &:nth-child(3) {
+      grid-area: third;
+    }
+  }
+
+  .board__item--patient {
+    display: flex;
+  }
+}
+
+@container hub (width >= #{$hub-three-columns}) {
+  .board {
+    /* stylelint-disable declaration-block-no-redundant-longhand-properties */
+    grid-template-areas: 'first second third';
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto;
+    /* stylelint-enable declaration-block-no-redundant-longhand-properties */
+  }
+
+  // Mensagens ocupam o que sobra da coluna, até o fim do último card (Thiago, 2026-11-29).
+  .board__item--messages {
+    flex: 1 1 0;
+    min-height: 160px;
+  }
+}
+
+.area__status {
+  margin: 0;
+  color: tokens.c(content-3);
+
+  @include typography.label-lg;
+}
+
+.area__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: tokens.c(secondary);
+  cursor: pointer;
+  text-decoration: underline;
+
+  @include typography.label-lg;
+}
+
+// Cluster (CLAUDE.md): título de seção recuado e cards a 8px dele.
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-8;
+  min-width: 0;
+}
+
+.group__edit {
+  display: flex;
+  align-items: center;
+  gap: tokens.$space-4;
+  padding: 0 tokens.$space-16;
+}
+
+.group__name {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 tokens.$space-12;
+  border: 1px solid tokens.c(border-2);
+  border-radius: tokens.$radius-sm;
+  background: tokens.c(surface);
+  color: tokens.c(content-1);
+
+  @include typography.title-md;
+}
+
+.group__limit {
+  margin: 0;
+  padding: 0 tokens.$space-16;
+  color: tokens.c(content-4);
+
+  @include typography.caption;
+}
+
+// Registros em linha que quebra; cada tile ocupa 25/50/75/100% (largura mínima 88px: nunca corta o texto).
+.group__tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: tokens.$space-8;
+  margin: 0;
+  padding: tokens.$space-16;
+  border-radius: tokens.$radius-md;
+  background: tokens.c(surface);
+  list-style: none;
+}
+
+.tile {
+  position: relative;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  min-width: 88px;
+  max-width: 100%;
+  border-radius: tokens.$radius-sm;
+  background: tokens.c(surface-2);
+}
+
+.tile__face {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 72px;
+  padding: tokens.$space-12;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.tile__label {
+  color: tokens.c(content-4);
+
+  @include typography.label-sm;
+}
+
+.tile__value {
+  color: tokens.c(content-1);
+
+  @include typography.title-md;
+
+  small {
+    color: tokens.c(content-4);
+
+    @include typography.caption;
+  }
+}
+
+.tile__none {
+  color: tokens.c(content-4);
+
+  @include typography.label-sm;
+}
+
+.tile__status {
+  display: flex;
+  align-items: center;
+  gap: tokens.$space-4;
+  color: tokens.c(content-1);
+
+  @include typography.label-sm;
+}
+
+.tile__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: tokens.$radius-pill;
+  background: tokens.c(secondary);
+
+  @include tones.dot-tones;
+}
+
+.tile__trend {
+  flex: 0 0 100%;
+  min-width: 0;
+  list-style: none;
+}
+
+.tile__resize {
+  position: absolute;
+  inset-block: 8px;
+  inset-inline-end: -4px;
+  width: 8px;
+  border-radius: tokens.$radius-sm;
+  background: tokens.c(secondary);
+  cursor: ew-resize;
+  touch-action: none;
+
+  // Área de toque maior que o traço visível.
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -8px -12px;
+  }
+}
+
+.tile__tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-width: 0;
+  padding: 0 tokens.$space-4 tokens.$space-4;
+}
+
+// Empty states (Thiago, 2026-12-14): borda pontilhada, cores desabilitadas e blend Multiply; o branco fica só no card de dentro.
+.tile--add {
+  flex: 1 1 88px;
+  min-height: 72px;
+  background: none;
+}
+
+.handle {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: tokens.c(content-3);
+  cursor: grab;
+  touch-action: none;
+}
+
+.add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: tokens.$space-4;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 72px;
+  padding: tokens.$space-8;
+  position: relative;
+  border: 0;
+  border-radius: tokens.$radius-sm;
+  background: none;
+  color: tokens.c(secondary);
+  cursor: pointer;
+
+  @include typography.label-lg;
+}
+
+.add__text {
+  color: tokens.c(content-3);
+}
+
+// Mesmo traço do "Toque aqui e insira a evolução" (app-dashed-frame): legível no claro e no escuro.
+.add--group {
+  flex-direction: row;
+  gap: tokens.$space-8;
+  min-height: 56px;
+  border-radius: tokens.$radius-md;
+  background: tokens.c(surface);
+}
+
+// Modo Organizar tela: tiles com o traço padrão (app-dashed-frame) e animação do arrastar.
+.board--organizing .tile:not(.tile--add) {
+  cursor: grab;
+}
+
+.cdk-drag-preview {
+  box-sizing: border-box;
+  border-radius: tokens.$radius-sm;
+  background: tokens.c(surface-2);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 20%);
+  transform: scale(1.04);
+}
+
+.cdk-drag-placeholder {
+  background: color-mix(in srgb, tokens.c(secondary) 10%, transparent);
+  opacity: 1;
+}
+
+.cdk-drag-animating {
+  transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.group__tiles.cdk-drop-list-dragging .tile:not(.cdk-drag-placeholder) {
+  transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cdk-drag-animating,
+  .group__tiles.cdk-drop-list-dragging .tile:not(.cdk-drag-placeholder) {
+    transition-duration: 1ms;
+  }
+
+  .cdk-drag-preview {
+    transform: none;
+  }
+}
