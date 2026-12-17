@@ -14,7 +14,8 @@
   width: 100%;
   min-height: 96px;
   padding: tokens.$space-16;
-  border: 1px dashed tokens.c(border-2);
+  position: relative;
+  border: 1px solid transparent;
   border-radius: tokens.$radius-md;
   background: tokens.c(surface);
   color: tokens.c(secondary);
@@ -22,7 +23,7 @@
   text-align: center;
 
   &:disabled {
-    border-style: solid;
+    border-color: tokens.c(border-2);
     cursor: default;
   }
 

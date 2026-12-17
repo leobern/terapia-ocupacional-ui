@@ -25,7 +25,6 @@ import { type StateKind, stateKindOfError } from '../../shared/components/state-
 import { StateMessageComponent } from '../../shared/components/state-message/state-message.component';
 import { TherapyTagComponent } from '../../shared/components/therapy-tag/therapy-tag.component';
 import { UserAvatarComponent } from '../../shared/components/user-avatar/user-avatar.component';
-import { PhIconComponent } from '../../shared/icons/ph-icon/ph-icon.component';
 import { AiAssistantService } from '../../shared/services/ai-assistant.service';
 import { AssistantEditorController } from '../../shared/services/assistant-editor-controller.service';
 import { ConnectivityService } from '../../shared/services/connectivity.service';
@@ -39,7 +38,6 @@ import { PATIENT_HUB_CONTEXT } from '../../shared/services/screen-contexts';
 import { type DirectoryUser } from '../../shared/services/user-directory';
 import { ViewportBreakpointService } from '../../shared/services/viewport-breakpoint.service';
 import { DailyAdequacy } from '../daily-evolution/adequacy/adequacy.models';
-import { AdequacySummaryComponent } from '../daily-evolution/adequacy/adequacy-summary.component';
 import { DailyAdequacyService } from '../daily-evolution/adequacy/daily-adequacy.service';
 import { FollowUpStatusComponent } from '../follow-up-closure/follow-up-status.component';
 import { HospitalContextService } from '../home/hospital-context.service';
@@ -53,32 +51,26 @@ import {
   whatsappUrl,
   withoutDoctorTitle,
 } from '../patient-registration/responsible-doctor';
-import { AssessmentFieldId } from './assessment/assessment.models';
 import { AssessmentSource } from './assessment/assessment-source';
 import { ChangeLocationAction } from './change-location/change-location.action';
-import { MeasureChartComponent } from './charts/measure-chart.component';
-import { ClinicalAssessmentEditorComponent } from './clinical-assessment/clinical-assessment-editor.component';
 import { ClinicalAssessmentSource } from './clinical-assessment/clinical-assessment-source';
-import { ClinicalTilesComponent } from './clinical-assessment/clinical-tiles.component';
 import { DailyRecordEditorComponent } from './daily-record/daily-record-editor.component';
 import { DiagnosisEditorComponent } from './diagnosis-editor/diagnosis-editor.component';
+import { type AddRecordRequest, DynamicAreaComponent } from './dynamic-area/dynamic-area.component';
+import { type DynamicRecord } from './dynamic-area/dynamic-layout.models';
+import { RecordEditorComponent } from './dynamic-area/record-editor.component';
 import { AddStayAction } from './edit-patient/add-stay.action';
 import { EditPatientAction } from './edit-patient/edit-patient.action';
 import { PatientEvolutionsComponent } from './evolutions/patient-evolutions.component';
-import { MeasuresSource } from './measures-source';
-import { buildMeasuresView, type MeasuresView } from './measures-view';
 import { PatientRecordRequest, RecipientSpec } from './messages/patient-message.models';
 import { PatientMessageSource } from './messages/patient-message-source';
 import { MoveBedAction } from './move-bed/move-bed.action';
-import { NutritionalFunctionalEditorComponent } from './nutritional-functional/nutritional-functional-editor.component';
-import { NutritionalFunctionalTilesComponent } from './nutritional-functional/nutritional-functional-tiles.component';
 import { PatientHubProfile } from './patient-hub.models';
 import { PatientHubSource } from './patient-hub-source';
 import { NutritionReviewEditorComponent } from './prescription/nutrition-review-editor.component';
 import { Prescription } from './prescription/prescription.models';
 import { PrescriptionEditorComponent } from './prescription/prescription-editor.component';
 import { PrescriptionSource } from './prescription/prescription-source';
-import { PrescriptionSummaryComponent } from './prescription/prescription-summary.component';
 import { PriorStaysBoxComponent } from './prior-stays-box/prior-stays-box.component';
 
 type HubStatus = 'loading' | 'ready' | 'not-found' | 'error' | 'revoked';
@@ -113,36 +105,23 @@ type CardMode = 'view' | 'empty';
 
 const DAY_MS = 86_400_000;
 
-interface TargetTile {
-  /** Barrinha de sinalização no canto: Calorias verde, Proteína azul. */
-  readonly bar?: 'caloric' | 'protein';
-  readonly label: string;
-  readonly unit: string;
-  readonly value: string;
-}
-
 /** Hub do paciente (FT-004-2): cabeçalho e cartão "Hipótese diagnóstica" (Figma 4608:4375 / 4608:4845). */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     StateMessageComponent,
     UserAvatarComponent,
-    ClinicalTilesComponent,
+    DynamicAreaComponent,
     EmptyCardComponent,
-    NutritionalFunctionalTilesComponent,
     DateStripComponent,
     PatientEvolutionsComponent,
     PatientThreadsComponent,
     SectionHeaderComponent,
     PageHeaderComponent,
-    MeasureChartComponent,
     ButtonComponent,
     IconButtonComponent,
     FollowUpStatusComponent,
     PageContainerComponent,
-    PhIconComponent,
-    PrescriptionSummaryComponent,
-    AdequacySummaryComponent,
     PriorStaysBoxComponent,
     TherapyTagComponent,
   ],
@@ -191,6 +170,16 @@ export class PatientHubComponent implements OnInit {
       : new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
   });
   protected readonly day = signal(this.today);
+  /** Dia mostrado em AAAA-MM-DD: dele vêm os valores da área dinâmica. */
+  protected readonly dayIso = computed(() => {
+    const d = this.day();
+
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
+  /** Modo "Organizar tela" da área dinâmica (botão do cabeçalho e atalho). */
+  protected readonly organizing = signal(false);
+  /** Muda quando um registro da área dinâmica é cadastrado ou recebe valor: a área lê de novo. */
+  protected readonly dynamicVersion = signal(0);
   /** A faixa de datas só aparece com mais de um dia de tratamento (ou ao rever um dia anterior). */
   protected readonly showDates = computed(() => {
     const first = this.firstDay();
@@ -220,22 +209,8 @@ export class PatientHubComponent implements OnInit {
   protected readonly diagnosisActionIcon = computed(() =>
     this.actionIcon(this.mode() === 'empty', this.diagnosisEditing()),
   );
-  protected readonly clinicalActionIcon = computed(() => this.actionIcon(false, this.clinicalEditing()));
-  protected readonly nutritionalActionIcon = computed(() => this.actionIcon(false, this.nutritionalEditing()));
   /** Muda quando o Registro diário fecha: a evolução do dia é lida de novo. */
   protected readonly evolutionsVersion = signal(0);
-  /** Muda quando o editor da Avaliação clínica salva: os cards são lidos de novo. */
-  protected readonly clinicalVersion = signal(0);
-  /** O editor da Avaliação clínica está aberto no painel: o card ganha destaque e o lápis vira o ✓ que salva. */
-  protected readonly clinicalEditing = computed(
-    () => this.aiAssistant.view() === 'editor' && this.aiAssistant.activeAction()?.id === 'clinical-assessment',
-  );
-  /** Muda quando o editor da Avaliação nutricional e funcional salva: os cards são lidos de novo. */
-  protected readonly nutritionalVersion = signal(0);
-  /** O editor da Avaliação nutricional e funcional está aberto no painel (mesmo padrão da Avaliação clínica). */
-  protected readonly nutritionalEditing = computed(
-    () => this.aiAssistant.view() === 'editor' && this.aiAssistant.activeAction()?.id === 'nutritional-functional',
-  );
   /** Notificações não lidas, no sino do cabeçalho. */
   protected readonly unreadCount = signal(0);
 
@@ -250,10 +225,6 @@ export class PatientHubComponent implements OnInit {
   protected readonly diagnosisEditing = computed(
     () => this.aiAssistant.view() === 'editor' && this.aiAssistant.activeAction()?.id === 'diagnosis',
   );
-  /** A avaliação clínica já tem dados (tipo de TN, dispositivo, peso ou algum item). */
-  protected readonly clinicalFilled = signal(false);
-  /** A avaliação nutricional e funcional já tem algum valor. */
-  protected readonly nutritionalFilled = signal(false);
   // Jornada do médico (Thiago, 2026-12-07): sem ordem fixa. Todas as seções ficam na tela e cada uma mostra o que
   // foi informado ou o seu estado vazio; nada espera o diagnóstico nem a avaliação clínica.
 
@@ -276,37 +247,9 @@ export class PatientHubComponent implements OnInit {
   /** Aviso do fluxo automático Avaliação → Diagnóstico (offline ou falha de leitura). */
 
   protected readonly hospitalId = computed(() => this.context.selected()?.id ?? null);
-  /** Só quem pode editar (médico, dia de hoje) abre o editor pelo card da meta. */
-  protected readonly canEditTargets = computed(() => !this.readOnly() && this.professional.read().role === 'doctor');
-  /** Tiles de "Metas nutricionais" (Figma 4608:4845), calculados da meta vigente quando há aporte calculado. */
-  protected readonly targetTiles = computed<readonly TargetTile[] | null>(() => {
-    const a = this.adequacy();
-
-    if (a?.status !== 'available') {
-      return null;
-    }
-    const n = (v: number): string => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
-
-    return [
-      { label: 'Calorias', unit: 'kcal/kg', value: n(a.targets.kcalPerKg) },
-      { bar: 'caloric', label: 'Meta calórica', unit: 'kcal/dia', value: n(a.targets.kcalPerDay) },
-      { label: 'Proteína', unit: 'g/kg', value: n(a.targets.proteinPerKg) },
-      { bar: 'protein', label: 'Meta proteica', unit: 'g/dia', value: n(a.targets.proteinPerDay) },
-    ];
-  });
-  /** Gráficos de Peso e IMC do backend; `null` até a primeira leitura (sem medições, os gráficos não aparecem). */
-  protected readonly measures = signal<MeasuresView | null>(null);
   protected readonly hospitalName = computed(() => this.context.selected()?.name ?? '');
   /** Textos do cabeçalho; `null` enquanto o perfil não carregou. */
   /** Legenda da localização quando ala e leito ainda não foram cadastrados (Thiago, 2026-12-07). */
-  /** Prescrição depende das metas: sem metas não há botão; com metas, "+" se vazia e lápis se já existe. */
-  protected readonly prescriptionActionIcon = computed(() => {
-    if (this.readOnly() || this.targetTiles() === null) {
-      return null;
-    }
-
-    return this.prescription().length > 0 ? 'pencil-simple-line' : 'plus';
-  });
   protected readonly bedHint = 'Insira a unidade ou ala ou leito em que o paciente está internado.';
   protected readonly header = computed(() => {
     const p = this.profile();
@@ -341,7 +284,6 @@ export class PatientHubComponent implements OnInit {
   private readonly editPatientAction = inject(EditPatientAction);
   private readonly addStayAction = inject(AddStayAction);
   private readonly source = inject(PatientHubSource);
-  private readonly measuresSource = inject(MeasuresSource);
   private readonly prescriptions = inject(PrescriptionSource);
   private readonly messages = inject(PatientMessageSource);
   private readonly adequacyService = inject(DailyAdequacyService);
@@ -391,16 +333,6 @@ export class PatientHubComponent implements OnInit {
         const actions: ScreenAction[] = [
           { id: 'daily-record', label: 'Evoluir paciente', navigate: (): void => this.editDailyRecord() },
           { id: 'diagnosis', label: 'Registrar diagnóstico', navigate: (): void => this.editDiagnosis() },
-          {
-            id: 'clinical-assessment',
-            label: 'Avaliação clínica',
-            navigate: (): void => this.editClinicalAssessment(),
-          },
-          {
-            id: 'nutritional-assessment',
-            label: 'Avaliação nutricional e funcional',
-            navigate: (): void => this.editNutritionalFunctional(),
-          },
           this.messageAction(),
         ];
 
@@ -425,6 +357,11 @@ export class PatientHubComponent implements OnInit {
             },
           );
         }
+        actions.push({
+          id: 'organize-screen',
+          label: this.organizing() ? 'Concluir organização da tela' : 'Organizar tela',
+          navigate: (): void => this.toggleOrganizing(),
+        });
         onCleanup(this.screenActions.register(actions));
       }
     });
@@ -435,21 +372,6 @@ export class PatientHubComponent implements OnInit {
     void this.load();
     void this.reloadPrescription();
     void this.reloadResults();
-    void this.reloadMeasures();
-  }
-
-  /** Recarrega as medidas dos gráficos; se falhar, mantém o que já está na tela. */
-  async reloadMeasures(): Promise<void> {
-    const id = this.patientId();
-
-    if (id === null) {
-      return;
-    }
-    try {
-      this.measures.set(buildMeasuresView(await this.measuresSource.load(id), this.now()));
-    } catch {
-      // mantém os gráficos já exibidos
-    }
   }
 
   /** Recarrega o aporte do dia; se falhar (ou offline), mantém o que já está na tela. */
@@ -547,105 +469,67 @@ export class PatientHubComponent implements OnInit {
     void this.router.navigate(['/notifications']);
   }
 
-  /** Lápis da Avaliação clínica: abre o editor no painel lateral (Figma 4775:26535). Com o editor aberto, é o ✓: salva. */
-  protected editClinicalAssessment(): void {
-    if (this.clinicalEditing()) {
-      this.editorController.run('save');
+  protected toggleOrganizing(): void {
+    this.organizing.update(on => !on);
+  }
 
-      return;
-    }
+  /** "+" de um grupo: abre o cadastro do registro no painel lateral (padrão conversacional). */
+  protected addDynamicRecord(request: AddRecordRequest): void {
     const id = this.profile()?.id;
 
     if (id === undefined) {
       return;
     }
-    const onSaved = (): void => {
-      this.clinicalVersion.update(v => v + 1);
-      void this.reloadMeasures();
-      void this.refreshFlow();
-      // Salvou a avaliação: fecha a sidebar (Thiago, 2026-11-29).
-      this.aiAssistant.closePanel();
-    };
-
     this.aiAssistant.openAction({
       editor: {
-        component: ClinicalAssessmentEditorComponent,
-        description:
-          'Insira manualmente os dados ou escreva uma mensagem com os dados que gostaria de alterar ou inserir.',
+        component: RecordEditorComponent,
+        description: `Escolha um registro pronto ou crie um do zero para ${request.groupTitle}.`,
         inputs: {
+          day: this.dayIso(),
+          groupId: request.groupId,
           patientId: id,
-          saved: onSaved,
+          saved: (): void => {
+            this.dynamicVersion.update(v => v + 1);
+            this.aiAssistant.closePanel();
+          },
         },
-        title: 'Avaliação clínica',
+        title: 'Novo registro',
       },
-      id: 'clinical-assessment',
-      label: 'Avaliação clínica',
+      id: 'dynamic-record',
+      label: 'Novo registro',
+    });
+  }
+
+  /** Toque num tile: informa o valor do dia no painel lateral. */
+  protected openDynamicRecord(record: DynamicRecord): void {
+    const id = this.profile()?.id;
+
+    if (id === undefined) {
+      return;
+    }
+    this.aiAssistant.openAction({
+      editor: {
+        component: RecordEditorComponent,
+        description: 'Informe o valor de hoje.',
+        inputs: {
+          day: this.dayIso(),
+          patientId: id,
+          recordId: record.id,
+          saved: (): void => {
+            this.dynamicVersion.update(v => v + 1);
+            this.aiAssistant.closePanel();
+          },
+        },
+        title: record.title,
+      },
+      id: 'dynamic-record-value',
+      label: record.title,
     });
   }
 
   /** Botão do WhatsApp do médico responsável: abre a conversa com ele (sem dados do paciente na URL). */
   protected openWhatsapp(phone: string): void {
     window.open(whatsappUrl(phone), '_blank', 'noopener');
-  }
-
-  /** Lápis da Avaliação nutricional e funcional: abre o editor no painel; com ele aberto, é o ✓ que salva. */
-  protected editNutritionalFunctional(focusField: AssessmentFieldId | null = null): void {
-    if (this.nutritionalEditing()) {
-      this.editorController.run('save');
-
-      return;
-    }
-    const id = this.profile()?.id;
-
-    if (id === undefined) {
-      return;
-    }
-    this.aiAssistant.openAction({
-      editor: {
-        component: NutritionalFunctionalEditorComponent,
-        description:
-          'Insira manualmente os dados ou escreva uma mensagem com os dados que gostaria de alterar ou inserir.',
-        inputs: {
-          focusField,
-          patientId: id,
-          saved: (): void => {
-            this.nutritionalVersion.update(v => v + 1);
-            void this.refreshFlow();
-          },
-        },
-        title: 'Avaliação nutricional e funcional',
-      },
-      id: 'nutritional-functional',
-      label: 'Avaliação nutricional e funcional',
-    });
-  }
-
-  /** Lê de novo se as avaliações já têm dados: decide quais cards aparecem. Falha mantém o que já está. */
-  protected async refreshFlow(): Promise<void> {
-    const id = this.patientId();
-
-    if (id === null) {
-      return;
-    }
-    try {
-      const clinical = await this.clinicalSource.load(id);
-
-      this.clinicalFilled.set(
-        clinical.tnType !== '' ||
-          clinical.device !== '' ||
-          clinical.weightKg !== null ||
-          clinical.items.some(i => i.value !== ''),
-      );
-    } catch {
-      // mantém
-    }
-    try {
-      const latest = await this.nutritionalSource.loadLatest(id);
-
-      this.nutritionalFilled.set(Object.values(latest?.values ?? {}).some(v => v.trim() !== ''));
-    } catch {
-      // mantém
-    }
   }
 
   /** Card vazio ou lápis do Diagnóstico: abre o cadastro conversacional no painel lateral. Com ele aberto, o ✓ salva. */
@@ -679,7 +563,6 @@ export class PatientHubComponent implements OnInit {
             ),
           saved: (text: string): void => {
             this.hypothesis.set(text);
-            void this.refreshFlow();
           },
         },
         title: 'Diagnóstico',
@@ -721,7 +604,7 @@ export class PatientHubComponent implements OnInit {
     if (id === undefined || this.professional.read().role !== 'doctor') {
       return;
     }
-    const creating = this.targetTiles() === null;
+    const creating = this.adequacy()?.status !== 'available';
 
     this.aiAssistant.openAction({
       editor: {
@@ -847,14 +730,13 @@ export class PatientHubComponent implements OnInit {
   }
 
   /**
-   * Chegou do cadastro do paciente (`?avaliar=1`): o médico faz a avaliação clínica agora. Abre o editor uma vez e tira o
+   * Chegou do cadastro do paciente (`?avaliar=1`): a avaliação clínica agora é um grupo da tela dinâmica; só tira o
    * parâmetro da URL (voltar ou recarregar não reabre).
    */
   private openAssessmentAfterRegistration(): void {
     if (this.route.snapshot?.queryParamMap?.get('avaliar') == null || this.profile() === null) {
       return;
     }
-    this.editClinicalAssessment();
     void this.router.navigate([], { queryParams: { avaliar: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
@@ -879,7 +761,6 @@ export class PatientHubComponent implements OnInit {
 
       this.profile.set(profile);
       this.hypothesis.set(hypothesis);
-      await this.refreshFlow();
       this.status.set(profile === null ? 'not-found' : 'ready');
       this.openAssessmentAfterRegistration();
     } catch (failure) {

@@ -1,0 +1,253 @@
+@switch (state()) {
+  @case ('loading') {
+    <p class="area__status" role="status">Carregando…</p>
+  }
+  @case ('error') {
+    <div class="area__status" role="alert">
+      <p>Não foi possível carregar a tela do paciente.</p>
+      <button type="button" class="area__link" (click)="load()">
+        Tentar de novo
+      </button>
+    </div>
+  }
+  @default {
+    @if (lockedBy(); as holder) {
+      <app-banner type="info" icon="lock-simple"
+        >{{ holder }} está organizando a tela. Você pode ver e preencher os
+        valores.</app-banner
+      >
+    }
+    @if (conflict()) {
+      <app-banner type="warning"
+        >A tela foi reorganizada por outra pessoa e já está
+        atualizada.</app-banner
+      >
+    }
+    @if (saveFailed()) {
+      <app-banner type="warning"
+        >Não foi possível salvar a organização. Tente de novo.</app-banner
+      >
+    }
+  }
+}
+
+<div
+  class="board"
+  [class.board--organizing]="organizing()"
+  (pointerdown)="holdStart($event)"
+  (pointermove)="holdMove($event)"
+  (pointerup)="holdCancel()"
+  (pointercancel)="holdCancel()"
+>
+  @for (column of columns(); track $index; let c = $index) {
+    <div
+      class="board__col"
+      cdkDropList
+      [id]="'board-col-' + c"
+      [cdkDropListData]="c"
+      [cdkDropListConnectedTo]="columnIds"
+      [cdkDropListDisabled]="!organizing()"
+      (cdkDropListDropped)="droppedItem($event)"
+    >
+      @for (itemId of column; track itemId) {
+        @let group = groupById().get(itemId);
+        <div
+          cdkDrag
+          [class]="'board__item board__item--' + itemId"
+          [cdkDragData]="itemId"
+          [cdkDragDisabled]="!organizing() || group === undefined"
+          [cdkDragStartDelay]="dragDelay"
+        >
+          @if (group) {
+            <section class="group" [attr.aria-labelledby]="'group-' + group.id">
+              @if (organizing()) {
+                <div class="group__edit">
+                  <button
+                    type="button"
+                    class="handle"
+                    cdkDragHandle
+                    aria-label="Arrastar o grupo (ou Alt com as setas)"
+                    (keydown.alt.arrowup)="shiftGroup(group, 0, -1)"
+                    (keydown.alt.arrowdown)="shiftGroup(group, 0, 1)"
+                    (keydown.alt.arrowleft)="shiftGroup(group, -1, 0)"
+                    (keydown.alt.arrowright)="shiftGroup(group, 1, 0)"
+                  >
+                    <ph-icon name="dots-six-vertical" [size]="20" />
+                  </button>
+                  <input
+                    class="group__name"
+                    type="text"
+                    maxlength="60"
+                    aria-label="Título do grupo"
+                    [id]="'group-' + group.id"
+                    [value]="group.title"
+                    (change)="rename(group, $any($event.target).value)"
+                  />
+                  <app-icon-button
+                    kind="primary"
+                    appearance="tonal"
+                    size="small"
+                    icon="trash"
+                    ariaLabel="Apagar o grupo"
+                    (click)="askRemoveGroup(group)"
+                  />
+                </div>
+              } @else {
+                <app-section-header
+                  [title]="group.title"
+                  [headingId]="'group-' + group.id"
+                />
+              }
+
+              <ul
+                class="group__tiles"
+                cdkDropList
+                cdkDropListOrientation="mixed"
+                [id]="'tiles-' + group.id"
+                [cdkDropListConnectedTo]="tileListIds()"
+                [cdkDropListData]="group.id"
+                [cdkDropListDisabled]="!organizing()"
+                (cdkDropListDropped)="dropped($event)"
+              >
+                @for (record of group.records; track record.id) {
+                  @let shown = display(record);
+                  <li
+                    class="tile"
+                    cdkDrag
+                    data-testid="dynamic-tile"
+                    [cdkDragData]="record.id"
+                    [cdkDragDisabled]="!organizing()"
+                    [cdkDragStartDelay]="dragDelay"
+                    [style.flex-basis]="tileBasis(record.size)"
+                    [class.tile--empty]="shown.value === null"
+                  >
+                    <button
+                      type="button"
+                      class="tile__face"
+                      [attr.aria-label]="tileLabel(record, shown)"
+                      (keydown.alt.arrowleft)="shiftRecord(group, record, -1)"
+                      (keydown.alt.arrowright)="shiftRecord(group, record, 1)"
+                      (click)="tileClick(record)"
+                      (dblclick)="tileDoubleClick(record)"
+                    >
+                      <span class="tile__label">{{ record.title }}</span>
+                      @if (shown.value !== null) {
+                        <span class="tile__value"
+                          >{{ shown.value }}
+                          <small>{{ shown.unit }}</small></span
+                        >
+                        @if (shown.status; as status) {
+                          <span class="tile__status"
+                            ><span
+                              class="tile__dot"
+                              [attr.data-tone]="status.tone"
+                            ></span
+                            >{{ status.label }}</span
+                          >
+                        }
+                      } @else {
+                        <span class="tile__none">Sem dado</span>
+                      }
+                    </button>
+
+                    @if (organizing()) {
+                      <app-dashed-frame class="tile__frame" [radius]="16" />
+                      <span
+                        class="tile__resize"
+                        role="slider"
+                        tabindex="0"
+                        aria-label="Largura do registro"
+                        aria-valuemin="25"
+                        aria-valuemax="100"
+                        [attr.aria-valuenow]="record.size"
+                        [attr.aria-valuetext]="record.size + '%'"
+                        (pointerdown)="startResize($event, record)"
+                        (mousedown)="$event.stopPropagation()"
+                        (touchstart)="$event.stopPropagation()"
+                        (keydown.arrowleft)="stepSize(record, -1)"
+                        (keydown.arrowright)="stepSize(record, 1)"
+                      ></span>
+                      <div class="tile__tools">
+                        <app-icon-button
+                          kind="primary"
+                          appearance="icon"
+                          size="small"
+                          icon="trash"
+                          ariaLabel="Apagar o registro"
+                          (click)="deleteRecord(record)"
+                        />
+                      </div>
+                    }
+                  </li>
+                  @if (openTile() === record.id && !organizing()) {
+                    <li class="tile__trend">
+                      @let trend = series(record);
+                      <app-measure-chart
+                        [title]="record.title"
+                        [unit]="record.unit"
+                        [series]="trend"
+                        [badge]="badge(trend)"
+                        [decimals]="decimals(trend)"
+                        [caption]="trend.length + ' medições'"
+                        [closeLabel]="'Minimizar ' + record.title"
+                        (closed)="openTile.set(null)"
+                      />
+                    </li>
+                  }
+                }
+                @if (organizing() && !readOnly() && canAdd(group)) {
+                  <li class="tile tile--add">
+                    <button
+                      type="button"
+                      class="add"
+                      [attr.aria-label]="'Adicionar registro em ' + group.title"
+                      (click)="requestAdd(group)"
+                    >
+                      <app-dashed-frame [radius]="16" />
+                      <ph-icon name="plus" [size]="24" />
+                      <span class="add__text">Adicionar</span>
+                    </button>
+                  </li>
+                }
+              </ul>
+              @if (!canAdd(group)) {
+                <p class="group__limit">
+                  Este grupo chegou a {{ maxRecords }} registros.
+                </p>
+              }
+            </section>
+          } @else {
+            <ng-container *ngTemplateOutlet="fixed()[itemId]" />
+          }
+        </div>
+      }
+      @if (c === 1) {
+        @if (organizing() && !readOnly()) {
+          @if (canCreateGroup()) {
+            <button
+              type="button"
+              class="add add--group"
+              (click)="createGroup()"
+            >
+              <app-dashed-frame [radius]="24" />
+              <ph-icon name="plus" [size]="24" />
+              <span class="add__text">Criar grupo</span>
+            </button>
+          } @else {
+            <p class="group__limit">A tela chegou a {{ maxGroups }} grupos.</p>
+          }
+        }
+      }
+    </div>
+  }
+</div>
+
+<app-confirm-dialog
+  message="Os registros do grupo também saem da tela."
+  confirmLabel="Sim"
+  cancelLabel="Não"
+  [open]="removeGroupTarget() !== null"
+  [title]="removeGroupTitle()"
+  (confirmed)="confirmRemoveGroup()"
+  (cancelled)="removeGroupTarget.set(null)"
+/>

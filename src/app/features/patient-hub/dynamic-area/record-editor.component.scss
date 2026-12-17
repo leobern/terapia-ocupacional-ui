@@ -1,0 +1,77 @@
+@use '../../../shared/styles/tokens';
+@use '../../../shared/styles/typography';
+
+:host {
+  display: block;
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-12;
+  padding: tokens.$space-16;
+}
+
+.editor__hint {
+  margin: 0;
+  color: tokens.c(content-3);
+
+  @include typography.label-lg;
+}
+
+.editor__types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: tokens.$space-8;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.editor__type {
+  min-height: 44px;
+  padding: 0 tokens.$space-16;
+  border: 1px solid tokens.c(border-2);
+  border-radius: tokens.$radius-pill;
+  background: tokens.c(surface);
+  color: tokens.c(content-1);
+  cursor: pointer;
+
+  @include typography.label-lg;
+}
+
+.editor__type--on {
+  border-color: tokens.c(secondary);
+  background: tokens.c(secondary);
+  color: tokens.c(surface);
+}
+
+.editor__field {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-4;
+}
+
+.editor__label {
+  color: tokens.c(content-4);
+
+  @include typography.label-sm;
+}
+
+.editor__input {
+  min-height: 48px;
+  padding: 0 tokens.$space-16;
+  border: 1px solid tokens.c(border-2);
+  border-radius: tokens.$radius-sm;
+  background: tokens.c(surface);
+  color: tokens.c(content-1);
+
+  @include typography.body-md;
+}
+
+.editor__error {
+  margin: 0;
+  color: tokens.c(comm-alert);
+
+  @include typography.label-lg;
+}

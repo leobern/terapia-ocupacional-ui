@@ -39,6 +39,9 @@ import { DailyRecordSource } from './daily-record/daily-record-source';
 import { DailyRecordWriter } from './daily-record/daily-record-writer';
 import { EvolutionAiStructurer } from './daily-record/evolution-ai-structurer';
 import { ParameterAiStructurer } from './daily-record/parameter-ai-structurer';
+import { DynamicAreaComponent } from './dynamic-area/dynamic-area.component';
+import { DynamicLayoutSource } from './dynamic-area/dynamic-layout-source';
+import { ProvisionalDynamicLayoutSource } from './dynamic-area/provisional-dynamic-layout-source';
 import { MeasuresSource } from './measures-source';
 import { ObservationFollowUpPort } from './messages/observation-follow-up.port';
 import { PatientRecordRequest } from './messages/patient-message.models';
@@ -166,20 +169,6 @@ const diagnosis = new FakeDiagnosis();
 const priorStays = new FakePriorStays();
 const priorSynth = new FakePriorSynth();
 const prescriptionStore: { fail: boolean; value: Prescription | null } = { fail: false, value: null };
-const PRESCRIPTION: Prescription = {
-  route: 'NE',
-  at: '2026-11-21T10:00:00Z',
-  author: 'Michelle',
-  formulaId: 'a',
-  formulaName: 'Fórmula Hub',
-  kcalPerMl: 1,
-  modality: 'continuous',
-  nursingNotes: '',
-  pauseTimes: [],
-  proteinPerMl: 0.04,
-  startTime: '08:00',
-  volumeMl: 900,
-};
 const synth = new FakeSynth();
 const writer = new FakeWriter();
 
@@ -196,21 +185,6 @@ class FakeAdequacy {
 }
 
 const adequacy = new FakeAdequacy();
-const AVAILABLE: DailyAdequacy = {
-  calories: { intake: 1425, percent: 76, target: 1875 },
-  protein: { intake: 82.5, percent: 73, target: 112.5 },
-  sources: { food: null, infusion: { kcal: 1425, proteinG: 82.5 } },
-  status: 'available',
-  targets: {
-    calorimetry: null,
-    formula: 'simplified',
-    kcalPerDay: 1875,
-    kcalPerKg: 25,
-    proteinPerDay: 112.5,
-    proteinPerKg: 1.5,
-    referenceWeight: { kg: 75, kind: 'current' },
-  },
-};
 
 const desktop = signal(true);
 const unread = { countUnread: (): Promise<number> => Promise.resolve(3) };
@@ -330,6 +304,7 @@ async function setup(
       { provide: NOW, useValue: (): Date => new Date(2026, 4, 28, 12) },
       { provide: UnreadNotificationsReader, useValue: unread },
       { provide: ClinicalAssessmentSource, useClass: ProvisionalClinicalAssessmentSource },
+      { provide: DynamicLayoutSource, useClass: ProvisionalDynamicLayoutSource },
       { provide: ClinicalItemHistorySource, useClass: ProvisionalClinicalItemHistorySource },
       { provide: ViewportBreakpointService, useValue: { isDesktop: desktop } },
       {
@@ -414,41 +389,6 @@ describe('PatientHubComponent', () => {
     expect(TestBed.inject(HospitalContextService).selected()?.id).toBe(2);
   });
 
-  describe('Prescrição ativa', () => {
-    it('mostra a prescrição vigente e passa a mostrar a nova depois de salva, sem recarregar', async () => {
-      prescriptionStore.value = PRESCRIPTION;
-      const f = await setup(new FakeSource());
-
-      expect(text(f)).toContain('Fórmula Hub');
-      prescriptionStore.value = { ...PRESCRIPTION, formulaName: 'Fórmula nova' };
-      const assistant = TestBed.inject(AiAssistantService);
-
-      (f.componentInstance as unknown as { editPrescription(): void }).editPrescription();
-      (assistant.activeAction()?.editor?.inputs as { saved: () => void }).saved();
-      await f.whenStable();
-      f.detectChanges();
-
-      expect(text(f)).toContain('Fórmula nova');
-      expect(text(f)).not.toContain('Fórmula Hub');
-    });
-
-    it('sem prescrição não mostra o resumo; falha ao recarregar mantém o exibido', async () => {
-      const f = await setup(new FakeSource());
-
-      expect(f.nativeElement.querySelector('app-prescription-summary [data-testid="rx-summary"]')).toBeNull();
-      prescriptionStore.value = PRESCRIPTION;
-      await (f.componentInstance as unknown as { reloadPrescription: () => Promise<void> }).reloadPrescription();
-      f.detectChanges();
-
-      expect(text(f)).toContain('Fórmula Hub');
-      prescriptionStore.fail = true;
-      await (f.componentInstance as unknown as { reloadPrescription: () => Promise<void> }).reloadPrescription();
-      f.detectChanges();
-
-      expect(text(f)).toContain('Fórmula Hub');
-    });
-  });
-
   describe('Registro diário', () => {
     it('registra a ação "Evoluir paciente" nos atalhos e abre a evolução no painel lateral', async () => {
       const f = await setup(new FakeSource());
@@ -458,13 +398,12 @@ describe('PatientHubComponent', () => {
       expect(actions.map(a => a.label)).toEqual([
         'Evoluir paciente',
         'Registrar diagnóstico',
-        'Avaliação clínica',
-        'Avaliação nutricional e funcional',
         'Nova mensagem',
         'Movimentar leito',
         'Alterar unidade/ala',
         'Ajustar a prescrição',
         'Revisão da prescrição',
+        'Organizar tela',
       ]);
 
       actions[0].navigate?.();
@@ -567,11 +506,10 @@ describe('PatientHubComponent', () => {
       ).toEqual([
         'Evoluir paciente',
         'Registrar diagnóstico',
-        'Avaliação clínica',
-        'Avaliação nutricional e funcional',
         'Nova mensagem',
         'Movimentar leito',
         'Alterar unidade/ala',
+        'Organizar tela',
       ]);
     });
 
@@ -604,6 +542,51 @@ describe('PatientHubComponent', () => {
 
       expect(assistant.activeAction()?.id).toBe('adjust-prescription');
       expect(assistant.activeAction()?.editor?.title).toBe('Prescrição');
+    });
+
+    it('Organizar tela alterna o modo pelo atalho e pelo botão do cabeçalho', async () => {
+      const f = await setup(new FakeSource());
+      const find = (): ScreenAction | undefined =>
+        TestBed.inject(ScreenActionsService)
+          .actions()
+          .find(a => a.id === 'organize-screen');
+
+      find()?.navigate?.();
+      f.detectChanges();
+
+      expect(find()?.label).toBe('Concluir organização da tela');
+      const button = f.nativeElement.querySelector('[pageHeaderActions] button') as HTMLButtonElement | null;
+
+      button?.click();
+      f.detectChanges();
+
+      expect(find()?.label).toBe('Organizar tela');
+    });
+
+    it('o "+" e o toque num tile da área dinâmica abrem o cadastro no painel lateral', async () => {
+      const f = await setup(new FakeSource());
+      const assistant = TestBed.inject(AiAssistantService);
+      const area = f.debugElement.query(By.directive(DynamicAreaComponent)).componentInstance as DynamicAreaComponent;
+      const record = {
+        id: 'r1',
+        ranges: [],
+        size: 25,
+        title: 'Peso',
+        typeId: 'weight',
+        unit: 'kg',
+        values: {},
+      } as const;
+
+      area.addRecordRequested.emit({ groupId: 'g1', groupTitle: 'Avaliação clínica' });
+
+      expect(assistant.activeAction()?.id).toBe('dynamic-record');
+      (assistant.activeAction()?.editor?.inputs as { saved: () => void }).saved();
+
+      area.recordOpened.emit(record);
+
+      expect(assistant.activeAction()?.id).toBe('dynamic-record-value');
+      expect(assistant.activeAction()?.editor?.title).toBe('Peso');
+      (assistant.activeAction()?.editor?.inputs as { saved: () => void }).saved();
     });
 
     it('os cadastros do painel não abrem sem o dado de que precisam (hospital, paciente ou perfil de médico)', async () => {
@@ -707,60 +690,7 @@ describe('PatientHubComponent', () => {
     expect(TestBed.inject(AiAssistantService).activeAction()?.id).toBe('diagnosis');
   });
 
-  describe('% de adequação (FT-004-7, US3)', () => {
-    it('o resumo do Hub mostra o resultado calculado', async () => {
-      prescriptionStore.value = PRESCRIPTION;
-      adequacy.result = AVAILABLE;
-      const f = await setup(new FakeSource());
-
-      expect(text(f)).toContain('76% da meta (1.875 kcal)');
-      expect(text(f)).toContain('73% da meta (112,5 g)');
-    });
-
-    it('sem meta, o resumo fica indisponível com orientação, sem percentual', async () => {
-      const f = await setup(new FakeSource());
-
-      expect(text(f)).toContain('Toque aqui e insira a prescrição ativa.');
-      expect(text(f)).not.toContain('% da meta');
-      // A prescrição depende das metas: sem elas não há botão de editar nem de inserir.
-      expect(f.nativeElement.querySelector('[aria-label="Ajustar a prescrição"]')).toBeNull();
-      expect(f.nativeElement.querySelector('[aria-label="Inserir a prescrição"]')).toBeNull();
-    });
-
-    it('falha no cálculo mantém o que já estava exibido', async () => {
-      prescriptionStore.value = PRESCRIPTION;
-      adequacy.result = AVAILABLE;
-      const f = await setup(new FakeSource());
-
-      adequacy.fail = true;
-      window.dispatchEvent(new Event('focus'));
-      await f.whenStable();
-      f.detectChanges();
-
-      expect(text(f)).toContain('76% da meta (1.875 kcal)');
-    });
-  });
-
   describe('recarga do aporte (foco, visibilidade e puxar para atualizar)', () => {
-    it('retomar o foco recarrega o aporte; falha mantém o que estava na tela', async () => {
-      prescriptionStore.value = PRESCRIPTION;
-      adequacy.result = AVAILABLE;
-      const f = await setup(new FakeSource());
-      const before = adequacy.calls;
-
-      window.dispatchEvent(new Event('focus'));
-      await f.whenStable();
-      f.detectChanges();
-
-      expect(adequacy.calls).toBeGreaterThan(before);
-      adequacy.fail = true;
-      window.dispatchEvent(new Event('focus'));
-      await f.whenStable();
-      f.detectChanges();
-
-      expect(text(f)).toContain('76% da meta (1.875 kcal)');
-    });
-
     it('regra de visibilidade: visível recarrega; oculto não', () => {
       expect(reloadsOnVisibility('visible')).toBeTrue();
       expect(reloadsOnVisibility('hidden')).toBeFalse();
@@ -1080,68 +1010,6 @@ describe('PatientHubComponent', () => {
       f = await setup(new FakeSource());
     });
 
-    it('mostra as seções na ordem do Figma: Diagnóstico, Prescrição, Avaliação clínica, nutricional e funcional, Evoluções e Mensagens', () => {
-      const titles = Array.from(el().querySelectorAll('app-section-header h2')).map(h => h.textContent.trim());
-
-      // "Metas nutricionais" só aparece quando há aporte calculado (sem meta, não há o que mostrar).
-      expect(titles).toEqual([
-        'Diagnóstico',
-        'Metas nutricionais',
-        'Avaliação clínica',
-        'Prescrição ativa',
-        'Avaliação nutricional e funcional',
-        'Evoluções',
-        'Mensagens',
-      ]);
-
-      expect(el().querySelector('.hub__bed')?.textContent).toContain('Ala 2 · Leito 35');
-      expect(el().querySelector('app-date-strip')).not.toBeNull();
-    });
-
-    it('Calorias e Proteína ganham a barrinha de sinalização: sempre cheia, verde e azul', () => {
-      const hub = f.componentInstance as unknown as { adequacy: { set(v: unknown): void } };
-
-      hub.adequacy.set({
-        calories: { intake: 0, percent: 0, target: 1 },
-        protein: { intake: 0, percent: 0, target: 1 },
-        sources: { food: null, infusion: null },
-        status: 'available',
-        targets: { kcalPerDay: 1680, kcalPerKg: 25, proteinPerDay: 100, proteinPerKg: 1.5 },
-      });
-      f.detectChanges();
-      const bars = Array.from(el().querySelectorAll<HTMLElement>('.hub__tile-dot'));
-
-      expect(bars.map(b => b.dataset['nutrient'])).toEqual(['caloric', 'protein']);
-      expect(bars.map(b => b.closest('.hub__tile')?.textContent)).toEqual([
-        jasmine.stringContaining('Meta calórica'),
-        jasmine.stringContaining('Meta proteica'),
-      ] as unknown as string[]);
-    });
-
-    it('médico: tocar no card de uma meta (clique ou Enter) abre a Meta nutricional; os cards viram botões', () => {
-      const hub = f.componentInstance as unknown as { adequacy: { set(v: unknown): void } };
-
-      hub.adequacy.set({
-        calories: { intake: 0, percent: 0, target: 1 },
-        protein: { intake: 0, percent: 0, target: 1 },
-        sources: { food: null, infusion: null },
-        status: 'available',
-        targets: { kcalPerDay: 1680, kcalPerKg: 25, proteinPerDay: 100, proteinPerKg: 1.5 },
-      });
-      f.detectChanges();
-      const assistant = TestBed.inject(AiAssistantService);
-      const tile = el().querySelector('.hub__tile') as HTMLElement;
-
-      expect(tile.getAttribute('role')).toBe('button');
-      tile.click();
-
-      expect(assistant.activeAction()?.id).toBe('prescription-review');
-      assistant.closePanel();
-      tile.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-
-      expect(assistant.activeAction()?.id).toBe('prescription-review');
-    });
-
     it('a tag do card fixo mostra "Hoje" ou a data escolhida com "há N dias"', () => {
       const tag = (): string => el().querySelector('.hub__pill--day')?.textContent.trim() ?? '';
       const hub = f.componentInstance as unknown as { day: { set(d: Date): void }; today: Date };
@@ -1195,43 +1063,13 @@ describe('PatientHubComponent', () => {
       expect(back().getAttribute('aria-hidden')).toBe('true');
     });
 
-    it('o lápis da Avaliação clínica abre o editor no painel; o card ganha destaque e o lápis vira o ✓ que salva', async () => {
-      const assistant = TestBed.inject(AiAssistantService);
-
-      expect(el().querySelector('.hub__diag--editing')).toBeNull();
-      await clickLabel(f, 'Editar avaliação clínica');
-
-      expect(assistant.view()).toBe('editor');
-      expect(assistant.activeAction()?.id).toBe('clinical-assessment');
-      expect(el().querySelector('.hub__diag--editing')).not.toBeNull();
-      expect(el().querySelector('button[aria-label="Editar avaliação clínica"]')).toBeNull();
-      expect(el().querySelector('button[aria-label="Salvar avaliação clínica"]')).not.toBeNull();
-    });
-
-    it('o ✓ salva pelo editor aberto, e ao fechar o painel o lápis volta', async () => {
-      const assistant = TestBed.inject(AiAssistantService);
-      const run = jasmine.createSpy('run');
-
-      await clickLabel(f, 'Editar avaliação clínica');
-      TestBed.inject(AssistantEditorController).attach({ actions: signal([]), placeholder: 'M', run });
-      await clickLabel(f, 'Salvar avaliação clínica');
-
-      expect(run).toHaveBeenCalledWith('save');
-      assistant.closePanel();
-      f.detectChanges();
-
-      expect(el().querySelector('button[aria-label="Editar avaliação clínica"]')).not.toBeNull();
-      expect(el().querySelector('.hub__diag--editing')).toBeNull();
-    });
-
-    it('chegando do cadastro do paciente (?avaliar=1) abre a avaliação clínica uma vez e limpa o parâmetro', async () => {
+    it('chegando do cadastro do paciente (?avaliar=1) limpa o parâmetro uma vez', async () => {
       TestBed.resetTestingModule();
       const navigate = spyOn(Router.prototype, 'navigate').and.resolveTo(true);
       const g = await setup(new FakeSource(), 'p1', undefined, undefined, { avaliar: '1' });
       const assistant = TestBed.inject(AiAssistantService);
 
-      expect(assistant.view()).toBe('editor');
-      expect(assistant.activeAction()?.id).toBe('clinical-assessment');
+      expect(assistant.view()).toBe('chat');
       expect(navigate).toHaveBeenCalledWith([], {
         queryParams: { avaliar: null },
         queryParamsHandling: 'merge',
@@ -1243,77 +1081,6 @@ describe('PatientHubComponent', () => {
 
     it('sem o parâmetro, a tela abre sem o editor', () => {
       expect(TestBed.inject(AiAssistantService).view()).toBe('chat');
-    });
-
-    it('o lápis da Avaliação nutricional e funcional abre o editor no painel e destaca o card; o ✓ fecha', async () => {
-      const assistant = TestBed.inject(AiAssistantService);
-
-      expect(el().querySelector('app-nutritional-functional-tiles')).not.toBeNull();
-      expect(el().querySelector('.hub__diag--editing')).toBeNull();
-      el().querySelector<HTMLButtonElement>('[aria-label="Editar avaliação nutricional e funcional"]')?.click();
-      f.detectChanges();
-      await f.whenStable();
-      f.detectChanges();
-
-      expect(assistant.activeAction()?.id).toBe('nutritional-functional');
-      expect(el().querySelector('.hub__diag--editing')).not.toBeNull();
-      expect(el().querySelector('[aria-label="Salvar avaliação nutricional e funcional"]')).not.toBeNull();
-    });
-
-    it('o editor da Avaliação clínica avisa a tela ao salvar: os cards são lidos de novo', async () => {
-      const assistant = TestBed.inject(AiAssistantService);
-      const hub = f.componentInstance as unknown as { clinicalVersion(): number };
-
-      await clickLabel(f, 'Editar avaliação clínica');
-      const before = hub.clinicalVersion();
-      const inputs = assistant.activeAction()?.editor?.inputs as { saved: () => void };
-
-      inputs.saved();
-
-      expect(hub.clinicalVersion()).toBe(before + 1);
-    });
-
-    const openClinical = async (): Promise<unknown> => {
-      await clickLabel(f, 'Editar avaliação clínica');
-
-      return TestBed.inject(AiAssistantService).activeAction()?.editor?.inputs;
-    };
-
-    it('os gráficos de Peso e IMC vêm da fonte de medidas; salvar a avaliação clínica lê de novo e erro mantém os gráficos', async () => {
-      const hub = f.componentInstance as unknown as {
-        measures(): { weight: { caption: string } | null } | null;
-      };
-      const load = spyOn(TestBed.inject(MeasuresSource), 'load').and.callThrough();
-      const inputs = (await openClinical()) as { saved: () => void };
-
-      expect(hub.measures()?.weight?.caption).toContain('6 medições');
-      // Nenhum card de histórico abre sozinho (card com o valor, com a opção de abrir o gráfico).
-      expect(el().querySelectorAll('app-measure-chart').length).toBe(0);
-      expect(el().textContent).toContain('Peso');
-      inputs.saved();
-
-      expect(load).toHaveBeenCalledTimes(1);
-
-      load.and.rejectWith(new Error('x'));
-      inputs.saved();
-      await f.whenStable();
-
-      expect(hub.measures()?.weight?.caption).toContain('6 medições');
-    });
-
-    it('sem avaliação clínica o estado vazio abre o editor com todos os campos', () => {
-      const hub = f.componentInstance as unknown as {
-        clinicalFilled: { set(v: boolean): void };
-        editClinicalAssessment(): void;
-      };
-
-      hub.clinicalFilled.set(false);
-      hub.editClinicalAssessment();
-      const action = TestBed.inject(AiAssistantService).activeAction();
-
-      expect(action?.id).toBe('clinical-assessment');
-      expect(action?.editor).toBeDefined();
-      expect(action?.conversation).toBeUndefined();
     });
 
     it('o primeiro dia da faixa de datas é o do cadastro (ou o início da terapia); sem nenhum, não há limite', () => {

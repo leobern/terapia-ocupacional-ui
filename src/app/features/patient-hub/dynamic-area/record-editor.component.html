@@ -1,0 +1,73 @@
+<div class="editor">
+  @if (mode() === 'value') {
+    <label class="editor__field">
+      <span class="editor__label"
+        >{{ heading() }}{{ unit() === '' ? '' : ' (' + unit() + ')' }}</span
+      >
+      <input
+        class="editor__input"
+        type="text"
+        inputmode="decimal"
+        aria-label="Valor"
+        [value]="value()"
+        (input)="onInput('value', $event)"
+      />
+    </label>
+  } @else {
+    @if (types().length > 0) {
+      <p class="editor__hint">Escolha um registro pronto</p>
+      <ul class="editor__types">
+        @for (type of types(); track type.id) {
+          <li>
+            <button
+              type="button"
+              class="editor__type"
+              [class.editor__type--on]="typeId() === type.id"
+              [attr.aria-pressed]="typeId() === type.id"
+              (click)="pick(type)"
+            >
+              {{ type.title }}{{ type.unit === '' ? '' : ' · ' + type.unit }}
+            </button>
+          </li>
+        }
+      </ul>
+      <p class="editor__hint">Ou crie do zero</p>
+    }
+    @if (typeId() === null) {
+      <label class="editor__field">
+        <span class="editor__label">Título</span>
+        <input
+          class="editor__input"
+          type="text"
+          maxlength="60"
+          [value]="title()"
+          (input)="onInput('title', $event)"
+        />
+      </label>
+      <label class="editor__field">
+        <span class="editor__label">Unidade</span>
+        <input
+          class="editor__input"
+          type="text"
+          maxlength="20"
+          [value]="unit()"
+          (input)="onInput('unit', $event)"
+        />
+      </label>
+    }
+    <label class="editor__field">
+      <span class="editor__label">Valor de hoje</span>
+      <input
+        class="editor__input"
+        type="text"
+        [value]="value()"
+        (input)="onInput('value', $event)"
+      />
+    </label>
+  }
+  @if (failed()) {
+    <p class="editor__error" role="alert">
+      Não foi possível salvar. Os dados foram mantidos; tente novamente.
+    </p>
+  }
+</div>
