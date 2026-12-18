@@ -1,0 +1,87 @@
+<span class="ranges__caption">Faixas de status (opcional)</span>
+@for (range of ranges(); track range.id) {
+  <div class="ranges__range" data-testid="clinical-range">
+    <div class="ranges__tone">
+      <button
+        type="button"
+        class="ranges__dot ranges__dot--button"
+        aria-label="Escolher a cor do status"
+        [attr.data-tone]="range.tone"
+        [attr.aria-expanded]="colorOpen() === range.id"
+        (click)="toggleColor(range.id, $event)"
+      ></button>
+      <span class="ranges__caption">{{ toneName(range.tone) }}</span>
+    </div>
+    @if (colorOpen() === range.id) {
+      <!-- Fundo do sistema todo (10%) e, por cima, só as tags de cor flutuando com sombra. -->
+      <div
+        #scrim
+        class="ranges__scrim"
+        popover="manual"
+        role="presentation"
+        (click)="closeColor()"
+      >
+        <div
+          class="ranges__palette"
+          role="listbox"
+          aria-label="Cores"
+          [style.left.px]="palettePosition().left"
+          [style.top.px]="palettePosition().top"
+        >
+          @for (tone of otherTones(range); track tone.value) {
+            <button
+              type="button"
+              role="option"
+              class="ranges__swatch"
+              data-testid="clinical-tone"
+              aria-selected="false"
+              (click)="pickTone(range.id, tone.value); $event.stopPropagation()"
+            >
+              <span class="ranges__dot" [attr.data-tone]="tone.value"></span>
+              {{ tone.label }}
+            </button>
+          }
+        </div>
+      </div>
+    }
+    <div class="ranges__row">
+      <input
+        class="ranges__input ranges__input--grow"
+        type="text"
+        placeholder="Status"
+        aria-label="Nome do status"
+        [value]="range.label"
+        (input)="set(range.id, { label: text($event) })"
+      />
+      <input
+        class="ranges__input"
+        type="text"
+        inputmode="decimal"
+        placeholder="De"
+        aria-label="Valor inicial da faixa"
+        [value]="range.from"
+        (input)="set(range.id, { from: text($event) })"
+      />
+      <input
+        class="ranges__input"
+        type="text"
+        inputmode="decimal"
+        placeholder="Até"
+        aria-label="Valor final da faixa"
+        [value]="range.to"
+        (input)="set(range.id, { to: text($event) })"
+      />
+      <app-icon-button
+        kind="tertiary"
+        appearance="icon"
+        size="small"
+        icon="trash"
+        ariaLabel="Remover faixa"
+        (click)="remove(range.id)"
+      />
+    </div>
+  </div>
+}
+<button type="button" class="ranges__add" (click)="add()">
+  + Adicionar faixa
+</button>

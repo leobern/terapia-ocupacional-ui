@@ -55,6 +55,10 @@
             (input)="onInput('unit', $event)"
           />
         </label>
+        <app-status-ranges-editor
+          [ranges]="ranges()"
+          (rangesChange)="ranges.set($event)"
+        />
       }
     }
     @if (suggestion(); as suggested) {

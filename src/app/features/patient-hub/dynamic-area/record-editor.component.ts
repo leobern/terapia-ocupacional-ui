@@ -2,9 +2,14 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 
 import { ButtonComponent } from '../../../shared/components/button/button.component';
 import {
+  type EditableRange,
+  StatusRangesEditorComponent,
+} from '../../../shared/components/status-ranges-editor/status-ranges-editor.component';
+import {
   AssistantEditorController,
   type EditorAction,
 } from '../../../shared/services/assistant-editor-controller.service';
+import { parseClinicalValue, type StatusRange } from '../clinical-assessment/clinical-assessment.models';
 import { type DynamicLayout } from './dynamic-layout.models';
 import { addRecord, summarizeChange } from './dynamic-layout.ops';
 import { DynamicLayoutSource } from './dynamic-layout-source';
@@ -17,7 +22,7 @@ import { availableTypes, freeRecord, matchType, recordFromType, type RecordType 
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonComponent],
+  imports: [ButtonComponent, StatusRangesEditorComponent],
   selector: 'app-record-editor',
   styleUrl: './record-editor.component.scss',
   templateUrl: './record-editor.component.html',
@@ -35,6 +40,8 @@ export class RecordEditorComponent {
   protected readonly title = signal('');
   protected readonly unit = signal('');
   protected readonly value = signal('');
+  /** Faixas de status do card livre (opcionais: sem faixa o card guarda só nome e valor). */
+  protected readonly ranges = signal<readonly EditableRange[]>([]);
   protected readonly failed = signal(false);
   protected readonly types = signal<readonly RecordType[]>([]);
   protected readonly heading = signal('');
@@ -144,7 +151,7 @@ export class RecordEditorComponent {
         const type = this.types().find(t => t.id === this.typeId());
         const record =
           type === undefined
-            ? freeRecord(id, { ranges: [], title: this.title(), unit: this.unit() })
+            ? freeRecord(id, { ranges: this.toRanges(), title: this.title(), unit: this.unit() })
             : recordFromType(type, id);
         const groups = addRecord(layout.groups, this.groupId() ?? '', record);
 
@@ -164,5 +171,17 @@ export class RecordEditorComponent {
     } catch {
       this.failed.set(true);
     }
+  }
+
+  /** Só entram as faixas com nome e os dois limites numéricos; o resto é descartado. */
+  private toRanges(): readonly StatusRange[] {
+    return this.ranges().flatMap(r => {
+      const from = parseClinicalValue(r.from);
+      const to = parseClinicalValue(r.to);
+
+      return from === null || to === null || r.label.trim() === ''
+        ? []
+        : [{ from, label: r.label.trim(), to, tone: r.tone }];
+    });
   }
 }

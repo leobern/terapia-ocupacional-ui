@@ -95,6 +95,29 @@ describe('RecordEditorComponent', () => {
     expect(added?.values).toEqual({ '2026-12-14': '5' });
   });
 
+  it('salva as faixas válidas do card livre e descarta as incompletas', async () => {
+    const layout = await source.load('p1');
+
+    await open({ groupId: layout.groups[1].id });
+    await type('.editor__input', 0, 'Pressão arterial');
+    const add = el().querySelector('.ranges__add') as HTMLButtonElement;
+
+    add.click();
+    await flush();
+    add.click();
+    await flush();
+    await type('[aria-label="Nome do status"]', 0, 'Normal');
+    await type('[aria-label="Valor inicial da faixa"]', 0, '90');
+    await type('[aria-label="Valor final da faixa"]', 0, '139');
+    await type('[aria-label="Nome do status"]', 1, 'Sem limites');
+    controller.run('save');
+    await flush();
+
+    const added = (await source.load('p1')).groups[1].records.at(-1);
+
+    expect(added?.ranges).toEqual([{ from: 90, label: 'Normal', to: 139, tone: 'alert' }]);
+  });
+
   it('cria um registro do zero só com o título', async () => {
     const layout = await source.load('p1');
 

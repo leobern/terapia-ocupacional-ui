@@ -152,119 +152,14 @@
                   (input)="setItem(item.id, { unit: text($event) })"
                 />
               </div>
-              <span class="clin__caption">Faixas de status (opcional)</span>
-              @for (range of item.ranges; track range.id) {
-                <div class="clin__range" data-testid="clinical-range">
-                  <div class="clin__tone">
-                    <button
-                      type="button"
-                      class="clin__dot clin__dot--button"
-                      aria-label="Escolher a cor do status"
-                      [attr.data-tone]="range.tone"
-                      [attr.aria-expanded]="colorOpen()?.rangeId === range.id"
-                      (click)="toggleColor(item.id, range.id, $event)"
-                    ></button>
-                    <span class="clin__caption">{{
-                      toneName(range.tone)
-                    }}</span>
-                  </div>
-                  @if (colorOpen()?.rangeId === range.id) {
-                    <!-- Fundo do sistema todo (10%) e, por cima, só as tags de cor flutuando com sombra. -->
-                    <div
-                      #scrim
-                      class="clin__scrim"
-                      popover="manual"
-                      role="presentation"
-                      (click)="closeColor()"
-                    >
-                      <div
-                        class="clin__palette"
-                        role="listbox"
-                        aria-label="Cores"
-                        [style.left.px]="palettePosition().left"
-                        [style.top.px]="palettePosition().top"
-                      >
-                        @for (
-                          tone of otherTones(item.id, range.id);
-                          track tone.value
-                        ) {
-                          <button
-                            type="button"
-                            role="option"
-                            class="clin__swatch"
-                            data-testid="clinical-tone"
-                            aria-selected="false"
-                            (click)="
-                              pickTone(item.id, range.id, tone.value);
-                              $event.stopPropagation()
-                            "
-                          >
-                            <span
-                              class="clin__dot"
-                              [attr.data-tone]="tone.value"
-                            ></span>
-                            {{ tone.label }}
-                          </button>
-                        }
-                      </div>
-                    </div>
-                  }
-                  <div class="clin__range-row">
-                    <input
-                      class="clin__input clin__input--small clin__input--grow"
-                      type="text"
-                      placeholder="Status"
-                      aria-label="Nome do status"
-                      [value]="range.label"
-                      (input)="
-                        setRange(item.id, range.id, { label: text($event) })
-                      "
-                    />
-                    <input
-                      class="clin__input clin__input--small"
-                      type="text"
-                      inputmode="decimal"
-                      placeholder="De"
-                      aria-label="Valor inicial da faixa"
-                      [value]="range.from"
-                      (input)="
-                        setRange(item.id, range.id, { from: text($event) })
-                      "
-                    />
-                    <input
-                      class="clin__input clin__input--small"
-                      type="text"
-                      inputmode="decimal"
-                      placeholder="Até"
-                      aria-label="Valor final da faixa"
-                      [value]="range.to"
-                      (input)="
-                        setRange(item.id, range.id, { to: text($event) })
-                      "
-                    />
-                    <app-icon-button
-                      kind="tertiary"
-                      appearance="icon"
-                      size="small"
-                      icon="trash"
-                      ariaLabel="Remover faixa"
-                      (click)="removeRange(item.id, range.id)"
-                    />
-                  </div>
-                </div>
-              }
+              <app-status-ranges-editor
+                [ranges]="item.ranges"
+                (rangesChange)="setRanges(item.id, $event)"
+              />
               @if (itemError(item); as message) {
                 <p class="clin__error" role="alert">{{ message }}</p>
               }
-              <div class="clin__actions">
-                <button
-                  type="button"
-                  class="clin__link"
-                  (click)="addRange(item.id)"
-                >
-                  + Adicionar faixa
-                </button>
-              </div>
+              <div class="clin__actions"></div>
             </div>
           } @else {
             <div class="clin__card" data-testid="clinical-item">
