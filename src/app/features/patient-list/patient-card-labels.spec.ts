@@ -55,18 +55,13 @@ describe('statusTags da jornada clínica', () => {
     expect(statusTags(base)).toEqual([]);
   });
 
-  it('a situação vem primeiro; só "Em meta" é ativa; atenção entra depois', () => {
-    expect(statusTags({ ...base, situation: 'on-target' })).toEqual([{ label: 'Em meta', tone: 'active' }]);
-    expect(statusTags({ ...base, situation: 'adjusting' })).toEqual([{ label: 'Em ajuste', tone: 'neutral' }]);
-    expect(statusTags({ ...base, situation: 'awaiting-start' })).toEqual([
-      { label: 'Aguardando início', tone: 'neutral' },
-    ]);
-
+  it('a situação não é tag; atenção, lançamento e fluxo entram na ordem', () => {
     expect(
-      statusTags({ ...base, attention: 'attention', finished: true, situation: 'adjusting' }).map(t => t.label),
-    ).toEqual(['Em ajuste', 'Merece atenção', 'Finalizado']);
+      statusTags({ ...base, attention: 'attention', finished: true, launch: 'to-launch' }).map(t => t.label),
+    ).toEqual(['Merece atenção', 'A lançar', 'Finalizado']);
 
+    expect(statusTags({ ...base, launch: 'launched' })).toEqual([{ label: 'Lançado', tone: 'neutral' }]);
     expect(statusTags({ ...base, attention: 'mandatory' }).map(t => t.label)).toEqual(['Ação necessária']);
-    expect(statusTags({ ...base, attention: 'none' })).toEqual([]);
+    expect(statusTags({ ...base, attention: 'none', launch: null })).toEqual([]);
   });
 });

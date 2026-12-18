@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, ParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 
+import { LaunchService } from '../../shared/launch/launch.service';
 import { AiAssistantService } from '../../shared/services/ai-assistant.service';
 import { ConnectivityService } from '../../shared/services/connectivity.service';
 import {
@@ -744,12 +745,12 @@ describe('PatientListComponent', () => {
           ?.querySelector('td:nth-child(7)')
           ?.textContent?.trim() ?? '';
 
-      // A situação da jornada clínica vem primeiro; as tags de fluxo (Primeira avaliação, Finalizado) vêm depois.
+      // A situação não é tag (decisão de 18/12); só as exceções e as tags de fluxo aparecem.
       expect(statusOf('Ana Souza')).toContain('Primeira avaliação');
       expect(statusOf('Bruno Lima')).toContain('Finalizado');
       expect(statusOf('Carla Dias')).not.toContain('Finalizado');
       expect(statusOf('Carla Dias')).not.toContain('Primeira avaliação');
-      expect(statusOf('Ana Souza')).toMatch(/Em ajuste|Em meta|Aguardando início/u);
+      expect(statusOf('Ana Souza')).not.toMatch(/Em ajuste|Em meta|Aguardando início/u);
       expect(
         rows.find(r => r.textContent?.includes('Bruno'))?.querySelector('.patient-list__name-cell')?.textContent,
       ).not.toContain('Finalizado');
@@ -811,6 +812,27 @@ describe('PatientListComponent', () => {
       expect(q('.patient-list__scope')).toBeNull();
       expect(q('[data-testid="patient-division"]')).toBeNull();
     });
+  });
+
+  it('filtro "A lançar" mostra só quem tem algo novo e a tag aparece na coluna Status', async () => {
+    source.result = Promise.resolve(census(3));
+    await create();
+    const launch = TestBed.inject(LaunchService);
+
+    launch.states.set(
+      new Map([
+        ['p0:NE', 'to-launch' as const],
+        ['p1:NE', 'launched' as const],
+      ]),
+    );
+    fixture.detectChanges();
+
+    expect(text()).toContain('A lançar (1)');
+    expect(text()).toContain('Lançado');
+    q('[data-testid="launch-filter"]')?.click();
+    fixture.detectChanges();
+
+    expect(qa('.data-table__tr .patient-list__name').map(n => n.textContent?.trim())).toEqual(['Paciente 0']);
   });
 
   it('o seletor "Ordenar" troca o critério (prioridade e leito) e mostra o escolhido', async () => {

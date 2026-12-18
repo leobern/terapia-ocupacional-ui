@@ -19,6 +19,7 @@ export function toClinicalParams(dto: ParamsDto): ClinicalParams {
     diarrheaLiquid: pick('liquidasDiarreia', d.diarrheaLiquid),
     highOstomyMl24h: pick('altoDebitoOstomiaMl', d.highOstomyMl24h),
     highSngMl24h: pick('altoDebitoSngMl', d.highSngMl24h),
+    keptNoLaunch: pick('mantidaNaoLancar', d.keptNoLaunch),
     lowReceivedPct: pick('recebidoBaixoPct', d.lowReceivedPct),
     mandatoryDay: pick('diaAcaoObrigatoria', d.mandatoryDay),
     referenceBmi: pick('imcReferencia', d.referenceBmi),

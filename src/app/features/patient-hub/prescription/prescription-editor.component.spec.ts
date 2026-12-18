@@ -1,5 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { ClinicalParamsService } from '../../../shared/clinical-rules/clinical-params.service';
+import { DEFAULT_CLINICAL_PARAMS } from '../../../shared/clinical-rules/clinical-rules';
+import { LaunchService } from '../../../shared/launch/launch.service';
 import { AiAssistantService } from '../../../shared/services/ai-assistant.service';
 import { AssistantEditorController } from '../../../shared/services/assistant-editor-controller.service';
 import { ConnectivityService } from '../../../shared/services/connectivity.service';
@@ -383,6 +386,28 @@ describe('PrescriptionEditorComponent', () => {
       expect(entries[0]).toEqual(
         jasmine.objectContaining({ fields: { action: 'keep' }, author: 'Dra. Mariana Albuquerque Rezende' }),
       );
+    });
+
+    it('salvar entra na fila de lançar; "Manter" sozinho só fica de fora se o gestor dispensar', async () => {
+      const launch = TestBed.inject(LaunchService);
+      const mark = spyOn(launch, 'markToLaunch').and.resolveTo();
+
+      await create();
+      await fillValid();
+      await run('save');
+
+      expect(mark).toHaveBeenCalledWith('p1', 'NE', jasmine.any(Date));
+      mark.calls.reset();
+      spyOn(TestBed.inject(ClinicalParamsService), 'forHospital').and.resolveTo({
+        ...DEFAULT_CLINICAL_PARAMS,
+        keptNoLaunch: 1,
+      });
+      await create();
+      await click('.rx__chip', 0);
+      await run('save');
+      await fixture.whenStable();
+
+      expect(mark).not.toHaveBeenCalled();
     });
 
     it('reduzir exige o motivo; com motivo grava junto com a prescrição', async () => {

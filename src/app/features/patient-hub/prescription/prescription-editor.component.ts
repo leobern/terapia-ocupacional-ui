@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 
+import { ClinicalParamsService } from '../../../shared/clinical-rules/clinical-params.service';
 import { ButtonComponent } from '../../../shared/components/button/button.component';
 import { FieldCardComponent } from '../../../shared/components/field-card/field-card.component';
+import { LaunchService } from '../../../shared/launch/launch.service';
 import { AiAssistantService } from '../../../shared/services/ai-assistant.service';
 import {
   AssistantEditorController,
@@ -175,6 +177,8 @@ export class PrescriptionEditorComponent {
   private readonly editor = inject(AssistantEditorController);
   private readonly now = inject(NOW);
   private readonly layout = inject(DynamicLayoutSource);
+  private readonly launch = inject(LaunchService);
+  private readonly params = inject(ClinicalParamsService);
   private loaded = false;
   private holdTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -379,6 +383,8 @@ export class PrescriptionEditorComponent {
           time: this.now().toISOString().slice(11, 16),
         });
       }
+      // Fila de lançar: nunca segura o fechamento do painel.
+      void this.queueLaunch(route, prescription !== null, conduct);
       this.saved()();
       this.assistant.closePanel();
     } catch {
@@ -386,6 +392,18 @@ export class PrescriptionEditorComponent {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** Conduta ou prescrição nova entra na fila de lançar no sistema do hospital (o gestor pode dispensar o "manter"). */
+  private async queueLaunch(route: string, changedPrescription: boolean, conduct: ConductAction | null): Promise<void> {
+    if (
+      !changedPrescription &&
+      conduct === 'keep' &&
+      (await this.params.forHospital(this.hospitalId())).keptNoLaunch === 1
+    ) {
+      return;
+    }
+    await this.launch.markToLaunch(this.patientId(), route, this.now());
   }
 
   private patch(change: Partial<PrescriptionDraft>): void {

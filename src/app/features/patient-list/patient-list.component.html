@@ -110,6 +110,16 @@
             </button>
           </div>
         }
+        <button
+          type="button"
+          class="patient-list__scope-chip"
+          data-testid="launch-filter"
+          [class.patient-list__scope-chip--on]="onlyToLaunch()"
+          [attr.aria-pressed]="onlyToLaunch()"
+          (click)="onlyToLaunch.set(!onlyToLaunch())"
+        >
+          A lançar ({{ launch.toLaunchCount() }})
+        </button>
         <label class="patient-list__sort-select" hidden>
           <span class="patient-list__sr">Ordenar</span>
           <span aria-hidden="true">Ordenar: {{ sortLabel() }}</span>
@@ -447,7 +457,15 @@
               }}</span>
             }
             @case ('status') {
-              @for (tag of statusTags(patient); track tag.label) {
+              @for (
+                tag of statusTags({
+                  attention: patient.attention,
+                  finished: patient.finished,
+                  firstEvaluation: patient.firstEvaluation,
+                  launch: launch.statusOf(patient.id),
+                });
+                track tag.label
+              ) {
                 <app-therapy-tag [tone]="tag.tone" [label]="tag.label" />
               } @empty {
                 <span>NA</span>

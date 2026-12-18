@@ -90,24 +90,25 @@ export const ATTENTION_LABELS: Readonly<Record<AttentionLevel, string>> = {
   none: '',
 };
 
+/** Lançamento no sistema do hospital: a lançar (algo novo para copiar) ou já lançado. */
+export type LaunchTagState = 'launched' | 'to-launch';
+
+/**
+ * Tags da coluna Status. A situação (aguardando início, em ajuste, em meta) não é tag (Thiago, 2026-12-18): fica nos
+ * números da Home. Aparecem só as exceções: atenção D4/D7, a lançar, lançado, finalizado e primeira avaliação.
+ */
 export function statusTags(patient: {
   readonly attention?: AttentionLevel;
   readonly finished: boolean;
   readonly firstEvaluation: boolean;
-  readonly situation?: PatientSituation;
+  readonly launch?: LaunchTagState | null;
 }): readonly StatusTag[] {
   return [
-    ...(patient.situation === undefined
-      ? []
-      : [
-          {
-            label: SITUATION_LABELS[patient.situation],
-            tone: patient.situation === 'on-target' ? ('active' as const) : ('neutral' as const),
-          },
-        ]),
     ...(patient.attention === undefined || patient.attention === 'none'
       ? []
       : [{ label: ATTENTION_LABELS[patient.attention], tone: 'active' as const }]),
+    ...(patient.launch === 'to-launch' ? [{ label: 'A lançar', tone: 'active' as const }] : []),
+    ...(patient.launch === 'launched' ? [{ label: 'Lançado', tone: 'neutral' as const }] : []),
     ...(patient.finished ? [{ label: 'Finalizado', tone: 'neutral' as const }] : []),
     ...(patient.firstEvaluation ? [{ label: 'Primeira avaliação', tone: 'active' as const }] : []),
   ];

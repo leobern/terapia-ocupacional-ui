@@ -51,6 +51,12 @@ export const PARAM_FIELDS: readonly ParamField[] = [
     label: 'Fator do peso ajustado',
     unit: '',
   },
+  {
+    help: '1 = a conduta "manter" não vai para a fila de lançar no sistema do hospital; 0 = vai.',
+    key: 'mantidaNaoLancar',
+    label: 'Manter dispensa lançar',
+    unit: '',
+  },
   { help: 'Prazo para reavaliar triagens.', key: 'prazoReavaliacaoDias', label: 'Reavaliação', unit: 'dias' },
   { help: 'Limite inferior da faixa-alvo.', key: 'glicemiaMinima', label: 'Glicemia mínima', unit: 'mg/dL' },
   { help: 'Limite superior da faixa-alvo.', key: 'glicemiaMaxima', label: 'Glicemia máxima', unit: 'mg/dL' },

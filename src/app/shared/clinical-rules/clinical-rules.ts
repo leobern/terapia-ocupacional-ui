@@ -21,10 +21,13 @@ export interface ClinicalParams {
   readonly referenceBmi: number;
   /** Fator do peso ajustado (0,25 ou 0,33, a confirmar com a equipe). */
   readonly adjustedFactor: number;
+  /** 1 = conduta "manter" não precisa ser lançada de novo no sistema do hospital (parâmetro do gestor). */
+  readonly keptNoLaunch: number;
 }
 
 export const DEFAULT_CLINICAL_PARAMS: ClinicalParams = {
   adjustedFactor: 0.25,
+  keptNoLaunch: 0,
   attentionDay: 4,
   diarrheaLiquid: 3,
   highOstomyMl24h: 1500,

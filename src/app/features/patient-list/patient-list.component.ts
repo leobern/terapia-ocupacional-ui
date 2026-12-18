@@ -23,6 +23,7 @@ import { StateMessageComponent } from '../../shared/components/state-message/sta
 import { SwipeRowComponent } from '../../shared/components/swipe-row/swipe-row.component';
 import { TherapyTagComponent } from '../../shared/components/therapy-tag/therapy-tag.component';
 import { PhIconComponent } from '../../shared/icons/ph-icon/ph-icon.component';
+import { LaunchService } from '../../shared/launch/launch.service';
 import { AiAssistantService } from '../../shared/services/ai-assistant.service';
 import { ConnectivityService } from '../../shared/services/connectivity.service';
 import { type ScreenAction, ScreenActionsService } from '../../shared/services/screen-actions.service';
@@ -156,7 +157,7 @@ const SORT_VALUE: Readonly<Record<SortKey, (p: PatientCard) => number | string |
   protein: p => p.adequacy?.protein ?? null,
   // Sem tag de status (linha normal) fica sempre no fim, em qualquer direção.
   status: p => {
-    const labels = statusTags(p).map(t => t.label);
+    const labels = statusTags({ ...p, launch: null }).map(t => t.label);
 
     return labels.length === 0 ? null : labels.join(' · ');
   },
@@ -305,7 +306,9 @@ export class PatientListComponent implements OnInit {
           )
         : this.patients();
 
-    return term === '' ? base : base.filter(p => matchesTerm(p, term));
+    const launching = this.onlyToLaunch() ? base.filter(p => this.launch.statusOf(p.id) === 'to-launch') : base;
+
+    return term === '' ? launching : launching.filter(p => matchesTerm(p, term));
   });
   /** Resultados da busca em outras datas, agrupados por data (mais recente primeiro); vazio sem busca. */
   readonly otherDates = signal<readonly DateHits[]>([]);
@@ -361,6 +364,9 @@ export class PatientListComponent implements OnInit {
   protected readonly skeletonRows = [1, 2, 3, 4, 5];
   /** Turno de trabalho: o profissional já iniciou o turno e vai escolher os pacientes que visitará (`?turno=1`). */
   protected readonly shift = inject(ShiftService);
+  protected readonly launch = inject(LaunchService);
+  /** Filtro "A lançar": só pacientes com algo novo para copiar para o sistema do hospital. */
+  protected readonly onlyToLaunch = signal(false);
   /** Pacientes marcados na escolha do turno (começa com os já gravados no turno). */
   protected readonly picked = signal<ReadonlySet<string>>(new Set());
   protected readonly turnSaving = signal(false);
@@ -460,6 +466,7 @@ export class PatientListComponent implements OnInit {
 
       if (hospitalId !== undefined) {
         void this.shift.refresh(hospitalId);
+        void this.launch.refresh(hospitalId, this.selectedDate());
       }
     });
     // Ao entrar na escolha do turno, parte dos pacientes já gravados no turno.
