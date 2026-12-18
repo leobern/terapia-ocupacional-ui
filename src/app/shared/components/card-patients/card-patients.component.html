@@ -28,6 +28,11 @@
   <div class="card-patients__label">
     <p class="card-patients__title">{{ title() }}</p>
     <p class="card-patients__subtitle">{{ subtitle() }}</p>
+    @if (situationText() !== '') {
+      <p class="card-patients__situations" data-testid="card-situations">
+        {{ situationText() }}
+      </p>
+    }
     @if (hasAdequacy()) {
       <div class="card-patients__legend">
         @if (averageCaloricPercentage() !== null) {

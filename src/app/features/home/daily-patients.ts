@@ -4,6 +4,14 @@ export interface DailyPatientsSummary {
   /** Média das adequações de quem tem prescrição ativa; `null` quando ninguém tem (a tela não mostra 0%). */
   readonly averageCaloricPercentage: number | null;
   readonly averageProteinPercentage: number | null;
+  /** Quantos pacientes em cada situação da jornada; ausente = a fonte não informa. */
+  readonly situations?: SituationCounts;
+}
+
+export interface SituationCounts {
+  readonly awaitingStart: number;
+  readonly adjusting: number;
+  readonly onTarget: number;
 }
 
 /**

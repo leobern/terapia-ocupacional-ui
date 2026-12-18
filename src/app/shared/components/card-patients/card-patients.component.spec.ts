@@ -183,4 +183,24 @@ describe('CardPatientsComponent', () => {
       expect(fixture.nativeElement.querySelector('.card-patients__cta').tabIndex).toBe(0);
     });
   });
+
+  it('a linha de situações mostra só o que tem paciente e some sem nenhum', async () => {
+    await createWith({});
+    const text = (): string =>
+      fixture.nativeElement.querySelector('[data-testid="card-situations"]')?.textContent?.trim() ?? '';
+
+    expect(text()).toBe('');
+    fixture.componentRef.setInput('situations', { adjusting: 3, awaitingStart: 1, onTarget: 0 });
+    fixture.detectChanges();
+
+    expect(text()).toBe('3 em ajuste · 1 aguardando início');
+    fixture.componentRef.setInput('situations', { adjusting: 0, awaitingStart: 0, onTarget: 2 });
+    fixture.detectChanges();
+
+    expect(text()).toBe('2 em meta');
+    fixture.componentRef.setInput('situations', { adjusting: 0, awaitingStart: 0, onTarget: 0 });
+    fixture.detectChanges();
+
+    expect(text()).toBe('');
+  });
 });

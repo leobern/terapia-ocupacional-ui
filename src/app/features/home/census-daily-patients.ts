@@ -26,6 +26,11 @@ export class CensusDailyPatientsSource extends DailyPatientsSource {
       averageCaloricPercentage: average(caloric),
       averageProteinPercentage: average(protein),
       patientCount: patients.length,
+      situations: {
+        adjusting: patients.filter(p => p.situation === 'adjusting').length,
+        awaitingStart: patients.filter(p => p.situation === 'awaiting-start').length,
+        onTarget: patients.filter(p => p.situation === 'on-target').length,
+      },
     };
   }
 }

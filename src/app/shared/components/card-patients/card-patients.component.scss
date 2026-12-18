@@ -49,6 +49,13 @@
   @include typography.caption;
 }
 
+.card-patients__situations {
+  margin: 0;
+  color: tokens.c(content-3);
+
+  @include typography.caption;
+}
+
 .card-patients__legend {
   display: flex;
   flex-wrap: nowrap; // Figma: as duas metas na mesma linha

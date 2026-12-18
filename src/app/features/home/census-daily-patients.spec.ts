@@ -47,10 +47,20 @@ describe('CensusDailyPatientsSource', () => {
         patient('f', { hospitalId: 2 }),
         patient('e', { admissionStatus: 'NOT_ADMITTED' }),
       ]),
-    ).toEqual({ averageCaloricPercentage: 85, averageProteinPercentage: 60, patientCount: 3 });
+    ).toEqual({
+      averageCaloricPercentage: 85,
+      averageProteinPercentage: 60,
+      patientCount: 3,
+      situations: { adjusting: 1, awaitingStart: 1, onTarget: 1 },
+    });
   });
 
   it('sem ninguém com prescrição a média é nula (a Home não mostra 0%)', async () => {
-    expect(await load([])).toEqual({ averageCaloricPercentage: null, averageProteinPercentage: null, patientCount: 0 });
+    expect(await load([])).toEqual({
+      averageCaloricPercentage: null,
+      averageProteinPercentage: null,
+      patientCount: 0,
+      situations: { adjusting: 0, awaitingStart: 0, onTarget: 0 },
+    });
   });
 });
