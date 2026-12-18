@@ -89,6 +89,7 @@ describe('PrescriptionEditorComponent', () => {
   let fixture: ComponentFixture<PrescriptionEditorComponent>;
   let source: FakeSource;
   let saved: jasmine.Spy;
+  let launchedCallback: jasmine.Spy;
   let catalogFails: boolean;
   let hasTargets: boolean;
   const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -128,6 +129,7 @@ describe('PrescriptionEditorComponent', () => {
   beforeEach(async () => {
     source = new FakeSource();
     saved = jasmine.createSpy('saved');
+    launchedCallback = jasmine.createSpy('launchedCallback');
     catalogFails = false;
     hasTargets = true;
     TestBed.configureTestingModule({
@@ -163,6 +165,7 @@ describe('PrescriptionEditorComponent', () => {
     fixture.componentRef.setInput('patientId', 'p1');
     fixture.componentRef.setInput('hospitalId', 1);
     fixture.componentRef.setInput('saved', saved);
+    fixture.componentRef.setInput('launched', launchedCallback);
     await settle();
   };
 
@@ -436,6 +439,7 @@ describe('PrescriptionEditorComponent', () => {
 
       expect(mark).toHaveBeenCalledWith('p1', 'NE', jasmine.any(Date));
       expect(text()).toContain('Marcado como lançado');
+      expect(launchedCallback).toHaveBeenCalledTimes(1);
     });
 
     it('falha ao copiar avisa em texto', async () => {

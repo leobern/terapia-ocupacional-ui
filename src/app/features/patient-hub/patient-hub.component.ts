@@ -727,6 +727,13 @@ export class PatientHubComponent implements OnInit {
           'Ajuste a prescrição: insira manualmente os dados ou use a última prescrição como ponto de partida.',
         inputs: {
           hospitalId: hospital,
+          launched: (): void => {
+            // Na revisão em sequência, lançado é o fim deste paciente: fecha o painel e segue para o próximo.
+            if (this.queue() !== null) {
+              this.aiAssistant.closePanel();
+              void this.nextInQueue();
+            }
+          },
           patientId: id,
           saved: (): void => {
             void this.reloadPrescription();

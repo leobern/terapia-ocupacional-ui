@@ -547,6 +547,40 @@ describe('PatientHubComponent', () => {
       expect(assistant.activeAction()?.editor?.title).toBe('Prescrição');
     });
 
+    it('marcar como lançado na revisão em sequência fecha o painel e vai ao próximo paciente', async () => {
+      TestBed.resetTestingModule();
+      const go = spyOn(Router.prototype, 'navigate').and.resolveTo(true);
+      const f = await setup(new FakeSource(), 'p1', undefined, undefined, { fila: 'p1,p2' });
+      const assistant = TestBed.inject(AiAssistantService);
+
+      TestBed.inject(ScreenActionsService)
+        .actions()
+        .find(a => a.id === 'adjust-prescription')
+        ?.navigate?.();
+      f.detectChanges();
+      const inputs = assistant.activeAction()?.editor?.inputs as { launched: () => void };
+
+      inputs.launched();
+
+      expect(go).toHaveBeenCalledWith(['/patients', 'p2'], { queryParams: { fila: 'p1,p2' } });
+    });
+
+    it('marcar como lançado fora da revisão em sequência não navega', async () => {
+      TestBed.resetTestingModule();
+      const go = spyOn(Router.prototype, 'navigate').and.resolveTo(true);
+      const f = await setup(new FakeSource());
+      const assistant = TestBed.inject(AiAssistantService);
+
+      TestBed.inject(ScreenActionsService)
+        .actions()
+        .find(a => a.id === 'adjust-prescription')
+        ?.navigate?.();
+      f.detectChanges();
+      (assistant.activeAction()?.editor?.inputs as { launched: () => void }).launched();
+
+      expect(go).not.toHaveBeenCalled();
+    });
+
     it('Organizar tela alterna o modo pelo atalho e pelo botão do cabeçalho', async () => {
       const f = await setup(new FakeSource());
       const find = (): ScreenAction | undefined =>

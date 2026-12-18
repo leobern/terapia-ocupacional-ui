@@ -96,6 +96,8 @@ export class PrescriptionEditorComponent {
   readonly hospitalId = input.required<number>();
   /** Chamado depois de a prescrição virar a vigente. */
   readonly saved = input<() => void>(() => undefined);
+  /** Chamado ao marcar como lançado: na revisão em sequência, é o fim do paciente e avança a fila. */
+  readonly launched = input<() => void>(() => undefined);
 
   protected readonly online = inject(ConnectivityService).online;
   protected readonly modalityLabels = MODALITY_OPTIONS.map(o => o.label);
@@ -370,6 +372,7 @@ export class PrescriptionEditorComponent {
   protected async markLaunched(): Promise<void> {
     await this.launch.markLaunched(this.patientId(), DEFAULT_PRESCRIPTION_ROUTES[0], this.now());
     this.hint.set('Marcado como lançado.');
+    this.launched()();
   }
 
   /** Confirma: a prescrição passa a ser a vigente. Falha ou offline mantém o formulário e o que foi digitado. */
