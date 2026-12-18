@@ -16,6 +16,10 @@ describe('conduct', () => {
     const base = { author: 'Dra. Michelle Souza', day: '2026-12-17', fields: { action: 'keep' }, id: '1', note: null };
 
     expect(describeConduct({ ...base, time: '09:40' })).toBe('Manter · Michelle · 17/12 09:40');
+    expect(describeConduct({ ...base, fields: { action: 'not-started', startDate: '2026-12-20' }, time: null })).toBe(
+      'Não iniciou · início 20/12 · Michelle · 17/12',
+    );
+
     expect(describeConduct({ ...base, author: 'Bruna', fields: {}, time: null })).toBe(' · Bruna · 17/12');
   });
 });

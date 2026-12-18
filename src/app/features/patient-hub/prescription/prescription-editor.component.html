@@ -132,6 +132,16 @@
         </button>
       }
     </div>
+    @if (conduct() === 'not-started') {
+      <app-field-card
+        label="Início previsto"
+        inputId="rx-start-date"
+        placeholder="dd/mm/aaaa"
+        caption="Opcional. Sem data, o início é presumido no primeiro dia."
+        [value]="startDate()"
+        (valueChange)="setStartDate($event)"
+      />
+    }
     @if (needsReason()) {
       <app-field-card
         label="Motivo"

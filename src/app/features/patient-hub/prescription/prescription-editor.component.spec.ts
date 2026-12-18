@@ -12,6 +12,7 @@ import { ProvisionalDynamicLayoutSource } from '../dynamic-area/provisional-dyna
 import { NutritionTargetsReader } from '../plan/nutrition-targets-reader';
 import { Prescription, PrescriptionSaveRequest } from './prescription.models';
 import {
+  isoOfBrDate,
   NO_LAST_PRESCRIPTION_HINT,
   PRESCRIPTION_LOAD_FAILED_HINT,
   PRESCRIPTION_OFFLINE_HINT,
@@ -401,6 +402,21 @@ describe('PrescriptionEditorComponent', () => {
       expect(entry.fields).toEqual({ action: 'reduce', reason: 'diarreia' });
     });
 
+    it('"Não iniciou" pede motivo e aceita o início previsto; data inválida é recusada', async () => {
+      await create();
+      await click('.rx__chip', 5);
+      await fill('rx-reason', 'aguardando fórmula');
+      await fill('rx-start-date', '31/02/2026');
+      await run('save');
+
+      expect(text()).toContain('Informe o início previsto');
+      await fill('rx-start-date', '20/12/2026');
+      await run('save');
+      const [entry] = await TestBed.inject(ProvisionalDynamicLayoutSource).entries('p1', 'conduct:NE');
+
+      expect(entry.fields).toEqual({ action: 'not-started', reason: 'aguardando fórmula', startDate: '2026-12-20' });
+    });
+
     it('escolher a mesma conduta de novo a desmarca e a última conduta aparece ao reabrir', async () => {
       await TestBed.inject(ProvisionalDynamicLayoutSource).addEntry('p1', 'conduct:NE', {
         day: '2026-05-27',
@@ -418,5 +434,14 @@ describe('PrescriptionEditorComponent', () => {
 
       expect(root().querySelector('.rx__chip--on')).toBeNull();
     });
+  });
+});
+
+describe('isoOfBrDate', () => {
+  it('converte, aceita vazio e recusa o inexistente', () => {
+    expect(isoOfBrDate('20/12/2026')).toBe('2026-12-20');
+    expect(isoOfBrDate(' ')).toBe('');
+    expect(isoOfBrDate('31/02/2026')).toBeNull();
+    expect(isoOfBrDate('2026-12-20')).toBeNull();
   });
 });

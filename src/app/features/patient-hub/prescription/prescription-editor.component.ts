@@ -34,6 +34,7 @@ export const PRESCRIPTION_SAVE_FAILED_HINT =
 export const PRESCRIPTION_LOAD_FAILED_HINT = 'Não foi possível carregar as fórmulas do hospital agora.';
 export const NO_TARGET_HINT = 'Sem meta definida: a comparação com a meta está indisponível.';
 export const EMPTY_CATALOG_HINT = 'Nenhuma fórmula padronizada para este hospital.';
+export const CONDUCT_DATE_HINT = 'Informe o início previsto como dd/mm/aaaa, ou deixe em branco.';
 export const CONDUCT_REASON_HINT = 'Informe o motivo para registrar esta conduta.';
 export const NO_LAST_PRESCRIPTION_HINT = 'Este paciente ainda não tem prescrição anterior.';
 
@@ -45,6 +46,26 @@ const HOLD_DELAY_MS = 400;
 const HOLD_FAST_AFTER = 6;
 const HOLD_SLOW_MS = 150;
 const HOLD_FAST_MS = 60;
+
+/** dd/mm/aaaa → AAAA-MM-DD; vazio → ''; data inexistente ou fora do formato → null. */
+export function isoOfBrDate(text: string): string | null {
+  const value = text.trim();
+
+  if (value === '') {
+    return '';
+  }
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/u.exec(value);
+
+  if (match === null) {
+    return null;
+  }
+  const [, day, month, year] = match;
+  const date = new Date(Number(year), Number(month) - 1, Number(day));
+  const valid =
+    date.getFullYear() === Number(year) && date.getMonth() === Number(month) - 1 && date.getDate() === Number(day);
+
+  return valid ? `${year}-${month}-${day}` : null;
+}
 
 const EMPTY: PrescriptionDraft = {
   formula: null,
@@ -86,6 +107,8 @@ export class PrescriptionEditorComponent {
   /** Conduta escolhida hoje para a via; só é gravada ao salvar. */
   protected readonly conduct = signal<ConductAction | null>(null);
   protected readonly conductReason = signal('');
+  /** Início previsto de uma terapia prescrita e "não iniciada" (dd/mm/aaaa); vazio = presumido no D1. */
+  protected readonly startDate = signal('');
   protected readonly lastConduct = signal<string | null>(null);
   /** Percentuais da meta antes do ajuste (prescrição vigente), para mostrar o efeito ao vivo. */
   protected readonly baseline = signal<{ readonly kcal: number | null; readonly protein: number | null } | null>(null);
@@ -244,6 +267,11 @@ export class PrescriptionEditorComponent {
     this.hint.set(null);
   }
 
+  protected setStartDate(text: string): void {
+    this.startDate.set(text);
+    this.hint.set(null);
+  }
+
   protected needsReason(): boolean {
     const action = this.conduct();
 
@@ -314,6 +342,13 @@ export class PrescriptionEditorComponent {
 
       return;
     }
+    const startIso = conduct === 'not-started' ? isoOfBrDate(this.startDate()) : '';
+
+    if (startIso === null) {
+      this.hint.set(CONDUCT_DATE_HINT);
+
+      return;
+    }
     const prescription = toPrescription(this.draft(), {
       at: this.now().toISOString(),
       author: this.professional.read().name,
@@ -338,6 +373,7 @@ export class PrescriptionEditorComponent {
           fields: {
             action: conduct,
             ...(this.conductReason().trim() === '' ? {} : { reason: this.conductReason().trim() }),
+            ...(startIso === '' ? {} : { startDate: startIso }),
           },
           note: null,
           time: this.now().toISOString().slice(11, 16),

@@ -32,5 +32,8 @@ export function describeConduct(entry: RecordEntry): string {
   const date = `${entry.day.slice(8, 10)}/${entry.day.slice(5, 7)}`;
   const when = entry.time === null ? date : `${date} ${entry.time}`;
 
-  return `${conductLabel(entry.fields['action'] ?? '')} · ${first} · ${when}`;
+  const start = entry.fields['startDate'] as string | undefined;
+  const startText = start === undefined ? '' : ` · início ${start.slice(8, 10)}/${start.slice(5, 7)}`;
+
+  return `${conductLabel(entry.fields['action'] ?? '')}${startText} · ${first} · ${when}`;
 }
