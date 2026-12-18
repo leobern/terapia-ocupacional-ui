@@ -99,14 +99,14 @@ describe('RecordEditorComponent', () => {
     const layout = await source.load('p1');
 
     await open({ groupId: layout.groups[1].id });
-    await type('.editor__input', 0, 'Diurese');
-    await type('.editor__input', 1, 'mL');
+    await type('.editor__input', 0, 'Pressão arterial');
+    await type('.editor__input', 1, 'mmHg');
     controller.run('save');
     await flush();
 
     const added = (await source.load('p1')).groups[1].records.at(-1);
 
-    expect(added).toEqual(jasmine.objectContaining({ title: 'Diurese', typeId: 'free', unit: 'mL' }));
+    expect(added).toEqual(jasmine.objectContaining({ title: 'Pressão arterial', typeId: 'free', unit: 'mmHg' }));
     expect(saved).toBe(1);
   });
 
@@ -168,6 +168,11 @@ describe('RecordEditorComponent', () => {
         ?.actions()
         .map(a => a.id) ?? [];
 
+    const clickSuggestion = async (index: number): Promise<void> => {
+      (el().querySelectorAll('.editor__suggestion button')[index] as HTMLButtonElement).click();
+      await flush();
+    };
+
     it('sugere o tipo pelo nome digitado, sem acento nem maiúscula', async () => {
       const layout = await source.load('p1');
 
@@ -175,7 +180,20 @@ describe('RecordEditorComponent', () => {
       await type('.editor__input', 0, 'glicêmia');
 
       expect(el().querySelector('.editor__suggestion')?.textContent).toContain('Glicemia capilar');
-      expect(actionIds()).toEqual(['accept', 'decline']);
+      // Um único CTA primário por etapa: fora do card só há cancelar, sem salvar nem valor.
+      expect(actionIds()).toEqual(['cancel']);
+      expect(el().textContent).not.toContain('Valor de hoje');
+      expect(el().querySelectorAll('.editor__suggestion button').length).toBe(2);
+    });
+
+    it('cancelar na sugestão fecha o painel', async () => {
+      const layout = await source.load('p1');
+
+      await open({ groupId: layout.groups[1].id });
+      await type('.editor__input', 0, 'Glicemia');
+      controller.run('cancel');
+
+      expect(saved).toBe(1);
     });
 
     it('ao confirmar, cria o card do catálogo com unidade e faixas prontas e o valor informado', async () => {
@@ -183,8 +201,7 @@ describe('RecordEditorComponent', () => {
 
       await open({ groupId: layout.groups[1].id });
       await type('.editor__input', 0, 'Glicemia');
-      controller.run('accept');
-      await flush();
+      await clickSuggestion(0);
 
       expect(el().querySelector('.editor__suggestion')).toBeNull();
       expect(actionIds()).toEqual(['save']);
@@ -211,10 +228,10 @@ describe('RecordEditorComponent', () => {
 
       await open({ groupId: layout.groups[1].id });
       await type('.editor__input', 0, 'Glicemia');
-      controller.run('decline');
-      await flush();
+      await clickSuggestion(1);
 
       expect(el().querySelector('.editor__suggestion')).toBeNull();
+      expect(actionIds()).toEqual(['save']);
       controller.run('save');
       await flush();
 

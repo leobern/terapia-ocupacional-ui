@@ -44,16 +44,18 @@
           (input)="onInput('title', $event)"
         />
       </label>
-      <label class="editor__field">
-        <span class="editor__label">Unidade</span>
-        <input
-          class="editor__input"
-          type="text"
-          maxlength="20"
-          [value]="unit()"
-          (input)="onInput('unit', $event)"
-        />
-      </label>
+      @if (suggestion() === null) {
+        <label class="editor__field">
+          <span class="editor__label">Unidade</span>
+          <input
+            class="editor__input"
+            type="text"
+            maxlength="20"
+            [value]="unit()"
+            (input)="onInput('unit', $event)"
+          />
+        </label>
+      }
     }
     @if (suggestion(); as suggested) {
       <section class="editor__suggestion" aria-live="polite">
@@ -62,17 +64,30 @@
           Quer criar o card {{ suggested.title }}? Ele já vem com unidade,
           faixas e o detalhe pronto.
         </p>
+        <div class="editor__suggestion-actions">
+          <app-button
+            label="Criar {{ suggested.title }}"
+            iconLeft="check"
+            (click)="accept()"
+          />
+          <app-button
+            label="Não, card livre"
+            appearance="outlined"
+            (click)="decline()"
+          />
+        </div>
       </section>
+    } @else {
+      <label class="editor__field">
+        <span class="editor__label">Valor de hoje</span>
+        <input
+          class="editor__input"
+          type="text"
+          [value]="value()"
+          (input)="onInput('value', $event)"
+        />
+      </label>
     }
-    <label class="editor__field">
-      <span class="editor__label">Valor de hoje</span>
-      <input
-        class="editor__input"
-        type="text"
-        [value]="value()"
-        (input)="onInput('value', $event)"
-      />
-    </label>
   }
   @if (failed()) {
     <p class="editor__error" role="alert">

@@ -99,3 +99,10 @@
 
   @include typography.body-lg;
 }
+
+.editor__suggestion-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: tokens.$space-8;
+  margin-top: tokens.$space-8;
+}

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 
+import { ButtonComponent } from '../../../shared/components/button/button.component';
 import {
   AssistantEditorController,
   type EditorAction,
@@ -16,6 +17,7 @@ import { availableTypes, freeRecord, matchType, recordFromType, type RecordType 
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ButtonComponent],
   selector: 'app-record-editor',
   styleUrl: './record-editor.component.scss',
   templateUrl: './record-editor.component.html',
@@ -59,10 +61,8 @@ export class RecordEditorComponent {
     const suggested = this.suggestion();
 
     if (suggested !== null) {
-      return [
-        { id: 'accept', label: `Criar ${suggested.title}`, primary: true },
-        { id: 'decline', label: 'Não, card livre' },
-      ];
+      // Um único CTA primário por etapa: aceitar e recusar vivem dentro do card; fora dele só cancelar.
+      return [{ id: 'cancel', label: 'Cancelar' }];
     }
 
     return this.canSave()
@@ -84,10 +84,8 @@ export class RecordEditorComponent {
           run: (action): void => {
             if (action === 'save') {
               void this.save();
-            } else if (action === 'accept') {
-              this.accept();
-            } else if (action === 'decline') {
-              this.declinedFor.set(this.title().trim());
+            } else if (action === 'cancel') {
+              this.saved()();
             }
           },
         }),
@@ -103,6 +101,11 @@ export class RecordEditorComponent {
       this.typeId.set(suggested.id);
       this.title.set('');
     }
+  }
+
+  /** Recusa a sugestão: o card some e aparecem os campos do card livre (e o salvar). */
+  protected decline(): void {
+    this.declinedFor.set(this.title().trim());
   }
 
   protected pick(type: RecordType): void {
