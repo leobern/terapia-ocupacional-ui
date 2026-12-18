@@ -90,6 +90,7 @@ import { ProvisionalDailyEvolutionSource } from './features/patient-hub/daily-re
 import { ProvisionalDailyRecordSource } from './features/patient-hub/daily-record/provisional-daily-record-source';
 import { ProvisionalEvolutionAiStructurer } from './features/patient-hub/daily-record/provisional-evolution-ai-structurer';
 import { ProvisionalParameterAiStructurer } from './features/patient-hub/daily-record/provisional-parameter-ai-structurer';
+import { ApiDynamicLayoutSource } from './features/patient-hub/dynamic-area/api-dynamic-layout-source';
 import { DynamicLayoutSource } from './features/patient-hub/dynamic-area/dynamic-layout-source';
 import { ProvisionalDynamicLayoutSource } from './features/patient-hub/dynamic-area/provisional-dynamic-layout-source';
 import { MeasuresSource } from './features/patient-hub/measures-source';
@@ -235,7 +236,8 @@ export const appConfig: ApplicationConfig = {
     { provide: AssessmentAiStructurer, useClass: ProvisionalAssessmentAiStructurer },
     ProvisionalClinicalAssessmentSource,
     { provide: ClinicalAssessmentSource, useClass: ApiClinicalAssessmentSource },
-    { provide: DynamicLayoutSource, useClass: ProvisionalDynamicLayoutSource },
+    ProvisionalDynamicLayoutSource,
+    { provide: DynamicLayoutSource, useClass: ApiDynamicLayoutSource },
     { provide: ClinicalItemHistorySource, useClass: ProvisionalClinicalItemHistorySource },
     ApiAssessmentSource,
     { provide: AssessmentSource, useExisting: ApiAssessmentSource },
