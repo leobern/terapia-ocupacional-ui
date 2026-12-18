@@ -1,3 +1,4 @@
+import { DEFAULT_CLINICAL_PARAMS } from '../../shared/clinical-rules/clinical-rules';
 import { CensusPatient } from './patient-list.models';
 import { assemblePatientList } from './patient-list-assembly';
 
@@ -178,5 +179,12 @@ describe('assemblePatientList', () => {
     expect(at('2026-01-12')).toBe('mandatory');
     expect(at('2026-01-01', { caloric: 100, protein: 100 })).toBe('none');
     expect(at(null)).toBe('none');
+  });
+
+  it('os parâmetros do gestor mudam o corte de "em meta"', () => {
+    const lenient = { ...DEFAULT_CLINICAL_PARAMS, targetCutoffPct: 60 };
+
+    expect(assemblePatientList([base], 1, day, lenient)[0].situation).toBe('on-target');
+    expect(assemblePatientList([base], 1, day)[0].situation).toBe('adjusting');
   });
 });

@@ -1,4 +1,9 @@
-import { attentionLevel, patientSituation } from '../../shared/clinical-rules/clinical-rules';
+import {
+  attentionLevel,
+  type ClinicalParams,
+  DEFAULT_CLINICAL_PARAMS,
+  patientSituation,
+} from '../../shared/clinical-rules/clinical-rules';
 import { isReviewDay } from '../patient-hub/plan/review-cadence';
 import { CensusPatient, PatientCard } from './patient-list.models';
 
@@ -38,6 +43,7 @@ export function assemblePatientList(
   census: readonly CensusPatient[],
   hospitalId: number,
   day: Date,
+  params: ClinicalParams = DEFAULT_CLINICAL_PARAMS,
 ): readonly PatientCard[] {
   return census
     .filter(
@@ -56,15 +62,18 @@ export function assemblePatientList(
     .map(({ p, reassessmentDue }) => {
       const therapyDays = p.therapyStartDate === null ? null : daysBetween(p.therapyStartDate, day);
       // Prescrita sem registro de "não iniciou": o início é presumido no D1.
-      const situation = patientSituation({
-        caloriePct: p.adequacy?.caloric ?? null,
-        prescribed: p.adequacy !== null,
-        proteinPct: p.adequacy?.protein ?? null,
-        started: p.adequacy !== null,
-      });
+      const situation = patientSituation(
+        {
+          caloriePct: p.adequacy?.caloric ?? null,
+          prescribed: p.adequacy !== null,
+          proteinPct: p.adequacy?.protein ?? null,
+          started: p.adequacy !== null,
+        },
+        params,
+      );
 
       return {
-        attention: attentionLevel(therapyDays === null ? null : therapyDays + 1, situation, false),
+        attention: attentionLevel(therapyDays === null ? null : therapyDays + 1, situation, false, params),
         p,
         reassessmentDue,
         situation,

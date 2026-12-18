@@ -4,6 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { map, of } from 'rxjs';
 
+import { ClinicalParamsService } from '../../shared/clinical-rules/clinical-params.service';
 import { ButtonComponent } from '../../shared/components/button/button.component';
 import {
   DataTableActionDirective,
@@ -330,6 +331,7 @@ export class PatientListComponent implements OnInit {
 
   private readonly context = inject(HospitalContextService);
   private readonly source = inject(PatientListSource);
+  private readonly clinicalParams = inject(ClinicalParamsService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly turnRequested = toSignal(
@@ -465,10 +467,13 @@ export class PatientListComponent implements OnInit {
 
     this.status.set('loading');
     try {
-      const census = await this.source.loadCensus(hospitalId, day);
+      const [census, params] = await Promise.all([
+        this.source.loadCensus(hospitalId, day),
+        this.clinicalParams.forHospital(hospitalId),
+      ]);
 
       if (generation === this.generation) {
-        this.patients.set(assemblePatientList(census, hospitalId, day));
+        this.patients.set(assemblePatientList(census, hospitalId, day, params));
         this.errorKind.set('error');
         this.status.set('ready');
       }
@@ -494,10 +499,13 @@ export class PatientListComponent implements OnInit {
     const day = this.selectedDate();
 
     try {
-      const census = await this.source.loadCensus(id, day);
+      const [census, params] = await Promise.all([
+        this.source.loadCensus(id, day),
+        this.clinicalParams.forHospital(id),
+      ]);
 
       if (generation === this.generation) {
-        this.patients.set(assemblePatientList(census, id, day));
+        this.patients.set(assemblePatientList(census, id, day, params));
         this.status.set('ready');
       }
     } catch {
@@ -519,8 +527,9 @@ export class PatientListComponent implements OnInit {
     const hits: DateHits[] = [];
 
     try {
+      const params = await this.clinicalParams.forHospital(hospitalId);
       const lists = await Promise.all(
-        days.map(async d => assemblePatientList(await this.source.loadCensus(hospitalId, d), hospitalId, d)),
+        days.map(async d => assemblePatientList(await this.source.loadCensus(hospitalId, d), hospitalId, d, params)),
       );
 
       days.forEach((day, i) => {
