@@ -6,7 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { type ClinicalParams, DEFAULT_CLINICAL_PARAMS } from './clinical-rules';
 
 /** Corpo de `/v1/hospitais/{id}/parametros-clinicos` (nomes do backend). */
-type ParamsDto = Readonly<Record<string, number>>;
+export type ParamsDto = Readonly<Record<string, number>>;
 
 /** Do corpo do backend para os parâmetros da UI; o que faltar ou não for número usa o padrão. */
 export function toClinicalParams(dto: ParamsDto): ClinicalParams {
@@ -48,16 +48,38 @@ export class ClinicalParamsService {
     return loading;
   }
 
+  /** Parâmetros em nomes do backend, para o formulário do gestor (sempre do servidor, sem cache). */
+  async readRaw(hospitalId: number): Promise<ParamsDto> {
+    return firstValueFrom(this.requireHttp().get<ParamsDto>(this.url(hospitalId)));
+  }
+
+  /** Grava só os parâmetros enviados; a leitura da lista e da Home passa a ver os novos valores. */
+  async save(hospitalId: number, changes: ParamsDto): Promise<ParamsDto> {
+    const saved = await firstValueFrom(this.requireHttp().put<ParamsDto>(this.url(hospitalId), changes));
+
+    this.cache.delete(hospitalId);
+
+    return saved;
+  }
+
+  private url(hospitalId: number): string {
+    return `${environment.apiBaseUrl}/v1/hospitais/${hospitalId}/parametros-clinicos`;
+  }
+
+  private requireHttp(): HttpClient {
+    if (this.http === null) {
+      throw new Error('HttpClient indisponível');
+    }
+
+    return this.http;
+  }
+
   private async read(hospitalId: number): Promise<ClinicalParams> {
     if (this.http === null) {
       return DEFAULT_CLINICAL_PARAMS;
     }
     try {
-      const dto = await firstValueFrom(
-        this.http.get<ParamsDto>(`${environment.apiBaseUrl}/v1/hospitais/${hospitalId}/parametros-clinicos`),
-      );
-
-      return toClinicalParams(dto);
+      return toClinicalParams(await firstValueFrom(this.http.get<ParamsDto>(this.url(hospitalId))));
     } catch {
       return DEFAULT_CLINICAL_PARAMS;
     }

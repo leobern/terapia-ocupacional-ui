@@ -8,6 +8,7 @@ import {
 } from '../../shared/services/assistant-editor-controller.service';
 import { AdminHospital } from './administration.models';
 import { AdministrationApi } from './administration-api';
+import { ClinicalParamsEditorComponent } from './clinical-params-editor.component';
 
 /**
  * Cadastrar/editar hospital (Figma Hospitais · Desktop · 2) no painel lateral conversacional (Thiago, 2026-11-28):
@@ -55,17 +56,38 @@ export class HospitalEditorComponent {
             ? this.name().trim() !== '' || this.address().trim() !== ''
             : this.name() !== current.nome || this.address() !== (current.endereco ?? '');
 
-        return filled ? [{ finish: true, id: 'save', label: current ? 'Salvar hospital' : 'Cadastrar hospital' }] : [];
+        return [
+          ...(current === null ? [] : [{ id: 'params', label: 'Parâmetros clínicos' }]),
+          ...(filled ? [{ finish: true, id: 'save', label: current ? 'Salvar hospital' : 'Cadastrar hospital' }] : []),
+        ];
       });
 
       onCleanup(
         this.editor.attach({
           actions,
           placeholder: 'Escreva a sua mensagem',
-          run: (): void => void this.save(),
+          run: (action): void => (action === 'params' ? this.openParams() : void this.save()),
         }),
       );
     });
+  }
+
+  /** Abre os parâmetros clínicos do hospital em edição (cortes, D4/D7, alto débito...). */
+  protected openParams(): void {
+    const current = this.hospital();
+
+    if (current !== null) {
+      this.assistant.openAction({
+        editor: {
+          component: ClinicalParamsEditorComponent,
+          description: `Cortes e limites da jornada clínica de ${current.nome}. Só o que você alterar é gravado.`,
+          inputs: { hospitalId: current.id, saved: this.saved() },
+          title: 'Parâmetros clínicos',
+        },
+        id: 'clinical-params',
+        label: 'Parâmetros clínicos',
+      });
+    }
   }
 
   protected onName(value: string): void {

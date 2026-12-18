@@ -35,6 +35,31 @@ describe('ClinicalParamsService', () => {
       http.verify();
     });
 
+    it('readRaw lê do servidor e save grava e esquece o cache do hospital', async () => {
+      const raw = service.readRaw(9);
+
+      http
+        .expectOne(req => req.method === 'GET' && req.url.endsWith('/v1/hospitais/9/parametros-clinicos'))
+        .flush({ diaAtencao: 5 });
+
+      expect(await raw).toEqual({ diaAtencao: 5 });
+      const cached = service.forHospital(9);
+
+      http.expectOne(req => req.url.endsWith('/v1/hospitais/9/parametros-clinicos')).flush({ diaAtencao: 5 });
+      await cached;
+      const saving = service.save(9, { diaAtencao: 6 });
+      const put = http.expectOne(req => req.method === 'PUT');
+
+      expect(put.request.body).toEqual({ diaAtencao: 6 });
+      put.flush({ diaAtencao: 6 });
+      await saving;
+      const again = service.forHospital(9);
+
+      http.expectOne(req => req.method === 'GET').flush({ diaAtencao: 6 });
+
+      expect((await again).attentionDay).toBe(6);
+    });
+
     it('falha de rede ou de permissão volta ao padrão', async () => {
       const result = service.forHospital(8);
 
@@ -46,8 +71,9 @@ describe('ClinicalParamsService', () => {
     });
   });
 
-  it('sem HTTP disponível vale o padrão', async () => {
+  it('sem HTTP disponível vale o padrão e ler ou gravar falha', async () => {
     TestBed.configureTestingModule({});
+    await expectAsync(TestBed.inject(ClinicalParamsService).readRaw(1)).toBeRejected();
 
     expect(await TestBed.inject(ClinicalParamsService).forHospital(1)).toEqual(DEFAULT_CLINICAL_PARAMS);
   });

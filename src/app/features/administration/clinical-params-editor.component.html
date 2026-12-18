@@ -1,0 +1,16 @@
+<div class="hospital-form">
+  @for (field of fields; track field.key) {
+    <app-field-card
+      inputMode="decimal"
+      [label]="field.label"
+      [inputId]="'param-' + field.key"
+      [unit]="field.unit"
+      [caption]="field.help"
+      [value]="values()[field.key] ?? ''"
+      (valueChange)="set(field.key, $event)"
+    />
+  }
+  @if (error(); as message) {
+    <p class="hospital-form__error" role="alert">{{ message }}</p>
+  }
+</div>

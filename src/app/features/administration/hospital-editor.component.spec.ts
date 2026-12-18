@@ -12,16 +12,18 @@ describe('HospitalEditorComponent', () => {
   let el: HTMLElement;
   let saved: jasmine.Spy;
   let closePanel: jasmine.Spy;
+  let openAction: jasmine.Spy;
 
   function open(hospital: typeof HOSPITAL | null = null): void {
     api = createApiSpy();
     saved = jasmine.createSpy('saved');
     closePanel = jasmine.createSpy('closePanel');
+    openAction = jasmine.createSpy('openAction');
     TestBed.configureTestingModule({
       imports: [HospitalEditorComponent],
       providers: [
         { provide: AdministrationApi, useValue: api },
-        { provide: AiAssistantService, useValue: { closePanel } },
+        { provide: AiAssistantService, useValue: { closePanel, openAction } },
       ],
     });
     fixture = TestBed.createComponent(HospitalEditorComponent);
@@ -44,7 +46,11 @@ describe('HospitalEditorComponent', () => {
   }
 
   const run = (): void => TestBed.inject(AssistantEditorController).run('save');
-  const label = (): string | undefined => TestBed.inject(AssistantEditorController).active()?.actions()[0]?.label;
+  const label = (): string | undefined =>
+    TestBed.inject(AssistantEditorController)
+      .active()
+      ?.actions()
+      .find(a => a.id === 'save')?.label;
 
   it('cadastra um hospital, avisa a lista e fecha o painel', async () => {
     open();
@@ -111,5 +117,33 @@ describe('HospitalEditorComponent', () => {
     type('#hospital-address', 'Rua Nova, 5');
 
     expect(label()).toBe('Salvar hospital');
+  });
+
+  it('ao editar, o chip "Parâmetros clínicos" abre o editor dos parâmetros do hospital; no cadastro novo não existe', () => {
+    open();
+
+    expect(
+      TestBed.inject(AssistantEditorController)
+        .active()
+        ?.actions()
+        .map(a => a.id),
+    ).toEqual([]);
+    fixture.destroy();
+    TestBed.resetTestingModule();
+    open(HOSPITAL);
+    const controller = TestBed.inject(AssistantEditorController);
+
+    expect(
+      controller
+        .active()
+        ?.actions()
+        .map(a => a.id),
+    ).toEqual(['params']);
+    controller.run('params');
+
+    const action = openAction.calls.mostRecent().args[0];
+
+    expect(action.id).toBe('clinical-params');
+    expect(action.editor.inputs.hospitalId).toBe(HOSPITAL.id);
   });
 });
