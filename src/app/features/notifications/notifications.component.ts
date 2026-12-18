@@ -49,6 +49,7 @@ import { formatRelativeTime } from '../../shared/utils/relative-time';
 import { HospitalContextService } from '../home/hospital-context.service';
 import { AnnouncementAssistant } from './assistant/announcement-assistant';
 import { NotificationSectionTitleComponent } from './components/notification-section-title/notification-section-title.component';
+import { onlyCurrentStep } from './current-step';
 import { type ComunicadoRecipientSpec, ComunicadosApiService } from './data-access/comunicados-api.service';
 import { NotificationsRepository } from './data-access/notifications-repository.service';
 import { Notification, NotificationTask, NotificationType } from './notifications.models';
@@ -146,7 +147,9 @@ export class NotificationsComponent implements OnDestroy {
 
   protected readonly status = toSignal(this.store.select(selectStatus), { initialValue: 'loading-initial' as const });
   protected readonly hospitalId = toSignal(this.store.select(selectHospitalId), { initialValue: null });
-  protected readonly pendingItems = toSignal(this.store.select(selectPendingItems), { initialValue: [] });
+  protected readonly allPendingItems = toSignal(this.store.select(selectPendingItems), { initialValue: [] });
+  /** Tarefas do paciente em degraus: só o passo atual de cada um (Thiago, 2026-12-18). */
+  protected readonly pendingItems = computed(() => onlyCurrentStep(this.allPendingItems()));
   protected readonly resolvedItems = toSignal(this.store.select(selectResolvedItems), { initialValue: [] });
   protected readonly activeTab = toSignal(this.store.select(selectActiveTab), { initialValue: 'pending' as const });
   protected readonly resolvedLoaded = toSignal(this.store.select(selectResolvedLoaded), { initialValue: false });

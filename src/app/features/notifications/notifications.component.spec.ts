@@ -506,19 +506,24 @@ describe('NotificationsComponent', () => {
       id: number,
       kind: 'clinical_assessment' | 'evolution' | 'prescription',
       overdue = false,
+      patientId = 106,
     ): Notification =>
       notification(id, {
         author: undefined,
         description: `Tarefa ${kind}`,
         mentioned: undefined,
         overdue,
-        patient: { id: 106, name: 'Maria Souza' },
+        patient: { id: patientId, name: 'Maria Souza' },
         task: kind,
         type: 'patient_task',
       });
 
     it('o título é a ação, a legenda diz que é tarefa do hospital e o paciente aparece', async () => {
-      const cards = await openCards([task(1, 'clinical_assessment'), task(2, 'evolution'), task(3, 'prescription')]);
+      const cards = await openCards([
+        task(1, 'clinical_assessment', false, 1),
+        task(2, 'evolution', false, 2),
+        task(3, 'prescription', false, 3),
+      ]);
 
       expect(cards.map(c => c.querySelector('.card-notify__name')?.textContent?.trim())).toEqual([
         'Avaliação clínica',
@@ -531,6 +536,12 @@ describe('NotificationsComponent', () => {
       expect(cards[0].querySelector('.card-notify__patient-name')?.textContent?.trim()).toBe('Maria Souza');
     });
 
+    it('em degraus: de cada paciente só o passo atual; ao fazer o anterior, o seguinte surge', async () => {
+      const cards = await openCards([task(1, 'evolution'), task(2, 'clinical_assessment'), task(3, 'prescription')]);
+
+      expect(cards.map(c => c.querySelector('.card-notify__name')?.textContent?.trim())).toEqual(['Avaliação clínica']);
+    });
+
     it('não se responde nem se resolve à mão: sai sozinha quando a ação é registrada', async () => {
       const [card] = await openCards([task(1, 'evolution')]);
 
@@ -539,7 +550,7 @@ describe('NotificationsComponent', () => {
     });
 
     it('vencida ganha o destaque e o texto "Vencida"; a do dia não', async () => {
-      const cards = await openCards([task(1, 'evolution', true), task(2, 'prescription', false)]);
+      const cards = await openCards([task(1, 'evolution', true, 1), task(2, 'prescription', false, 2)]);
 
       expect(cards[0].querySelector('.card-notify--overdue')).not.toBeNull();
       expect(cards[0].querySelector('.card-notify__kind-label--overdue')?.textContent?.trim()).toBe('Vencida');
