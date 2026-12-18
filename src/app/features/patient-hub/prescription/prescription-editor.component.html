@@ -23,7 +23,29 @@
     [value]="draft().volume"
     [error]="touched() ? (evaluation().errors.volume ?? '') : ''"
     (valueChange)="setVolume($event)"
-  />
+  >
+    <div class="rx__stepper" role="group" aria-label="Vazão em mL por hora">
+      <app-button
+        size="md"
+        kind="primary"
+        appearance="outlined"
+        label="−"
+        (pointerdown)="startHold(-1)"
+        (pointerup)="stopHold()"
+        (pointerleave)="stopHold()"
+      />
+      <span class="rx__rate" data-testid="rx-rate">{{ rate() }} mL/h</span>
+      <app-button
+        size="md"
+        kind="primary"
+        appearance="outlined"
+        label="+"
+        (pointerdown)="startHold(1)"
+        (pointerup)="stopHold()"
+        (pointerleave)="stopHold()"
+      />
+    </div>
+  </app-field-card>
 
   <app-field-card
     label="Modalidade"
@@ -79,6 +101,9 @@
       <p class="rx__line">{{ lines.kcal }}</p>
       <p class="rx__line">{{ lines.protein }}</p>
       <p class="rx__help">{{ lines.rate }}</p>
+      @if (effect(); as text) {
+        <p class="rx__line" data-testid="rx-effect">{{ text }}</p>
+      }
       @if (!targets()) {
         <p class="rx__help" data-testid="rx-no-target">{{ noTargetHint }}</p>
       }
@@ -88,6 +113,36 @@
       </p>
     }
   </div>
+
+  <section class="rx__conduct" aria-label="Conduta do dia">
+    <span class="rx__label">Conduta do dia</span>
+    @if (lastConduct(); as last) {
+      <p class="rx__help" data-testid="rx-last-conduct">{{ last }}</p>
+    }
+    <div class="rx__chips">
+      @for (option of conductOptions; track option.id) {
+        <button
+          type="button"
+          class="rx__chip"
+          [class.rx__chip--on]="conduct() === option.id"
+          [attr.aria-pressed]="conduct() === option.id"
+          (click)="chooseConduct(option.id)"
+        >
+          {{ option.label }}
+        </button>
+      }
+    </div>
+    @if (needsReason()) {
+      <app-field-card
+        label="Motivo"
+        inputId="rx-reason"
+        placeholder="Escreva o motivo"
+        [rows]="2"
+        [value]="conductReason()"
+        (valueChange)="setReason($event)"
+      />
+    }
+  </section>
 
   @if (busy()) {
     <p class="rx__status" role="status">Salvando…</p>

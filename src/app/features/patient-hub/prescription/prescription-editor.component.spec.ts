@@ -7,6 +7,8 @@ import { dropdownOptions, pickDropdown } from '../../../shared/testing/dropdown'
 import { NOW, ProfessionalProfileReader } from '../../home/professional-profile';
 import { Formula } from '../../pharmacy/formulas.models';
 import { FormulasApi } from '../../pharmacy/formulas-api';
+import { DynamicLayoutSource } from '../dynamic-area/dynamic-layout-source';
+import { ProvisionalDynamicLayoutSource } from '../dynamic-area/provisional-dynamic-layout-source';
 import { NutritionTargetsReader } from '../plan/nutrition-targets-reader';
 import { Prescription, PrescriptionSaveRequest } from './prescription.models';
 import {
@@ -142,6 +144,7 @@ describe('PrescriptionEditorComponent', () => {
           },
         },
         { provide: NOW, useValue: (): Date => new Date(2026, 4, 28, 12, 0) },
+        { provide: DynamicLayoutSource, useExisting: ProvisionalDynamicLayoutSource },
         {
           provide: ProfessionalProfileReader,
           useValue: { read: (): { name: string; role: string } => ({ name: 'Michelle', role: 'doctor' }) },
@@ -166,10 +169,10 @@ describe('PrescriptionEditorComponent', () => {
     expect(text()).toContain('Volume diário');
     expect(text()).toContain('Modalidade contínua: 24 h de administração.');
     // O atalho verde de salvar só aparece com algum campo preenchido.
-    expect(actionIds()).toEqual(['last']);
+    expect(actionIds()).toEqual(['last', 'rate-10m', 'rate+10', 'rate+20']);
     await fill('rx-volume', '1200');
 
-    expect(actionIds()).toEqual(['last', 'save']);
+    expect(actionIds()).toEqual(['last', 'rate-10m', 'rate+10', 'rate+20', 'save']);
   });
 
   it('calcula o aporte ao preencher e salva a prescrição, fechando o painel', async () => {
@@ -199,13 +202,13 @@ describe('PrescriptionEditorComponent', () => {
     await create();
     await fill('rx-modality', 'Intermitente', 'change');
 
-    expect(actionIds()).toEqual(['last', 'pause']);
+    expect(actionIds()).toEqual(['last', 'rate-10m', 'rate+10', 'rate+20', 'pause']);
     await run('pause');
     await fill('rx-pause-0', '20:00');
 
     expect((root().querySelector('#rx-pause-0') as HTMLInputElement).value).toBe('20:00');
     await run('pause');
-    (root().querySelector('app-field-card app-button button') as HTMLButtonElement).click();
+    (root().querySelector('app-field-card:not(:has(.rx__stepper)) app-button button') as HTMLButtonElement).click();
     await settle();
 
     expect(root().querySelectorAll('[id^="rx-pause-"]').length).toBe(1);
@@ -296,5 +299,124 @@ describe('PrescriptionEditorComponent', () => {
 
     expect(text()).toContain('Modalidade contínua: 24 h de administração.');
     expect((root().querySelector('#rx-formula') as HTMLSelectElement).value).toBe('');
+  });
+
+  describe('vazão e conduta do dia', () => {
+    const click = async (selector: string, index = 0): Promise<void> => {
+      (root().querySelectorAll(selector)[index] as HTMLElement).click();
+      await settle();
+    };
+    const press = async (index: number): Promise<void> => {
+      const button = root().querySelectorAll('.rx__stepper app-button')[index] as HTMLElement;
+
+      button.dispatchEvent(new Event('pointerdown'));
+      button.dispatchEvent(new Event('pointerup'));
+      await settle();
+    };
+
+    beforeEach(() => localStorage.clear());
+
+    afterEach(() => localStorage.clear());
+
+    it('atalhos de vazão somam mL/h ao volume diário e nunca ficam abaixo de zero', async () => {
+      await create();
+      await fillValid();
+
+      expect(root().querySelector('[data-testid="rx-rate"]')?.textContent).toContain('50');
+      await run('rate+10');
+
+      expect(root().querySelector('[data-testid="rx-rate"]')?.textContent).toContain('60');
+      await run('rate+20');
+      await run('rate-10m');
+
+      expect(root().querySelector('[data-testid="rx-rate"]')?.textContent).toContain('70');
+      await fill('rx-volume', '120');
+      await run('rate-10m');
+      await run('rate-10m');
+
+      expect((root().querySelector('#rx-volume') as HTMLInputElement).value).toBe('');
+    });
+
+    it('botões − e + andam de 5 em 5 mL/h e segurar repete e acelera', async () => {
+      await create();
+      await fillValid();
+      await press(1);
+
+      expect(root().querySelector('[data-testid="rx-rate"]')?.textContent).toContain('55');
+      await press(0);
+      await press(0);
+
+      expect(root().querySelector('[data-testid="rx-rate"]')?.textContent).toContain('45');
+      const plus = root().querySelectorAll('.rx__stepper app-button')[1] as HTMLElement;
+
+      plus.dispatchEvent(new Event('pointerdown'));
+      await new Promise(resolve => setTimeout(resolve, 1300));
+      plus.dispatchEvent(new Event('pointerleave'));
+      await settle();
+
+      expect(
+        Number(root().querySelector('[data-testid="rx-rate"]')?.textContent?.replace(/\D+/gu, '')),
+      ).toBeGreaterThan(60);
+    });
+
+    it('mostra o efeito ao vivo contra a prescrição vigente', async () => {
+      source.stored = [{ ...LAST, modality: 'continuous', pauseTimes: [], volumeMl: 1200 }];
+      await create();
+      await fillValid();
+      await fill('rx-volume', '1800');
+
+      expect(root().querySelector('[data-testid="rx-effect"]')?.textContent).toContain('% → ');
+    });
+
+    it('"Manter" sozinho grava a conduta com quem e quando e fecha, sem mexer na prescrição', async () => {
+      await create();
+      await click('.rx__chip', 0);
+
+      expect(actionIds()).toContain('save');
+      await run('save');
+
+      expect(source.saves).toEqual([]);
+      expect(saved).toHaveBeenCalledWith();
+      const entries = await TestBed.inject(ProvisionalDynamicLayoutSource).entries('p1', 'conduct:NE');
+
+      expect(entries[0]).toEqual(
+        jasmine.objectContaining({ fields: { action: 'keep' }, author: 'Dra. Mariana Albuquerque Rezende' }),
+      );
+    });
+
+    it('reduzir exige o motivo; com motivo grava junto com a prescrição', async () => {
+      await create();
+      await fillValid();
+      await click('.rx__chip', 2);
+      await run('save');
+
+      expect(text()).toContain('Informe o motivo');
+      expect(source.saves).toEqual([]);
+      await fill('rx-reason', 'diarreia');
+      await run('save');
+
+      expect(source.saves.length).toBe(1);
+      const [entry] = await TestBed.inject(ProvisionalDynamicLayoutSource).entries('p1', 'conduct:NE');
+
+      expect(entry.fields).toEqual({ action: 'reduce', reason: 'diarreia' });
+    });
+
+    it('escolher a mesma conduta de novo a desmarca e a última conduta aparece ao reabrir', async () => {
+      await TestBed.inject(ProvisionalDynamicLayoutSource).addEntry('p1', 'conduct:NE', {
+        day: '2026-05-27',
+        fields: { action: 'keep' },
+        note: null,
+        time: '09:40',
+      });
+      await create();
+
+      expect(root().querySelector('[data-testid="rx-last-conduct"]')?.textContent).toContain(
+        'Manter · Mariana · 27/05 09:40',
+      );
+      await click('.rx__chip', 1);
+      await click('.rx__chip', 1);
+
+      expect(root().querySelector('.rx__chip--on')).toBeNull();
+    });
   });
 });
