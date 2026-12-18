@@ -81,9 +81,15 @@ export class RecordDetailComponent {
   protected readonly canSave = computed(() => {
     const schema = this.schema();
 
+    if (schema === null || this.readOnly()) {
+      return false;
+    }
+    // Esquema só de seleções (tolerância, dispositivo): as opções padrão já são um registro válido.
+    if (schema.fields.every(f => f.kind === 'select')) {
+      return true;
+    }
+
     return (
-      schema !== null &&
-      !this.readOnly() &&
       schema.fields.filter(f => f.required === true && f.kind === 'number').every(f => this.has(f)) &&
       schema.fields.some(f => f.kind === 'number' && this.has(f))
     );

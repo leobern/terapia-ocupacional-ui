@@ -195,4 +195,30 @@ describe('RecordDetailComponent', () => {
 
     expect(el().querySelector('.detail__form')).toBeNull();
   });
+
+  it('tolerância (só seleções) já pode ser registrada com as opções padrão e não desenha gráfico', async () => {
+    await open({ ...glycemia, id: 'r-tol', title: 'Tolerância', typeId: 'tolerance', unit: '' });
+
+    expect(actionIds()).toEqual(['save']);
+    controller.run('save');
+    await flush();
+
+    const [entry] = await source.entries('p1', 'r-tol');
+
+    expect(entry.fields).toEqual({ distension: 'Ausente', nausea: 'Ausente', pain: 'Ausente', vomiting: 'Ausente' });
+    expect(el().querySelector('app-measure-chart')).toBeNull();
+    expect(el().textContent).toContain('Ausente · Ausente · Ausente · Ausente');
+  });
+
+  it('dispositivo e recebido têm esquema próprio', async () => {
+    await open({ ...glycemia, id: 'r-dev', title: 'Dispositivo', typeId: 'device', unit: '' });
+
+    expect(el().querySelectorAll('app-dropdown-select').length).toBe(7);
+    await open({ ...glycemia, id: 'r-rec', title: 'Recebido', typeId: 'received', unit: 'mL' });
+
+    expect(actionIds()).toEqual([]);
+    await type('.detail__input', 0, '900');
+
+    expect(actionIds()).toEqual(['save']);
+  });
 });

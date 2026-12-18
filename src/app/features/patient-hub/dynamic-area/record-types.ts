@@ -89,6 +89,8 @@ export const RECORD_TYPES: readonly RecordType[] = [
   },
   { id: 'diuresis', ranges: [], size: 25, title: 'Diurese', unit: 'mL' },
   { id: 'sng', ranges: [], size: 25, title: 'Débito de SNG', unit: 'mL' },
+  { id: 'tolerance', ranges: [], size: 50, title: 'Tolerância', unit: '' },
+  { id: 'received', ranges: [], size: 25, title: 'Recebido', unit: 'mL' },
   {
     id: 'phosphorus',
     ranges: [

@@ -45,6 +45,8 @@ export interface EntrySchema {
 }
 
 const SIDES = ['Direito', 'Esquerdo'] as const;
+const PRESENCE = ['Ausente', 'Presente'] as const;
+const CONDITION = ['Sem alteração', 'Alterado'] as const;
 
 /** Esquemas por `typeId` do catálogo; tipo sem esquema segue no fluxo de valor simples. */
 export const ENTRY_SCHEMAS: Readonly<Record<string, EntrySchema>> = {
@@ -77,6 +79,20 @@ export const ENTRY_SCHEMAS: Readonly<Record<string, EntrySchema>> = {
     lines: [{ key: 'value', label: 'Medida' }],
     sideField: 'side',
     unit: 'cm',
+  },
+  device: {
+    emptyText: 'Dispositivo ainda não avaliado.',
+    fields: [
+      { key: 'site', kind: 'select', label: 'Local', options: ['Nasal', 'Oral', 'Abdominal', 'Venoso central'] },
+      { key: 'skin', kind: 'select', label: 'Pele', options: CONDITION },
+      { key: 'fixation', kind: 'select', label: 'Fixação', options: CONDITION },
+      { key: 'positioning', kind: 'select', label: 'Posicionamento', options: CONDITION },
+      { key: 'patency', kind: 'select', label: 'Perviedade', options: CONDITION },
+      { key: 'integrity', kind: 'select', label: 'Integridade', options: CONDITION },
+      { key: 'next', kind: 'select', label: 'Próxima reavaliação', options: ['24 h', '48 h', '7 dias', 'Encerrar'] },
+    ],
+    lines: [],
+    unit: '',
   },
   diuresis: {
     emptyText: 'Diurese ainda não registrada.',
@@ -111,6 +127,20 @@ export const ENTRY_SCHEMAS: Readonly<Record<string, EntrySchema>> = {
     sideField: 'side',
     unit: 'kgf',
   },
+  received: {
+    emptyText: 'Volume recebido ainda não registrado.',
+    fields: [
+      { key: 'value', kind: 'number', label: 'Recebido', required: true, unit: 'mL' },
+      {
+        key: 'reason',
+        kind: 'select',
+        label: 'Motivo da diferença',
+        options: ['Sem diferença', 'Pausa', 'Intolerância', 'Jejum para exame', 'Outro'],
+      },
+    ],
+    lines: [{ key: 'value', label: 'Recebido' }],
+    unit: 'mL',
+  },
   phosphorus: {
     emptyText: 'Fósforo ainda não coletado.',
     fields: [{ key: 'value', kind: 'number', label: 'Resultado', required: true, unit: 'mg/dL' }],
@@ -118,6 +148,17 @@ export const ENTRY_SCHEMAS: Readonly<Record<string, EntrySchema>> = {
     reference: [2.5, 4.5],
     referenceLabel: 'Referência',
     unit: 'mg/dL',
+  },
+  tolerance: {
+    emptyText: 'Tolerância ainda não registrada.',
+    fields: [
+      { key: 'distension', kind: 'select', label: 'Distensão', options: PRESENCE },
+      { key: 'nausea', kind: 'select', label: 'Náuseas', options: PRESENCE },
+      { key: 'vomiting', kind: 'select', label: 'Vômitos', options: PRESENCE },
+      { key: 'pain', kind: 'select', label: 'Dor abdominal', options: PRESENCE },
+    ],
+    lines: [],
+    unit: '',
   },
   sng: {
     emptyText: 'Débito de SNG ainda não registrado.',
