@@ -27,6 +27,12 @@ export class CardPatientsComponent {
   readonly averageProteinPercentage = input.required<number | null>();
   readonly actionAriaLabel = input.required<string>();
   readonly actionDisabled = input<boolean>(false);
+  /** Pacientes por situação da jornada; ausente ou tudo zerado = a linha some (estado vazio). */
+  readonly situations = input<{
+    readonly awaitingStart: number;
+    readonly adjusting: number;
+    readonly onTarget: number;
+  } | null>(null);
 
   // Área de toque estendida (2026-07-25, pedido do usuário): o card inteiro
   // é clicável, não só o `icon-button` interno — melhora usabilidade de
@@ -38,6 +44,25 @@ export class CardPatientsComponent {
   // anti-padrão de dois elementos interativos aninhados (um focável dentro
   // do outro) que confundiria navegação por teclado/leitor de tela.
   readonly cardClick = output();
+  /** Quantos pacientes têm algo a lançar no sistema do hospital; o botão abre a lista já filtrada. */
+  readonly toLaunch = input(0);
+  readonly launchClick = output();
+
+  protected readonly situationText = computed(() => {
+    const s = this.situations();
+
+    if (s === null) {
+      return '';
+    }
+
+    return [
+      s.onTarget > 0 ? `${s.onTarget} em meta` : '',
+      s.adjusting > 0 ? `${s.adjusting} em ajuste` : '',
+      s.awaitingStart > 0 ? `${s.awaitingStart} aguardando início` : '',
+    ]
+      .filter(part => part !== '')
+      .join(' · ');
+  });
 
   protected readonly isZero = computed(() => this.patientCount() === 0);
   protected readonly hasAdequacy = computed(

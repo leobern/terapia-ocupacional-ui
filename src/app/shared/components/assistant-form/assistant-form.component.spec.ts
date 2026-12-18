@@ -117,6 +117,39 @@ describe('AssistantFormComponent', () => {
     fixture.detectChanges();
   });
 
+  it('campo de seleção usa a lista do sistema e guarda o texto da opção', async () => {
+    let chosen: FormValues | null = null;
+
+    fixture.componentRef.setInput('definition', {
+      fields: [
+        {
+          id: 'kind',
+          kind: 'select',
+          label: 'Tipo?',
+          options: ['Pedido de visita', 'Exames'],
+          placeholder: 'Selecione',
+          required: true,
+        },
+        { id: 'plain', kind: 'select', label: 'Sem opções?', placeholder: 'Selecione', required: false },
+      ],
+      submit: (values): void => {
+        chosen = values;
+      },
+      submitLabel: 'Enviar',
+      title: 'Tipo',
+    } satisfies FormActionDefinition);
+    fixture.detectChanges();
+    el().querySelector<HTMLButtonElement>('app-dropdown-select button')?.click();
+    fixture.detectChanges();
+    Array.from(document.querySelectorAll<HTMLElement>('app-dropdown-select [role="option"], app-dropdown-select li'))
+      .find(o => o.textContent.includes('Exames'))
+      ?.click();
+    fixture.detectChanges();
+    await footer().click();
+
+    expect(chosen as FormValues | null).toEqual(jasmine.objectContaining({ kind: 'Exames' }));
+  });
+
   it('com um campo só não usa acordeão: card de campo único no layout do FormField', () => {
     fixture.componentRef.setInput('definition', {
       fields: [{ id: 'text', kind: 'text', label: 'O que corrigir?', placeholder: 'Escreva', required: true }],

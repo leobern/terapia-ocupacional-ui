@@ -1,4 +1,5 @@
 import { Location } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,7 +13,8 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { map } from 'rxjs';
+import { environment } from '@environments/environment';
+import { firstValueFrom, map } from 'rxjs';
 
 import { ButtonComponent } from '../../shared/components/button/button.component';
 import { DateStripComponent } from '../../shared/components/date-strip/date-strip.component';
@@ -37,6 +39,7 @@ import {
 import { PATIENT_HUB_CONTEXT } from '../../shared/services/screen-contexts';
 import { type DirectoryUser } from '../../shared/services/user-directory';
 import { ViewportBreakpointService } from '../../shared/services/viewport-breakpoint.service';
+import { MESSAGE_CATEGORIES, messageCategoryCode } from '../../shared/utils/message-categories';
 import { DailyAdequacy } from '../daily-evolution/adequacy/adequacy.models';
 import { DailyAdequacyService } from '../daily-evolution/adequacy/daily-adequacy.service';
 import { FollowUpStatusComponent } from '../follow-up-closure/follow-up-status.component';
@@ -58,6 +61,7 @@ import { DailyRecordEditorComponent } from './daily-record/daily-record-editor.c
 import { DiagnosisEditorComponent } from './diagnosis-editor/diagnosis-editor.component';
 import { type AddRecordRequest, DynamicAreaComponent } from './dynamic-area/dynamic-area.component';
 import { type DynamicRecord } from './dynamic-area/dynamic-layout.models';
+import { RecordDetailComponent } from './dynamic-area/record-detail.component';
 import { RecordEditorComponent } from './dynamic-area/record-editor.component';
 import { AddStayAction } from './edit-patient/add-stay.action';
 import { EditPatientAction } from './edit-patient/edit-patient.action';
@@ -158,6 +162,15 @@ export class PatientHubComponent implements OnInit {
         }
       : null;
   });
+
+  /** Só o médico assume, e só quando o paciente ainda não tem médico responsável. */
+  protected readonly canAssume = computed(
+    () =>
+      this.professional.read().role === 'doctor' &&
+      this.profile() !== null &&
+      this.responsible() === null &&
+      !this.readOnly(),
+  );
   /** Dia escolhido na faixa de datas (hoje por padrão); as Evoluções mostram o registro desse dia. */
   /** "Hoje" (relógio injetável): é o último dia da faixa e o dia aberto por padrão. */
   protected readonly today = inject(NOW)();
@@ -277,6 +290,14 @@ export class PatientHubComponent implements OnInit {
 
   /** % de adequação do dia (cálculo único, FT-004-7); `null` até a primeira leitura. */
   protected readonly adequacy = signal<DailyAdequacy | null>(null);
+  /** Revisão em sequência (`?fila=id1,id2&pos=0`): os pacientes que o profissional vai atender, um por vez. */
+  protected readonly queue = computed(() => {
+    const ids = (this.route.snapshot?.queryParamMap?.get('fila') ?? '').split(',').filter(id => id !== '');
+    const at = ids.indexOf(this.patientId() ?? '');
+
+    return ids.length === 0 || at < 0 ? null : { at, ids, next: (ids[at + 1] as string | undefined) ?? null };
+  });
+
   private readonly identity = viewChild<ElementRef<HTMLElement>>('identity');
   private readonly screenActions = inject(ScreenActionsService);
   private readonly moveBed = inject(MoveBedAction);
@@ -299,6 +320,7 @@ export class PatientHubComponent implements OnInit {
   private readonly now = inject(NOW);
   private readonly unread = inject(UnreadNotificationsReader);
   private readonly professional = inject(ProfessionalProfileReader);
+  private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   private readonly patientId = toSignal(this.route.paramMap.pipe(map(params => params.get('id'))), {
     initialValue: null,
@@ -461,6 +483,42 @@ export class PatientHubComponent implements OnInit {
     return stateKindOfError(null);
   }
 
+  /** "Assumir": o médico logado vira o responsável pelo paciente. */
+  protected async assume(): Promise<void> {
+    const id = String(this.patientId());
+
+    try {
+      await firstValueFrom(
+        this.http.post(`${environment.apiBaseUrl}/v1/pacientes/${id}/medico-responsavel/assumir`, null),
+      );
+      // O botão só existe com o perfil carregado, então há perfil a atualizar.
+      this.profile.update(p =>
+        Object.assign({}, p, {
+          responsibleDoctor: { name: this.professional.read().name, phone: null, specialty: null },
+        }),
+      );
+    } catch {
+      // mantém "sem médico": o botão segue disponível para nova tentativa
+    }
+  }
+
+  /** Vai ao próximo paciente da fila; no último, encerra a revisão e volta à lista. */
+  protected async nextInQueue(): Promise<void> {
+    const queue = this.queue();
+
+    if (queue === null || queue.next === null) {
+      await this.router.navigate(['/patients']);
+
+      return;
+    }
+    await this.router.navigate(['/patients', queue.next], { queryParams: { fila: queue.ids.join(',') } });
+  }
+
+  /** Sai da revisão em sequência sem percorrer o resto da fila. */
+  protected leaveQueue(): Promise<boolean> {
+    return this.router.navigate(['/patients']);
+  }
+
   protected back(): void {
     this.location.back();
   }
@@ -497,6 +555,34 @@ export class PatientHubComponent implements OnInit {
       },
       id: 'dynamic-record',
       label: 'Novo registro',
+    });
+  }
+
+  /** Toque num card com entradas: gráfico, últimos registros e novo registro no painel lateral. */
+  protected openDynamicDetail(record: DynamicRecord): void {
+    const id = this.profile()?.id;
+
+    if (id === undefined) {
+      return;
+    }
+    this.aiAssistant.openAction({
+      editor: {
+        component: RecordDetailComponent,
+        description: `Acompanhe ${record.title} e registre uma nova medição.`,
+        inputs: {
+          day: this.dayIso(),
+          hospitalId: this.hospitalId(),
+          patientId: id,
+          readOnly: this.readOnly(),
+          record,
+          saved: (): void => {
+            this.dynamicVersion.update(v => v + 1);
+          },
+        },
+        title: record.title,
+      },
+      id: 'dynamic-record-detail',
+      label: record.title,
     });
   }
 
@@ -641,6 +727,13 @@ export class PatientHubComponent implements OnInit {
           'Ajuste a prescrição: insira manualmente os dados ou use a última prescrição como ponto de partida.',
         inputs: {
           hospitalId: hospital,
+          launched: (): void => {
+            // Na revisão em sequência, lançado é o fim deste paciente: fecha o painel e segue para o próximo.
+            if (this.queue() !== null) {
+              this.aiAssistant.closePanel();
+              void this.nextInQueue();
+            }
+          },
           patientId: id,
           saved: (): void => {
             void this.reloadPrescription();
@@ -669,6 +762,14 @@ export class PatientHubComponent implements OnInit {
             placeholder: '@pessoa, @grupo (ex.: @medicos) ou @todos',
             required: true,
             requiredMessage: 'Informe ao menos um destinatário para enviar a mensagem.',
+          },
+          {
+            id: 'category',
+            kind: 'select',
+            label: 'Qual é o tipo da mensagem?',
+            options: MESSAGE_CATEGORIES.map(c => c.label),
+            placeholder: 'Selecione o tipo (opcional)',
+            required: false,
           },
           {
             id: 'message',
@@ -710,6 +811,7 @@ export class PatientHubComponent implements OnInit {
     const request: PatientRecordRequest = {
       at: this.now().toISOString(),
       author: this.professional.read().name,
+      category: messageCategoryCode((values['category'] as string | undefined) ?? ''),
       content: values['message'] as string,
       patientId,
       recipientSpecs: specs,

@@ -1,3 +1,4 @@
+import { type AttentionLevel, type PatientSituation } from '../../shared/clinical-rules/clinical-rules';
 import { Adequacy } from './patient-list.models';
 
 /**
@@ -77,11 +78,37 @@ export interface StatusTag {
   readonly tone: 'active' | 'neutral';
 }
 
+export const SITUATION_LABELS: Readonly<Record<PatientSituation, string>> = {
+  adjusting: 'Em ajuste',
+  'awaiting-start': 'Aguardando início',
+  'on-target': 'Em meta',
+};
+
+export const ATTENTION_LABELS: Readonly<Record<AttentionLevel, string>> = {
+  attention: 'Merece atenção',
+  mandatory: 'Ação necessária',
+  none: '',
+};
+
+/** Lançamento no sistema do hospital: a lançar (algo novo para copiar) ou já lançado. */
+export type LaunchTagState = 'launched' | 'to-launch';
+
+/**
+ * Tags da coluna Status. A situação (aguardando início, em ajuste, em meta) não é tag (Thiago, 2026-12-18): fica nos
+ * números da Home. Aparecem só as exceções: atenção D4/D7, a lançar, lançado, finalizado e primeira avaliação.
+ */
 export function statusTags(patient: {
+  readonly attention?: AttentionLevel;
   readonly finished: boolean;
   readonly firstEvaluation: boolean;
+  readonly launch?: LaunchTagState | null;
 }): readonly StatusTag[] {
   return [
+    ...(patient.attention === undefined || patient.attention === 'none'
+      ? []
+      : [{ label: ATTENTION_LABELS[patient.attention], tone: 'active' as const }]),
+    ...(patient.launch === 'to-launch' ? [{ label: 'A lançar', tone: 'active' as const }] : []),
+    ...(patient.launch === 'launched' ? [{ label: 'Lançado', tone: 'neutral' as const }] : []),
     ...(patient.finished ? [{ label: 'Finalizado', tone: 'neutral' as const }] : []),
     ...(patient.firstEvaluation ? [{ label: 'Primeira avaliação', tone: 'active' as const }] : []),
   ];

@@ -10,6 +10,13 @@
       (backClick)="back()"
       (bellClick)="openNotifications()"
     >
+      @if (status() === 'ready' && canAssume()) {
+        <app-button
+          pageHeaderActions
+          label="Assumir paciente"
+          (click)="assume()"
+        />
+      }
       @if (status() === 'ready' && !readOnly()) {
         <app-button
           pageHeaderActions
@@ -19,6 +26,34 @@
         />
       }
     </app-page-header>
+
+    @if (queue(); as q) {
+      <!-- Revisão em sequência: o profissional percorre os pacientes que escolheu no turno, um por vez. -->
+      <nav
+        class="hub__queue"
+        aria-label="Revisão em sequência"
+        data-testid="hub-queue"
+      >
+        <span class="hub__queue-count"
+          >Paciente {{ q.at + 1 }} de {{ q.ids.length }}</span
+        >
+        <span class="hub__queue-actions">
+          <app-button
+            size="md"
+            [label]="q.next === null ? 'Concluir revisão' : 'Próximo paciente'"
+            (click)="nextInQueue()"
+          />
+          @if (q.next !== null) {
+            <app-button
+              size="md"
+              appearance="outlined"
+              label="Sair da revisão"
+              (click)="leaveQueue()"
+            />
+          }
+        </span>
+      </nav>
+    }
 
     @switch (status()) {
       @case ('ready') {
@@ -247,6 +282,7 @@
               [(organizing)]="organizing"
               (addRecordRequested)="addDynamicRecord($event)"
               (recordOpened)="openDynamicRecord($event)"
+              (detailOpened)="openDynamicDetail($event)"
             />
           }
           <!-- Mobile: sem CTA na tela; "Evoluir paciente" vira a sugestão sob o botão central da barra inferior (Thiago, 2026-11-25). -->

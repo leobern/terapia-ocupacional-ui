@@ -1,4 +1,11 @@
-import { adequacyLabel, dailyAdequacy, goalLabel, hasAdequacy, therapyStartLabel } from './patient-card-labels';
+import {
+  adequacyLabel,
+  dailyAdequacy,
+  goalLabel,
+  hasAdequacy,
+  statusTags,
+  therapyStartLabel,
+} from './patient-card-labels';
 
 describe('patient-card-labels', () => {
   it('formata o início da terapia', () => {
@@ -38,5 +45,23 @@ describe('patient-card-labels', () => {
     expect(goalLabel(10)).toBe('10% · crítico');
     expect(goalLabel(30)).toBe('30% · alerta');
     expect(goalLabel(50)).toBe('50% · na meta');
+  });
+});
+
+describe('statusTags da jornada clínica', () => {
+  const base = { finished: false, firstEvaluation: false };
+
+  it('sem situação mantém só as tags de fluxo', () => {
+    expect(statusTags(base)).toEqual([]);
+  });
+
+  it('a situação não é tag; atenção, lançamento e fluxo entram na ordem', () => {
+    expect(
+      statusTags({ ...base, attention: 'attention', finished: true, launch: 'to-launch' }).map(t => t.label),
+    ).toEqual(['Merece atenção', 'A lançar', 'Finalizado']);
+
+    expect(statusTags({ ...base, launch: 'launched' })).toEqual([{ label: 'Lançado', tone: 'neutral' }]);
+    expect(statusTags({ ...base, attention: 'mandatory' }).map(t => t.label)).toEqual(['Ação necessária']);
+    expect(statusTags({ ...base, attention: 'none', launch: null })).toEqual([]);
   });
 });

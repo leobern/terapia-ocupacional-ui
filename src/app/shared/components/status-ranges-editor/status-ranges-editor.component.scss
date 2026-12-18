@@ -1,0 +1,123 @@
+@use '../../styles/tokens';
+@use '../../styles/tones';
+@use '../../styles/typography';
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-8;
+}
+
+.ranges__caption {
+  margin: 0;
+  color: tokens.c(content-4);
+
+  @include typography.caption;
+}
+
+.ranges__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: tokens.$radius-pill;
+  background: tokens.c(secondary);
+
+  @include tones.dot-tones;
+
+  // Ponto que abre o seletor de cor (alvo de toque maior que o ponto).
+  &--button {
+    box-sizing: content-box;
+    width: 16px;
+    height: 16px;
+    padding: 4px;
+    border: 0;
+    background-clip: content-box;
+    cursor: pointer;
+  }
+}
+
+.ranges__range {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-4;
+}
+
+.ranges__tone,
+.ranges__row {
+  display: flex;
+  align-items: center;
+  gap: tokens.$space-4;
+}
+
+.ranges__input {
+  flex: 0 0 64px;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 48px;
+  padding-inline: tokens.$space-12;
+  border: 1px solid tokens.c(border-2);
+  border-radius: tokens.$radius-sm;
+  background: transparent;
+  color: tokens.c(content-1);
+  outline: 0;
+
+  @include typography.body-lg;
+
+  &--grow {
+    flex: 1 0 96px;
+  }
+}
+
+// Fundo escuro de 10% sobre o sistema todo (popover = camada superior do navegador); só as tags ficam em destaque.
+.ranges__scrim {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: rgb(0 0 0 / 10%);
+
+  &:not(:popover-open) {
+    display: none;
+  }
+}
+
+.ranges__palette {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: tokens.$space-8;
+}
+
+.ranges__swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: tokens.$space-8;
+  min-height: 32px;
+  padding: 0 tokens.$space-12;
+  border: 0;
+  border-radius: tokens.$radius-pill;
+  background: tokens.c(surface);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 24%);
+  color: tokens.c(content-1);
+  cursor: pointer;
+
+  @include typography.label-md;
+}
+
+.ranges__add {
+  align-self: flex-start;
+  min-height: 40px;
+  padding: 0 tokens.$space-8;
+  border: 0;
+  background: transparent;
+  color: tokens.c(content-3);
+  cursor: pointer;
+
+  @include typography.label-md;
+}

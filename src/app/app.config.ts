@@ -90,6 +90,7 @@ import { ProvisionalDailyEvolutionSource } from './features/patient-hub/daily-re
 import { ProvisionalDailyRecordSource } from './features/patient-hub/daily-record/provisional-daily-record-source';
 import { ProvisionalEvolutionAiStructurer } from './features/patient-hub/daily-record/provisional-evolution-ai-structurer';
 import { ProvisionalParameterAiStructurer } from './features/patient-hub/daily-record/provisional-parameter-ai-structurer';
+import { ApiDynamicLayoutSource } from './features/patient-hub/dynamic-area/api-dynamic-layout-source';
 import { DynamicLayoutSource } from './features/patient-hub/dynamic-area/dynamic-layout-source';
 import { ProvisionalDynamicLayoutSource } from './features/patient-hub/dynamic-area/provisional-dynamic-layout-source';
 import { MeasuresSource } from './features/patient-hub/measures-source';
@@ -155,9 +156,9 @@ import { PatientDuplicateApiService } from './features/patient-registration/pati
 import { PatientDuplicateSource } from './features/patient-registration/patient-duplicate-source';
 import { FormulasApi } from './features/pharmacy/formulas-api';
 import { HttpFormulasApi } from './features/pharmacy/http-formulas-api';
+import { ApiShiftSource } from './features/shift/api-shift-source';
 import { HospitalSiteSource } from './features/shift/hospital-site-source';
 import { ProvisionalHospitalSiteSource } from './features/shift/provisional-hospital-site-source';
-import { ProvisionalShiftSource } from './features/shift/provisional-shift-source';
 import { ShiftSource } from './features/shift/shift-source';
 import { LocalStartupStateReader } from './features/splash/local-startup-state-reader';
 import { StartupStateReader } from './features/splash/startup-state';
@@ -204,7 +205,7 @@ export const appConfig: ApplicationConfig = {
     { provide: LinkedHospitalsReader, useClass: HomeHospitalsApiService },
     // Turno de trabalho e localização do hospital: provisórios (localStorage) até haver backend.
     { provide: HospitalSiteSource, useClass: ProvisionalHospitalSiteSource },
-    { provide: ShiftSource, useClass: ProvisionalShiftSource },
+    { provide: ShiftSource, useClass: ApiShiftSource },
     { provide: HospitalLinksSource, useClass: HospitalLinksApiService },
     { provide: LinkRevocationChecker, useClass: ApiLinkRevocationChecker },
     { provide: UnreadNotificationsReader, useClass: ApiUnreadNotificationsReader },
@@ -235,7 +236,8 @@ export const appConfig: ApplicationConfig = {
     { provide: AssessmentAiStructurer, useClass: ProvisionalAssessmentAiStructurer },
     ProvisionalClinicalAssessmentSource,
     { provide: ClinicalAssessmentSource, useClass: ApiClinicalAssessmentSource },
-    { provide: DynamicLayoutSource, useClass: ProvisionalDynamicLayoutSource },
+    ProvisionalDynamicLayoutSource,
+    { provide: DynamicLayoutSource, useClass: ApiDynamicLayoutSource },
     { provide: ClinicalItemHistorySource, useClass: ProvisionalClinicalItemHistorySource },
     ApiAssessmentSource,
     { provide: AssessmentSource, useExisting: ApiAssessmentSource },

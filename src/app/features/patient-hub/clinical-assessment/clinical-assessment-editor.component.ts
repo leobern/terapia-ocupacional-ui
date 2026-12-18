@@ -1,18 +1,11 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  type ElementRef,
-  inject,
-  input,
-  signal,
-  untracked,
-  viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { IconButtonComponent } from '../../../shared/components/icon-button/icon-button.component';
+import {
+  type EditableRange,
+  StatusRangesEditorComponent,
+} from '../../../shared/components/status-ranges-editor/status-ranges-editor.component';
 import { AiAssistantService } from '../../../shared/services/ai-assistant.service';
 import {
   AssistantEditorController,
@@ -30,24 +23,16 @@ import {
   formatClinicalNumber,
   itemSuggestions,
   parseClinicalValue,
-  STATUS_TONES,
   StatusRange,
   StatusTone,
   tnLabel,
-  toneLabel,
   withFixedItems,
 } from './clinical-assessment.models';
 import { ClinicalAssessmentSource } from './clinical-assessment-source';
 import { ClinicalItemHistorySource } from './clinical-item-history-source';
 
 /** Linha do editor de faixas de status de um item em edição (texto, para aceitar "11" ou "11,5" enquanto digita). */
-interface DraftRange {
-  readonly id: number;
-  readonly from: string;
-  readonly to: string;
-  readonly label: string;
-  readonly tone: StatusTone;
-}
+type DraftRange = EditableRange;
 
 /** Item do editor. `editing` = card de cadastro aberto (título, valor, unidade e faixas); senão, card de visualização. */
 interface DraftItem {
@@ -73,7 +58,7 @@ export const CLINICAL_SAVE_FAILED_HINT = 'Não foi possível salvar. Os dados fo
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ConfirmDialogComponent, IconButtonComponent],
+  imports: [ConfirmDialogComponent, IconButtonComponent, StatusRangesEditorComponent],
   selector: 'app-clinical-assessment-editor',
   styleUrl: './clinical-assessment-editor.component.scss',
   templateUrl: './clinical-assessment-editor.component.html',
@@ -99,13 +84,8 @@ export class ClinicalAssessmentEditorComponent {
   protected readonly removeTarget = signal<DraftItem | null>(null);
   /** Item novo cujo cancelamento (X) aguarda a confirmação. */
   protected readonly cancelTarget = signal<DraftItem | null>(null);
-  /** Faixa com o seletor de cor aberto. */
-  protected readonly colorOpen = signal<{ readonly itemId: string; readonly rangeId: number } | null>(null);
-  /** Onde as tags de cor flutuam (canto do ponto tocado, em pixels da janela). */
-  protected readonly palettePosition = signal({ left: 0, top: 0 });
   protected readonly loadFailedHint = CLINICAL_LOAD_FAILED_HINT;
   protected readonly saveFailedHint = CLINICAL_SAVE_FAILED_HINT;
-  protected readonly tones = STATUS_TONES;
 
   protected readonly weightNumber = computed(() => parseClinicalValue(this.weight()));
   protected readonly heightNumber = computed(() => parseClinicalValue(this.height()));
@@ -165,7 +145,6 @@ export class ClinicalAssessmentEditorComponent {
           { id: 'cancel-item', label: 'Cancelar criação' },
         ],
   );
-  private readonly scrim = viewChild<ElementRef<HTMLElement>>('scrim');
   private readonly source = inject(ClinicalAssessmentSource);
   private readonly historySource = inject(ClinicalItemHistorySource);
   private readonly assistant = inject(AiAssistantService);
@@ -174,14 +153,6 @@ export class ClinicalAssessmentEditorComponent {
   private token = 0;
 
   constructor() {
-    // O fundo escurecido e as tags vão para a camada superior do navegador: cobrem o sistema todo, não só o painel.
-    effect(() => {
-      const element = this.scrim()?.nativeElement;
-
-      if (element !== undefined && !element.matches(':popover-open')) {
-        element.showPopover();
-      }
-    });
     effect(() => {
       const id = this.patientId();
 
@@ -224,10 +195,6 @@ export class ClinicalAssessmentEditorComponent {
     return clinicalStatus({ ranges: item.savedRanges, value: item.value });
   }
 
-  protected toneName(tone: StatusTone): string {
-    return toneLabel(tone);
-  }
-
   protected text(event: Event): string {
     return (event.target as HTMLInputElement).value;
   }
@@ -245,60 +212,8 @@ export class ClinicalAssessmentEditorComponent {
     this.openEditing(template);
   }
 
-  protected addRange(itemId: string): void {
-    const range: DraftRange = { from: '', id: this.nextId++, label: '', to: '', tone: 'alert' };
-
-    this.items.update(list => list.map(i => (i.id === itemId ? { ...i, ranges: [...i.ranges, range] } : i)));
-  }
-
-  protected setRange(itemId: string, rangeId: number, change: Partial<Omit<DraftRange, 'id'>>): void {
-    this.items.update(list =>
-      list.map(i =>
-        i.id === itemId ? { ...i, ranges: i.ranges.map(r => (r.id === rangeId ? { ...r, ...change } : r)) } : i,
-      ),
-    );
-  }
-
-  protected removeRange(itemId: string, rangeId: number): void {
-    this.items.update(list =>
-      list.map(i => (i.id === itemId ? { ...i, ranges: i.ranges.filter(r => r.id !== rangeId) } : i)),
-    );
-    if (this.colorOpen()?.rangeId === rangeId) {
-      this.colorOpen.set(null);
-    }
-  }
-
-  /** Abre o seletor de cor sobre o ponto tocado; tocar de novo (ou no fundo) fecha. */
-  protected toggleColor(itemId: string, rangeId: number, event: Event): void {
-    const open = this.colorOpen();
-
-    if (open?.itemId === itemId && open.rangeId === rangeId) {
-      this.colorOpen.set(null);
-
-      return;
-    }
-    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-
-    this.palettePosition.set({ left: Math.max(8, rect.left - 4), top: Math.max(8, rect.top - 4) });
-    this.colorOpen.set({ itemId, rangeId });
-  }
-
-  protected closeColor(): void {
-    this.colorOpen.set(null);
-  }
-
-  /** Cores ainda não escolhidas na faixa aberta: a escolhida some da lista. */
-  protected otherTones(itemId: string, rangeId: number): typeof STATUS_TONES {
-    const current = this.items()
-      .find(i => i.id === itemId)
-      ?.ranges.find(r => r.id === rangeId)?.tone;
-
-    return STATUS_TONES.filter(tone => tone.value !== current);
-  }
-
-  protected pickTone(itemId: string, rangeId: number, tone: StatusTone): void {
-    this.setRange(itemId, rangeId, { tone });
-    this.colorOpen.set(null);
+  protected setRanges(itemId: string, ranges: readonly DraftRange[]): void {
+    this.items.update(list => list.map(i => (i.id === itemId ? { ...i, ranges } : i)));
   }
 
   /** ✓: confirma o item; ele vira um card de visualização, como os outros. */
@@ -315,7 +230,6 @@ export class ClinicalAssessmentEditorComponent {
           : i,
       ),
     );
-    this.colorOpen.set(null);
   }
 
   /** X do card de cadastro: pergunta se realmente quer remover o item. */

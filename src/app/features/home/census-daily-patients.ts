@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 
+import { ClinicalParamsService } from '../../shared/clinical-rules/clinical-params.service';
 import { assemblePatientList } from '../patient-list/patient-list-assembly';
 import { PatientListSource } from '../patient-list/patient-list-source';
 import { DailyPatientsSource, DailyPatientsSummary } from './daily-patients';
@@ -15,10 +16,15 @@ function average(values: readonly number[]): number | null {
 @Injectable()
 export class CensusDailyPatientsSource extends DailyPatientsSource {
   private readonly census = inject(PatientListSource);
+  private readonly clinicalParams = inject(ClinicalParamsService);
 
   async loadForDay(hospitalId: number, day: Date): Promise<DailyPatientsSummary> {
     // Mesma montagem da lista de pacientes: o contador e a lista sempre batem.
-    const patients = assemblePatientList(await this.census.loadCensus(hospitalId, day), hospitalId, day);
+    const [census, params] = await Promise.all([
+      this.census.loadCensus(hospitalId, day),
+      this.clinicalParams.forHospital(hospitalId),
+    ]);
+    const patients = assemblePatientList(census, hospitalId, day, params);
     const caloric = patients.flatMap(p => (p.adequacy?.caloric == null ? [] : [p.adequacy.caloric]));
     const protein = patients.flatMap(p => (p.adequacy?.protein == null ? [] : [p.adequacy.protein]));
 
@@ -26,6 +32,11 @@ export class CensusDailyPatientsSource extends DailyPatientsSource {
       averageCaloricPercentage: average(caloric),
       averageProteinPercentage: average(protein),
       patientCount: patients.length,
+      situations: {
+        adjusting: patients.filter(p => p.situation === 'adjusting').length,
+        awaitingStart: patients.filter(p => p.situation === 'awaiting-start').length,
+        onTarget: patients.filter(p => p.situation === 'on-target').length,
+      },
     };
   }
 }

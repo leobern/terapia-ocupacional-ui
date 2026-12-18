@@ -11,6 +11,7 @@ import { BedNumberExtractor } from '../patient-hub/move-bed/bed-number-extractor
 import { HospitalSiteSource } from '../shift/hospital-site-source';
 import { ProvisionalHospitalSiteSource } from '../shift/provisional-hospital-site-source';
 import { ProvisionalShiftSource } from '../shift/provisional-shift-source';
+import { ShiftService } from '../shift/shift.service';
 import { ShiftSource } from '../shift/shift-source';
 import { DailyPatientsSource, DailyPatientsSummary } from './daily-patients';
 import { HomeComponent } from './home.component';
@@ -598,6 +599,41 @@ describe('HomeComponent', () => {
       await setup();
 
       expect(q('.home__empty')).toBeNull();
+    });
+
+    it('"Iniciar turno de trabalho" abre a escolha de pacientes; com turno ativo vira "Encerrar turno"', async () => {
+      await setup();
+      const button = (label: string): HTMLElement | undefined =>
+        Array.from(fixture.nativeElement.querySelectorAll('.home__turn button') as NodeListOf<HTMLElement>).find(b =>
+          b.textContent.includes(label),
+        );
+
+      button('Iniciar turno de trabalho')?.click();
+      await settle();
+
+      expect(navigate).toHaveBeenCalledWith(['/patients'], { queryParams: { turno: '1' } });
+      expect(button('Encerrar turno')).toBeDefined();
+      button('Encerrar turno')?.click();
+      await settle();
+
+      expect(button('Iniciar turno de trabalho')).toBeDefined();
+    });
+
+    it('falha ao iniciar o turno mostra o motivo em texto e não navega', async () => {
+      await setup();
+      spyOn(TestBed.inject(ShiftService), 'start').and.resolveTo({ ok: false, reason: 'error' });
+      await fixture.componentInstance.startTurn();
+      await settle();
+
+      expect(fixture.nativeElement.querySelector('.home__turn-error')?.textContent).toContain('Não foi possível');
+      expect(navigate).not.toHaveBeenCalledWith(['/patients'], { queryParams: { turno: '1' } });
+    });
+
+    it('o contador "a lançar" abre a lista de pacientes filtrada', async () => {
+      await setup();
+      fixture.componentInstance.onViewToLaunch();
+
+      expect(navigate).toHaveBeenCalledWith(['/patients'], { queryParams: { lancar: '1' } });
     });
 
     it('ignores the patients-card callback (listing screen is a separate spec)', async () => {

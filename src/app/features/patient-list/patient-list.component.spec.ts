@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, ParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 
+import { LaunchService } from '../../shared/launch/launch.service';
 import { AiAssistantService } from '../../shared/services/ai-assistant.service';
 import { ConnectivityService } from '../../shared/services/connectivity.service';
 import {
@@ -77,9 +78,11 @@ const yesterday = (): Date => {
 
 describe('PatientListComponent', () => {
   let byNameCalls: unknown[][] = [];
+  let profileId: number | undefined;
 
   beforeEach(() => {
     byNameCalls = [];
+    profileId = undefined;
   });
 
   let source: FakeSource;
@@ -132,7 +135,13 @@ describe('PatientListComponent', () => {
         { provide: FollowUpClosureWriter, useValue: closureWriter },
         {
           provide: ProfessionalProfileReader,
-          useValue: { read: (): { name: string; role: string } => ({ name: 'Michelle', role: 'doctor' }) },
+          useValue: {
+            read: (): { id?: number; name: string; role: string } => ({
+              id: profileId,
+              name: 'Michelle',
+              role: 'doctor',
+            }),
+          },
         },
         { provide: PatientListAiCommandPort, useValue: ai },
         { provide: PatientCreationPort, useValue: { create: (): Promise<void> => Promise.resolve() } },
@@ -309,23 +318,20 @@ describe('PatientListComponent', () => {
       await create();
     });
 
-    it('o seletor mostra o critério ativo e aparece também carregando', async () => {
-      const tag = (): string =>
-        q('.patient-list__sort-select > span[aria-hidden]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-
-      expect(tag()).toBe('Ordenar: prioridade');
+    it('não há botão nem seletor de ordenação; o atalho "Por leito" ordena a tabela por localização', async () => {
+      expect(q('.patient-list__sort-select')).toBeNull();
+      expect(fixture.componentInstance.sortKey()).toBe('location');
 
       sort()?.select('bed');
       fixture.detectChanges();
 
-      expect(tag()).toBe('Ordenar: leito');
+      expect(fixture.componentInstance.sortKey()).toBe('location');
 
       source.result = new Promise<readonly CensusPatient[]>(() => undefined);
       fixture.componentInstance.selectDate(new Date(Date.now() - 86_400_000));
       fixture.detectChanges();
 
       expect(q('.patient-list__skeleton')).not.toBeNull();
-      expect(tag()).toBe('Ordenar: leito');
     });
 
     it('padrão: por prioridade (Fora/Dentro da meta), como no Figma, com o chip selecionado', () => {
@@ -451,8 +457,8 @@ describe('PatientListComponent', () => {
       await create();
     });
 
-    it('começa ordenada por prioridade; "Por leito" ordena por localização, crescente (ala e leito numérico)', () => {
-      expect(fixture.componentInstance.sortKey()).toBe('priority');
+    it('começa ordenada por localização, com a seta na coluna; "Por leito" mantém ala e leito numérico', () => {
+      expect(fixture.componentInstance.sortKey()).toBe('location');
 
       fixture.componentInstance.selectSort('bed');
       fixture.detectChanges();
@@ -486,15 +492,28 @@ describe('PatientListComponent', () => {
     });
 
     it('ordena por adequação com indisponível sempre no fim, nas duas direções', () => {
-      sortButton(3).click();
+      sortButton(4).click();
       fixture.detectChanges();
 
       expect(rowNames()).toEqual(['Ana', 'Bruna', 'Carla']);
 
-      sortButton(3).click();
+      sortButton(4).click();
       fixture.detectChanges();
 
       expect(rowNames()).toEqual(['Bruna', 'Ana', 'Carla']);
+    });
+
+    it('Nascimento é coluna própria e ordena pela data', () => {
+      const heads = Array.from(fixture.nativeElement.querySelectorAll('th')).map(th =>
+        (th as HTMLElement).textContent?.trim(),
+      );
+
+      expect(heads).toContain('Nascimento');
+
+      sortButton(2).click();
+      fixture.detectChanges();
+
+      expect(rowNames()).toEqual(['Carla', 'Bruna', 'Ana']);
     });
 
     it('ordena por idade e por terapia', () => {
@@ -509,12 +528,12 @@ describe('PatientListComponent', () => {
       expect(rowNames()).toEqual(['Carla', 'Bruna', 'Ana']);
       expect((fixture.nativeElement as HTMLElement).querySelector('th[aria-sort="descending"]')).not.toBeNull();
 
-      sortButton(2).click();
+      sortButton(3).click();
       fixture.detectChanges();
 
       expect(rowNames()).toEqual(['Ana', 'Carla', 'Bruna']);
 
-      sortButton(4).click();
+      sortButton(5).click();
       fixture.detectChanges();
 
       expect(rowNames()).toEqual(['Bruna', 'Carla', 'Ana']);
@@ -579,7 +598,9 @@ describe('PatientListComponent', () => {
     );
 
     expect(heads).toContain('Meta calórica');
-    expect(heads).toContain('Idade / nascimento');
+    expect(heads).toContain('Idade');
+    expect(heads).toContain('Nascimento');
+    expect(heads).not.toContain('Idade / nascimento');
     expect(heads).toContain('Status');
     expect(text()).toContain('80% · na meta');
     expect(text()).not.toContain('Indisponível');
@@ -650,10 +671,6 @@ describe('PatientListComponent', () => {
       await search('');
 
       expect(names().length).toBe(3);
-    });
-
-    it('o botão "Ordenar por prioridade" fica oculto por enquanto', () => {
-      expect(q('.patient-list__sort-select')?.hasAttribute('hidden')).toBeTrue();
     });
 
     describe('busca em datas anteriores', () => {
@@ -733,18 +750,21 @@ describe('PatientListComponent', () => {
       const statusOf = (name: string): string =>
         rows
           .find(r => r.textContent?.includes(name))
-          ?.querySelector('td:nth-child(7)')
+          ?.querySelector('td:nth-child(8)')
           ?.textContent?.trim() ?? '';
 
-      expect(statusOf('Ana Souza')).toBe('Primeira avaliação');
-      expect(statusOf('Bruno Lima')).toBe('Finalizado');
-      expect(statusOf('Carla Dias')).toBe('NA');
+      // A situação não é tag (decisão de 18/12); só as exceções e as tags de fluxo aparecem.
+      expect(statusOf('Ana Souza')).toContain('Primeira avaliação');
+      expect(statusOf('Bruno Lima')).toContain('Finalizado');
+      expect(statusOf('Carla Dias')).not.toContain('Finalizado');
+      expect(statusOf('Carla Dias')).not.toContain('Primeira avaliação');
+      expect(statusOf('Ana Souza')).not.toMatch(/Em ajuste|Em meta|Aguardando início/u);
       expect(
         rows.find(r => r.textContent?.includes('Bruno'))?.querySelector('.patient-list__name-cell')?.textContent,
       ).not.toContain('Finalizado');
     });
 
-    it('ordena pela coluna Status; linhas sem tag ficam sempre no fim', () => {
+    it('ordena pela coluna Status (texto das tags, situação primeiro)', () => {
       const header = Array.from(fixture.nativeElement.querySelectorAll('th .data-table__sort')).find(b =>
         (b as HTMLElement).textContent?.includes('Status'),
       ) as HTMLButtonElement;
@@ -752,7 +772,7 @@ describe('PatientListComponent', () => {
       header.click();
       fixture.detectChanges();
 
-      expect(names()).toEqual(['Bruno Lima', 'Ana Souza', 'Carla Dias']);
+      expect(names()).toEqual(['Carla Dias', 'Bruno Lima', 'Ana Souza']);
 
       header.click();
       fixture.detectChanges();
@@ -761,23 +781,77 @@ describe('PatientListComponent', () => {
     });
   });
 
-  it('o seletor "Ordenar" troca o critério (prioridade e leito) e mostra o escolhido', async () => {
+  describe('Meus · Todos e divisão do dia', () => {
+    const rows = (): string[] => qa('.data-table__tr .patient-list__name').map(n => n.textContent?.trim() ?? '');
+    const click = async (label: string): Promise<void> => {
+      qa('app-segmented-switch button')
+        .find(b => b.textContent?.trim() === label)
+        ?.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    it('o filtro Meus mostra só os pacientes do médico logado e a divisão do dia conta por médico', async () => {
+      profileId = 7;
+      const [a, b, c] = census(3);
+
+      source.result = Promise.resolve([
+        { ...a, name: 'Ana', responsibleName: 'Dra. Michelle Souza', responsibleUserId: 7 },
+        { ...b, name: 'Bruno', responsibleName: 'Dra. Bruna Lima', responsibleUserId: 8 },
+        { ...c, name: 'Carla' },
+      ]);
+      await create();
+
+      expect(q('[data-testid="patient-division"]')?.textContent?.trim()).toBe(
+        'Divisão do dia: Michelle 1 · Bruna 1 · sem médico 1',
+      );
+
+      expect(rows().length).toBe(3);
+      await click('Meus');
+
+      expect(rows()).toEqual(['Ana']);
+      await click('Todos');
+
+      expect(rows().length).toBe(3);
+    });
+
+    it('sem usuário com id o filtro não aparece e sem médico definido a divisão some', async () => {
+      source.result = Promise.resolve(census(2));
+      await create();
+
+      expect(q('.patient-list__scope')).toBeNull();
+      expect(q('[data-testid="patient-division"]')).toBeNull();
+    });
+  });
+
+  it('vindo do contador da Home (?lancar=1) a lista já abre filtrada em "A lançar"', async () => {
+    query$.next(convertToParamMap({ lancar: '1' }));
+    source.result = Promise.resolve(census(2));
+    await create();
+
+    expect(q('[data-testid="launch-filter"]')?.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('filtro "A lançar" mostra só quem tem algo novo e a tag aparece na coluna Status', async () => {
     source.result = Promise.resolve(census(3));
     await create();
-    const select = q('.patient-list__sort-select select') as HTMLSelectElement;
+    const launch = TestBed.inject(LaunchService);
 
-    select.value = 'bed';
-    select.dispatchEvent(new Event('change'));
+    launch.states.set(
+      new Map([
+        ['p0:NE', 'to-launch' as const],
+        ['p1:NE', 'launched' as const],
+      ]),
+    );
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.sortKey()).toBe('location');
-    expect(q('.patient-list__sort-select > span[aria-hidden]')?.textContent).toContain('leito');
-
-    select.value = 'priority';
-    select.dispatchEvent(new Event('change'));
+    expect(text()).toContain('A lançar (1)');
+    expect(text()).toContain('Lançado');
+    q('[data-testid="launch-filter"]')?.click();
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.sortKey()).toBe('priority');
+    expect(qa('.data-table__tr .patient-list__name').map(n => n.textContent?.trim())).toEqual(['Paciente 0']);
   });
 
   it('encerramento gravado recarrega a lista; fechar o modal limpa o alvo; voltar a ficar visível rebusca', async () => {
@@ -868,14 +942,97 @@ describe('PatientListComponent', () => {
       rows()[0].click();
       rows()[2].click();
       await flush();
-      const confirm = qa('.patient-list__turn app-button button').find(b => b.textContent.includes('Confirmar'));
+      const confirm = qa('.patient-list__turn app-tip button').find(b => b.textContent.includes('Iniciar atendimento'));
 
       confirm?.click();
       await flush();
       await flush();
 
       expect((await shifts().listActive(1))[0].patientIds).toEqual(['p0', 'p2']);
+      expect(router.navigate).toHaveBeenCalledWith(['/patients', 'p0'], { queryParams: { fila: 'p0,p2' } });
+    });
+
+    it('iniciar atendimento sem ninguém escolhido volta à lista', async () => {
+      await startMine();
+      await open();
+      await fixture.componentInstance.confirmTurn();
+      await flush();
+
       expect(router.navigate).toHaveBeenCalledWith(['/patients'], { replaceUrl: true });
+    });
+
+    it('mesmo perfil não escolhe paciente de outro; perfil diferente escolhe', async () => {
+      const other = await shifts().start({
+        hospitalId: 1,
+        professionalName: 'Dr. Outro',
+        professionalRole: 'Médico',
+        startedAt: new Date().toISOString(),
+      });
+
+      await shifts().selectPatients(other.id, ['p0']);
+      await startMine();
+      await open();
+      rows()[0].click();
+      rows()[1].click();
+      await flush();
+
+      await fixture.componentInstance.confirmTurn();
+      await flush();
+
+      expect((await shifts().listActive(1)).find(x => x.professionalName === 'Michelle')?.patientIds).toEqual(['p1']);
+      expect(text()).toContain('Em atendimento: Dr. Outro');
+    });
+
+    it('conflito ao gravar (409) mostra o aviso e mantém a escolha', async () => {
+      await startMine();
+      await open();
+      spyOn(TestBed.inject(ShiftService), 'savePatients').and.rejectWith(new Error('409'));
+      await fixture.componentInstance.confirmTurn();
+      await flush();
+
+      expect(q('.patient-list__turn-error')?.textContent).toContain('já está em atendimento');
+      expect(router.navigate).not.toHaveBeenCalledWith(['/patients'], { replaceUrl: true });
+    });
+
+    it('a lista não tem "Iniciar turno"; "Encerrar turno" só aparece com turno ativo e libera', async () => {
+      source.result = Promise.resolve(census(2));
+      await create();
+      const button = (label: string): HTMLElement | undefined =>
+        qa('app-button button').find(b => b.textContent.includes(label));
+
+      expect(button('Iniciar turno de trabalho')).toBeUndefined();
+      expect(button('Encerrar turno')).toBeUndefined();
+
+      await startMine();
+      await TestBed.inject(ShiftService).refresh(1);
+      fixture.detectChanges();
+
+      expect(button('Encerrar turno')).toBeDefined();
+      button('Encerrar turno')?.click();
+      await flush();
+
+      expect(button('Encerrar turno')).toBeUndefined();
+    });
+
+    it('as ações do turno ficam a 8px, Cancelar à esquerda e Iniciar atendimento (verde) à direita', async () => {
+      await startMine();
+      await open();
+      const actions = q('.patient-list__turn-actions') as HTMLElement;
+
+      expect(getComputedStyle(actions).columnGap).toBe('8px');
+      expect(actions.children[0].tagName).toBe('APP-BUTTON');
+      expect(actions.children[1].querySelector('.tip--finish')).not.toBeNull();
+    });
+
+    it('a escolha de pacientes usa checkbox (multisseleção), não círculo', async () => {
+      await startMine();
+      await open();
+
+      expect(qa('.data-table__tr app-checkbox').length).toBeGreaterThan(0);
+      qa('.data-table__tr app-checkbox button')[0].click();
+      await flush();
+
+      expect(qa('.data-table__tr app-checkbox button[aria-checked="true"]').length).toBe(1);
     });
 
     it('cancelar volta à lista normal sem gravar', async () => {
@@ -1008,7 +1165,9 @@ describe('PatientListComponent', () => {
     await create();
 
     expect(text()).toContain('Nenhum paciente para este dia');
-    q('.patient-list__register button')?.click();
+    qa('.patient-list__register button')
+      .find(b => b.textContent.includes('Cadastrar paciente'))
+      ?.click();
     const assistant = TestBed.inject(AiAssistantService);
 
     expect(assistant.isOpen()).toBeTrue();

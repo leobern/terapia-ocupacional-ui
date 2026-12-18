@@ -13,7 +13,7 @@ import { type DirectoryUser } from './user-directory';
  */
 
 /** Tipos de campo suportados nos cards do formulário. */
-export type FormFieldKind = 'mention' | 'text' | 'date';
+export type FormFieldKind = 'mention' | 'text' | 'date' | 'select';
 
 /** Valor de um campo: `mention` guarda os usuários marcados; `text`/`date` guardam texto (data ISO `yyyy-MM-dd`). */
 export type FormFieldValue = string | readonly DirectoryUser[];
@@ -42,6 +42,8 @@ export interface FormFieldDefinition {
   readonly label: string;
   readonly kind: FormFieldKind;
   readonly placeholder: string;
+  /** Só em `select`: as opções da lista (o valor guardado é o texto da opção escolhida). */
+  readonly options?: readonly string[];
   readonly required: boolean;
   /** Motivo exibido enquanto uma pergunta obrigatória está sem resposta (ex.: "Informe ao menos um destinatário"). */
   readonly requiredMessage?: string;

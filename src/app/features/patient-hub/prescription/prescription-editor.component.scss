@@ -54,3 +54,47 @@
     color: tokens.c(content-1);
   }
 }
+
+.rx__stepper {
+  display: flex;
+  align-items: center;
+  gap: tokens.$space-8;
+}
+
+.rx__rate {
+  min-width: 80px;
+  text-align: center;
+  color: tokens.c(content-1);
+
+  @include typography.label-lg;
+}
+
+.rx__conduct {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-8;
+}
+
+.rx__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: tokens.$space-8;
+}
+
+.rx__chip {
+  min-height: 44px;
+  padding: 0 tokens.$space-16;
+  border: 1px solid tokens.c(border-2);
+  border-radius: tokens.$radius-12;
+  background: transparent;
+  color: tokens.c(content-1);
+  cursor: pointer;
+
+  @include typography.label-lg;
+
+  &--on {
+    border-color: tokens.c(secondary);
+    background: tokens.c(secondary);
+    color: tokens.c(content-6);
+  }
+}

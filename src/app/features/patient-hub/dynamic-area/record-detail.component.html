@@ -1,0 +1,124 @@
+<div class="detail">
+  @if (schema(); as schema) {
+    @for (chart of charts(); track chart.title) {
+      <app-measure-chart
+        [title]="chart.title"
+        [unit]="schema.unit"
+        [series]="chart.series"
+        [caption]="chart.series.length + ' dias'"
+        [idealRange]="schema.reference ?? null"
+      />
+    }
+    @if (schema.reference; as reference) {
+      <p class="detail__hint">
+        {{ schema.referenceLabel }}: {{ reference[0] }} a {{ reference[1] }}
+        {{ schema.unit }}
+      </p>
+    }
+    @if (receivedSummary(); as received) {
+      <p
+        class="detail__hint"
+        data-testid="received-summary"
+        [class.detail__hint--low]="received.low"
+      >
+        {{ received.text }}{{ received.low ? ' · abaixo do esperado' : '' }}
+      </p>
+    }
+    @if (failed()) {
+      <p class="detail__error" role="alert">
+        Não foi possível carregar os registros. Tente novamente.
+      </p>
+    } @else if (loaded() && entries().length === 0) {
+      <p class="detail__empty">{{ schema.emptyText }}</p>
+    } @else {
+      <ul class="detail__list" aria-label="Últimos registros">
+        @for (entry of visible(); track entry.id) {
+          <li class="detail__item" data-testid="record-entry">
+            <div class="detail__item-text">
+              <span class="detail__item-value">{{ summary(entry) }}</span>
+              <span class="detail__item-meta"
+                >{{ dayLabel(entry) }} · {{ entry.author }}</span
+              >
+              @if (entry.note) {
+                <span class="detail__item-note">{{ entry.note }}</span>
+              }
+            </div>
+            @if (!readOnly()) {
+              <app-icon-button
+                kind="tertiary"
+                appearance="icon"
+                size="small"
+                icon="trash"
+                [ariaLabel]="'Remover o registro de ' + dayLabel(entry)"
+                (click)="remove(entry)"
+              />
+            }
+          </li>
+        }
+      </ul>
+      @if (hiddenCount() > 0) {
+        <button
+          type="button"
+          class="detail__more"
+          (click)="showAll.set(!showAll())"
+        >
+          {{
+            showAll()
+              ? 'Ver só os 7 últimos'
+              : 'Ver a internação toda (+' + hiddenCount() + ')'
+          }}
+        </button>
+      }
+    }
+    @if (!readOnly()) {
+      <section class="detail__form" aria-label="Novo registro">
+        @for (field of schema.fields; track field.key) {
+          @if (field.kind === 'select') {
+            <app-dropdown-select
+              [boxed]="true"
+              [ariaLabel]="field.label"
+              [options]="field.options ?? []"
+              [value]="value(field)"
+              (valueChange)="setValue(field, $event)"
+            />
+          } @else {
+            <label class="detail__field">
+              <span class="detail__label"
+                >{{ field.label
+                }}{{ field.unit ? ' (' + field.unit + ')' : '' }}</span
+              >
+              <input
+                class="detail__input"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                [value]="value(field)"
+                (input)="onNumber(field, $event)"
+              />
+            </label>
+          }
+        }
+        <label class="detail__field">
+          <span class="detail__label">Hora</span>
+          <input
+            class="detail__input"
+            type="time"
+            [value]="time()"
+            (input)="onText('time', $event)"
+          />
+        </label>
+        <label class="detail__field">
+          <span class="detail__label">Observação</span>
+          <input
+            class="detail__input"
+            type="text"
+            maxlength="500"
+            autocomplete="off"
+            [value]="note()"
+            (input)="onText('note', $event)"
+          />
+        </label>
+      </section>
+    }
+  }
+</div>

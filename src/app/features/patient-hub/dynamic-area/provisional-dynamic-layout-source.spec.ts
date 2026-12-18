@@ -102,4 +102,33 @@ describe('ProvisionalDynamicLayoutSource', () => {
     expect(await source.history('p1')).toEqual([]);
     expect(await source.currentLock('p1')).toBeNull();
   });
+
+  it('entradas: várias por dia, da mais recente à mais antiga, com o autor; remover tira só a escolhida', async () => {
+    const first = await source.addEntry('p1', 'r1', {
+      day: '2026-12-14',
+      fields: { min: '70' },
+      note: null,
+      time: '08:00',
+    });
+    const second = await source.addEntry('p1', 'r1', {
+      day: '2026-12-14',
+      fields: { min: '90' },
+      note: 'x',
+      time: '20:00',
+    });
+
+    expect(first.author).toBeTruthy();
+    expect((await source.entries('p1', 'r1')).map(e => e.id)).toEqual([second.id, first.id]);
+
+    await source.removeEntry('p1', 'r1', first.id);
+
+    expect((await source.entries('p1', 'r1')).map(e => e.id)).toEqual([second.id]);
+    expect(await source.entries('p1', 'outro')).toEqual([]);
+  });
+
+  it('entradas: dado corrompido volta vazio', async () => {
+    localStorage.setItem('dynamic-entries:p1:r1', '{ruim');
+
+    expect(await source.entries('p1', 'r1')).toEqual([]);
+  });
 });

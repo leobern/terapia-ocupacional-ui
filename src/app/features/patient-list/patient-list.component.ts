@@ -4,7 +4,9 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { map, of } from 'rxjs';
 
+import { ClinicalParamsService } from '../../shared/clinical-rules/clinical-params.service';
 import { ButtonComponent } from '../../shared/components/button/button.component';
+import { CheckboxComponent } from '../../shared/components/checkbox/checkbox.component';
 import {
   DataTableActionDirective,
   DataTableCellDirective,
@@ -17,11 +19,17 @@ import { GraphMetaComponent } from '../../shared/components/graph-meta/graph-met
 import { PageContainerComponent } from '../../shared/components/page-container/page-container.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { SearchFieldComponent } from '../../shared/components/search-field/search-field.component';
+import {
+  type SegmentedOption,
+  SegmentedSwitchComponent,
+} from '../../shared/components/segmented-switch/segmented-switch.component';
 import { type StateKind, stateKindOfError } from '../../shared/components/state-message/state-kind';
 import { StateMessageComponent } from '../../shared/components/state-message/state-message.component';
 import { SwipeRowComponent } from '../../shared/components/swipe-row/swipe-row.component';
 import { TherapyTagComponent } from '../../shared/components/therapy-tag/therapy-tag.component';
+import { TipComponent } from '../../shared/components/tip/tip.component';
 import { PhIconComponent } from '../../shared/icons/ph-icon/ph-icon.component';
+import { LaunchService } from '../../shared/launch/launch.service';
 import { AiAssistantService } from '../../shared/services/ai-assistant.service';
 import { ConnectivityService } from '../../shared/services/connectivity.service';
 import { type ScreenAction, ScreenActionsService } from '../../shared/services/screen-actions.service';
@@ -29,6 +37,7 @@ import { PATIENTS_CONTEXT } from '../../shared/services/screen-contexts';
 import { formatDayShortYear } from '../../shared/utils/br-date';
 import { ClosurePatient, FollowUpClosureSheetComponent } from '../follow-up-closure/follow-up-closure-sheet.component';
 import { HospitalContextService } from '../home/hospital-context.service';
+import { ProfessionalProfileReader } from '../home/professional-profile';
 import { UnreadNotificationsReader } from '../home/unread-notifications-reader';
 import { ChangeLocationAction } from '../patient-hub/change-location/change-location.action';
 import { MoveBedAction } from '../patient-hub/move-bed/move-bed.action';
@@ -97,7 +106,8 @@ const patientKey = (patient: PatientCard): string => patient.id;
 /** Colunas da tabela do desktop (larguras padrão e mínimas em px); o usuário ajusta arrastando a divisória. */
 const COLUMNS: readonly DataTableColumn[] = [
   { key: 'name', label: 'Paciente', minWidth: 180, sortable: true, width: 280 },
-  { key: 'age', label: 'Idade / nascimento', minWidth: 110, sortable: true, width: 150 },
+  { key: 'age', label: 'Idade', minWidth: 90, sortable: true, width: 110 },
+  { key: 'birth', label: 'Nascimento', minWidth: 110, sortable: true, width: 130 },
   { key: 'therapy', label: 'Terapia', minWidth: 130, sortable: true, width: 120 },
   { key: 'caloric', label: 'Meta calórica', minWidth: 130, sortable: true, width: 170 },
   { key: 'protein', label: 'Meta proteica', minWidth: 130, sortable: true, width: 170 },
@@ -105,7 +115,7 @@ const COLUMNS: readonly DataTableColumn[] = [
   { key: 'status', label: 'Status', minWidth: 200, sortable: true, width: 200 },
 ];
 
-export type SortKey = 'name' | 'age' | 'therapy' | 'caloric' | 'protein' | 'location' | 'status' | 'priority';
+export type SortKey = 'name' | 'age' | 'birth' | 'therapy' | 'caloric' | 'protein' | 'location' | 'status' | 'priority';
 export type SortDirection = 'asc' | 'desc';
 
 /** Critérios pré-definidos dos chips do painel de Atalhos (FR-019). */
@@ -147,6 +157,7 @@ function metaLineOf(patient: PatientCard): string {
 /** Valor de ordenação de cada coluna; `null` = indisponível. */
 const SORT_VALUE: Readonly<Record<SortKey, (p: PatientCard) => number | string | null>> = {
   age: p => p.age,
+  birth: p => p.birthDate,
   caloric: p => p.adequacy?.caloric ?? null,
   location: p => `${p.ward} ${p.bed}`,
   name: p => p.name,
@@ -154,22 +165,11 @@ const SORT_VALUE: Readonly<Record<SortKey, (p: PatientCard) => number | string |
   protein: p => p.adequacy?.protein ?? null,
   // Sem tag de status (linha normal) fica sempre no fim, em qualquer direção.
   status: p => {
-    const labels = statusTags(p).map(t => t.label);
+    const labels = statusTags({ ...p, launch: null }).map(t => t.label);
 
     return labels.length === 0 ? null : labels.join(' · ');
   },
   therapy: p => therapyLabelOf(p.therapy),
-};
-
-const SORT_LABEL: Readonly<Record<SortKey, string>> = {
-  age: 'idade',
-  caloric: 'meta calórica',
-  location: 'leito',
-  name: 'paciente',
-  priority: 'prioridade',
-  protein: 'meta proteica',
-  status: 'status',
-  therapy: 'terapia',
 };
 
 /**
@@ -183,6 +183,9 @@ const PULL_THRESHOLD = 80;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ButtonComponent,
+    CheckboxComponent,
+    SegmentedSwitchComponent,
+    TipComponent,
     NgTemplateOutlet,
     DataTableActionDirective,
     DataTableCellDirective,
@@ -252,23 +255,60 @@ export class PatientListComponent implements OnInit {
    */
   // Padrão: prioridade (Fora/Dentro da meta), como no Figma "Ordenar: prioridade".
   readonly presetSort = signal<PresetSort | null>('priority');
-  /** Texto da tag "Ordenar: …" (padrão: prioridade, ver `presetSort`). */
-  readonly sortLabel = computed(() => SORT_LABEL[this.sortKey()]);
   readonly activeSort = computed<string | null>(() => this.presetSort());
   /** Prioridade: quem está fora da meta primeiro, do mais crítico ao menos. Leito: grupos por ala, leitos em ordem numérica. */
   readonly groups = computed<readonly PatientGroup[]>(() =>
     this.presetSort() === 'priority' ? this.priorityGroups() : this.bedGroups(),
   );
   /** Ordenação da tabela: uma coluna ordena todas as outras. Padrão: localização, crescente. */
-  readonly sortKey = signal<SortKey>('priority');
+  readonly sortKey = signal<SortKey>('location');
   readonly sortDir = signal<SortDirection>('asc');
   /** Texto da busca (Figma 4690:24100): paciente, leito ou ala. */
   readonly query = signal('');
   /** Pacientes que passam na busca (o título continua contando todos). */
+  /** Meus · Todos (jornada clínica): "Meus" mostra só os pacientes do médico logado. */
+  readonly scope = signal<'all' | 'mine'>('all');
+  readonly scopeOptions: readonly SegmentedOption[] = [
+    { label: 'Meus', value: 'mine' },
+    { label: 'Todos', value: 'all' },
+  ];
+  /** Divisão do dia por médico: "Michelle 8 · Bruna 7 · sem médico 2"; some quando ninguém tem médico definido. */
+  readonly division = computed(() => {
+    const counts = new Map<string, number>();
+    let without = 0;
+
+    for (const p of this.patients()) {
+      const name = p.responsibleName?.trim() ?? '';
+
+      if (name === '') {
+        without++;
+      } else {
+        const first = name.split(' ').find(part => !['Dr.', 'Dra.'].includes(part)) ?? name;
+
+        counts.set(first, (counts.get(first) ?? 0) + 1);
+      }
+    }
+    if (counts.size === 0) {
+      return '';
+    }
+
+    return [
+      ...[...counts].map(([name, total]) => `${name} ${total}`),
+      ...(without > 0 ? [`sem médico ${without}`] : []),
+    ].join(' · ');
+  });
   readonly filtered = computed(() => {
     const term = normalize(this.query());
+    const base =
+      this.scope() === 'mine' && this.myUserId() !== null
+        ? this.patients().filter(
+            p => p.responsibleUserId === this.myUserId() || this.shift.mine()?.patientIds.includes(p.id),
+          )
+        : this.patients();
 
-    return term === '' ? this.patients() : this.patients().filter(p => matchesTerm(p, term));
+    const launching = this.onlyToLaunch() ? base.filter(p => this.launch.statusOf(p.id) === 'to-launch') : base;
+
+    return term === '' ? launching : launching.filter(p => matchesTerm(p, term));
   });
   /** Resultados da busca em outras datas, agrupados por data (mais recente primeiro); vazio sem busca. */
   readonly otherDates = signal<readonly DateHits[]>([]);
@@ -324,14 +364,27 @@ export class PatientListComponent implements OnInit {
   protected readonly skeletonRows = [1, 2, 3, 4, 5];
   /** Turno de trabalho: o profissional já iniciou o turno e vai escolher os pacientes que visitará (`?turno=1`). */
   protected readonly shift = inject(ShiftService);
+  protected readonly launch = inject(LaunchService);
+  /** Filtro "A lançar": só pacientes com algo novo para copiar para o sistema do hospital. */
+  protected readonly onlyToLaunch = signal(false);
   /** Pacientes marcados na escolha do turno (começa com os já gravados no turno). */
   protected readonly picked = signal<ReadonlySet<string>>(new Set());
   protected readonly turnSaving = signal(false);
+  protected readonly turnError = signal<string | null>(null);
 
   private readonly context = inject(HospitalContextService);
   private readonly source = inject(PatientListSource);
+  private readonly clinicalParams = inject(ClinicalParamsService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute, { optional: true });
+  /** Perfil do usuário logado; sem id (dev sem sessão) o filtro "Meus" fica oculto. */
+  private readonly profile = inject(ProfessionalProfileReader, { optional: true });
+  private readonly launchRequested = toSignal(
+    (this.route?.queryParamMap ?? of<ParamMap | null>(null)).pipe(
+      map((p: ParamMap | null) => p?.get('lancar') === '1'),
+    ),
+    { initialValue: false },
+  );
   private readonly turnRequested = toSignal(
     (this.route?.queryParamMap ?? of<ParamMap | null>(null)).pipe(map((p: ParamMap | null) => p?.get('turno') === '1')),
     { initialValue: false },
@@ -421,6 +474,13 @@ export class PatientListComponent implements OnInit {
 
       if (hospitalId !== undefined) {
         void this.shift.refresh(hospitalId);
+        void this.launch.refresh(hospitalId, this.selectedDate());
+      }
+    });
+    // Vindo do contador "a lançar" da Home (`?lancar=1`), a lista já abre filtrada.
+    effect(() => {
+      if (this.launchRequested()) {
+        untracked(() => this.onlyToLaunch.set(true));
       }
     });
     // Ao entrar na escolha do turno, parte dos pacientes já gravados no turno.
@@ -465,10 +525,13 @@ export class PatientListComponent implements OnInit {
 
     this.status.set('loading');
     try {
-      const census = await this.source.loadCensus(hospitalId, day);
+      const [census, params] = await Promise.all([
+        this.source.loadCensus(hospitalId, day),
+        this.clinicalParams.forHospital(hospitalId),
+      ]);
 
       if (generation === this.generation) {
-        this.patients.set(assemblePatientList(census, hospitalId, day));
+        this.patients.set(assemblePatientList(census, hospitalId, day, params));
         this.errorKind.set('error');
         this.status.set('ready');
       }
@@ -494,10 +557,13 @@ export class PatientListComponent implements OnInit {
     const day = this.selectedDate();
 
     try {
-      const census = await this.source.loadCensus(id, day);
+      const [census, params] = await Promise.all([
+        this.source.loadCensus(id, day),
+        this.clinicalParams.forHospital(id),
+      ]);
 
       if (generation === this.generation) {
-        this.patients.set(assemblePatientList(census, id, day));
+        this.patients.set(assemblePatientList(census, id, day, params));
         this.status.set('ready');
       }
     } catch {
@@ -519,8 +585,9 @@ export class PatientListComponent implements OnInit {
     const hits: DateHits[] = [];
 
     try {
+      const params = await this.clinicalParams.forHospital(hospitalId);
       const lists = await Promise.all(
-        days.map(async d => assemblePatientList(await this.source.loadCensus(hospitalId, d), hospitalId, d)),
+        days.map(async d => assemblePatientList(await this.source.loadCensus(hospitalId, d), hospitalId, d, params)),
       );
 
       days.forEach((day, i) => {
@@ -551,12 +618,6 @@ export class PatientListComponent implements OnInit {
     // A tabela do desktop acompanha o critério pré-definido (prioridade ou leito).
     this.sortKey.set(sort === 'priority' ? 'priority' : 'location');
     this.sortDir.set('asc');
-  }
-
-  /** Digitação na busca. */
-  /** Escolha no seletor "Ordenar". */
-  onSortSelect(event: Event): void {
-    this.selectSort((event.target as HTMLSelectElement).value as PresetSort);
   }
 
   retry(): void {
@@ -672,6 +733,9 @@ export class PatientListComponent implements OnInit {
 
   /** Marca ou desmarca um paciente na escolha do turno. */
   togglePicked(id: string): void {
+    if (this.shift.takenBy().has(id)) {
+      return;
+    }
     this.picked.update(current => {
       const next = new Set(current);
 
@@ -689,17 +753,33 @@ export class PatientListComponent implements OnInit {
       return;
     }
     this.turnSaving.set(true);
+    this.turnError.set(null);
     try {
       await this.shift.savePatients([...this.picked()]);
-      await this.leaveTurn();
+      await this.startReview();
+    } catch {
+      this.turnError.set(
+        'Algum paciente já está em atendimento por outro profissional do seu perfil. Atualize e escolha de novo.',
+      );
+      await this.shift.refresh(this.context.selected()?.id ?? 0);
     } finally {
       this.turnSaving.set(false);
     }
   }
 
+  /** Encerra o turno do profissional e libera os pacientes dele. */
+  async endTurn(): Promise<void> {
+    await this.shift.end();
+  }
+
   /** Sai da escolha do turno sem gravar. */
   async leaveTurn(): Promise<void> {
     await this.router.navigate(['/patients'], { replaceUrl: true });
+  }
+
+  /** Lido a cada uso: no modo dev o token de teste chega depois da primeira renderização. */
+  protected myUserId(): number | null {
+    return this.profile?.read().id ?? null;
   }
 
   protected bellLabel(): string {
@@ -743,5 +823,19 @@ export class PatientListComponent implements OnInit {
     if (from !== null && event.changedTouches[0].clientY - from > PULL_THRESHOLD) {
       void this.refresh();
     }
+  }
+
+  /** Atendimento paciente por paciente: abre o primeiro da fila (na ordem da tela); sem escolhidos, volta à lista. */
+  private async startReview(): Promise<void> {
+    const ids = this.sorted()
+      .map(p => p.id)
+      .filter(id => this.picked().has(id));
+
+    if (ids.length === 0) {
+      await this.leaveTurn();
+
+      return;
+    }
+    await this.router.navigate(['/patients', ids[0]], { queryParams: { fila: ids.join(',') } });
   }
 }

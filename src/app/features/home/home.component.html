@@ -124,7 +124,26 @@
                   [label]="selectedHospitalName()"
                 />
               }
+              @if (shift.mine() === null) {
+                <app-button
+                  class="home__turn"
+                  size="md"
+                  label="Iniciar turno de trabalho"
+                  (click)="startTurn()"
+                />
+              } @else {
+                <app-button
+                  class="home__turn"
+                  size="md"
+                  appearance="outlined"
+                  label="Encerrar turno"
+                  (click)="endTurn()"
+                />
+              }
             </div>
+            @if (turnError(); as error) {
+              <p class="home__turn-error" role="alert">{{ error }}</p>
+            }
 
             @if (listOpen()) {
               <ul
@@ -170,7 +189,10 @@
               [patientCount]="s.patientCount"
               [averageCaloricPercentage]="s.averageCaloricPercentage"
               [averageProteinPercentage]="s.averageProteinPercentage"
+              [situations]="s.situations ?? null"
+              [toLaunch]="launch.toLaunchCount()"
               (cardClick)="onViewPatients()"
+              (launchClick)="onViewToLaunch()"
             />
           }
 

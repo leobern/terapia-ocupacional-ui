@@ -75,3 +75,34 @@
 
   @include typography.label-lg;
 }
+
+.editor__suggestion {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-4;
+  padding: tokens.$space-16;
+  border: 2px solid tokens.c(secondary);
+  border-radius: tokens.$radius-md;
+  background: tokens.c(surface);
+}
+
+.editor__suggestion-title {
+  margin: 0;
+  color: tokens.c(secondary);
+
+  @include typography.label-lg;
+}
+
+.editor__suggestion-text {
+  margin: 0;
+  color: tokens.c(content-1);
+
+  @include typography.body-lg;
+}
+
+.editor__suggestion-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: tokens.$space-8;
+  margin-top: tokens.$space-8;
+}

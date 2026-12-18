@@ -51,6 +51,8 @@ export interface Notification {
   linkStatus?: HospitalLinkStatus;
   /** Ausente em comunicados internos e nas notificações criadas pelo formulário. */
   patient?: PatientRef | null;
+  /** Tipo fechado da mensagem (ex.: PEDIDO_VISITA); ausente = sem tipo. */
+  category?: string | null;
   description: string;
   createdAt: string;
   read: boolean;

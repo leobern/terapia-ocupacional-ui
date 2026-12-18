@@ -217,8 +217,8 @@ describe('ClinicalAssessmentEditorComponent', () => {
     await type(card.querySelector('[aria-label="Título do item"]') as HTMLInputElement, 'Panturrilha');
     await type(card.querySelector('input[placeholder="Valor"]') as HTMLInputElement, '31');
     await type(card.querySelector('[aria-label="Unidade"]') as HTMLInputElement, 'cm');
-    await click(card.querySelector('.clin__link'));
-    await click(card.querySelector('.clin__link'));
+    await click(card.querySelector('.ranges__add'));
+    await click(card.querySelector('.ranges__add'));
     const ranges = Array.from(card.querySelectorAll<HTMLElement>('[data-testid="clinical-range"]'));
 
     expect(ranges[0].textContent).toContain('Vermelho');

@@ -17,6 +17,14 @@
     >
       @if (!readOnly()) {
         <span class="patient-list__register" pageHeaderActions>
+          @if (shift.mine() !== null) {
+            <app-button
+              size="md"
+              appearance="outlined"
+              label="Encerrar turno"
+              (click)="endTurn()"
+            />
+          }
           <app-button
             size="md"
             label="+ Cadastrar paciente"
@@ -35,7 +43,7 @@
         <div class="patient-list__turn-text">
           <h2 class="patient-list__turn-title">Turno de trabalho</h2>
           <p class="patient-list__turn-hint">
-            Toque nos pacientes que você vai visitar neste turno ({{
+            Escolha os pacientes que você vai atender neste turno ({{
               picked().size
             }}
             {{ picked().size === 1 ? 'escolhido' : 'escolhidos' }}).
@@ -44,19 +52,24 @@
         <div class="patient-list__turn-actions">
           <app-button
             size="md"
-            iconLeft="check"
-            label="Confirmar pacientes do turno"
-            [disabled]="turnSaving()"
-            (click)="confirmTurn()"
-          />
-          <app-button
-            size="md"
-            appearance="ghost"
+            appearance="outlined"
             label="Cancelar"
             (click)="leaveTurn()"
           />
+          <app-tip
+            label="Iniciar atendimento"
+            [finish]="true"
+            [disabled]="turnSaving()"
+            (click)="confirmTurn()"
+          />
         </div>
+        @if (turnError(); as error) {
+          <p class="patient-list__turn-error" role="alert">{{ error }}</p>
+        }
       </section>
+    }
+    @if (!turnMode() && turnError(); as error) {
+      <p class="patient-list__turn-error" role="alert">{{ error }}</p>
     }
 
     <!-- Figma 4690:24100: a faixa de datas fica ACIMA da tabela (à esquerda) e, à direita, ordenação e busca. -->
@@ -66,20 +79,30 @@
         [minDate]="firstDay()"
         (dateChange)="selectDate($event)"
       />
+      @if (division() !== '') {
+        <p class="patient-list__division" data-testid="patient-division">
+          Divisão do dia: {{ division() }}
+        </p>
+      }
       <div class="patient-list__filters">
-        <label class="patient-list__sort-select" hidden>
-          <span class="patient-list__sr">Ordenar</span>
-          <span aria-hidden="true">Ordenar: {{ sortLabel() }}</span>
-          <ph-icon name="caret-down" [size]="20" />
-          <select aria-label="Ordenar" (change)="onSortSelect($event)">
-            <option value="priority" [selected]="presetSort() === 'priority'">
-              Por prioridade
-            </option>
-            <option value="bed" [selected]="presetSort() === 'bed'">
-              Por leito
-            </option>
-          </select>
-        </label>
+        @if (myUserId() !== null) {
+          <app-segmented-switch
+            ariaLabel="Pacientes"
+            [options]="scopeOptions"
+            [value]="scope()"
+            (valueChange)="scope.set($any($event))"
+          />
+        }
+        <button
+          type="button"
+          class="patient-list__scope-chip"
+          data-testid="launch-filter"
+          [class.patient-list__scope-chip--on]="onlyToLaunch()"
+          [attr.aria-pressed]="onlyToLaunch()"
+          (click)="onlyToLaunch.set(!onlyToLaunch())"
+        >
+          A lançar ({{ launch.toLaunchCount() }})
+        </button>
         <app-search-field
           class="patient-list__search"
           placeholder="Buscar paciente, leito ou ala"
@@ -206,7 +229,7 @@
                                 @if (shift.takenBy().get(patient.id); as who) {
                                   <app-therapy-tag
                                     tone="active"
-                                    [label]="who"
+                                    [label]="'Em atendimento: ' + who"
                                   />
                                 }
                               </span>
@@ -321,36 +344,31 @@
             @case ('name') {
               <span class="patient-list__name-cell">
                 @if (turnMode()) {
-                  <ph-icon
-                    class="patient-list__check"
-                    [name]="
-                      picked().has(patient.id) ? 'check-circle' : 'circle'
-                    "
-                    [weight]="picked().has(patient.id) ? 'fill' : 'regular'"
-                    [size]="24"
+                  <app-checkbox
+                    [ariaLabel]="'Escolher ' + patient.name"
+                    [checked]="picked().has(patient.id)"
+                    [disabled]="shift.takenBy().has(patient.id)"
+                    (toggled)="togglePicked(patient.id)"
                   />
                 }
                 <span class="patient-list__name">{{ patient.name }}</span>
-                @if (turnMode() && shift.takenBy().get(patient.id); as who) {
-                  <app-therapy-tag tone="active" [label]="who" />
-                }
               </span>
             }
             @case ('age') {
-              @if (patient.birthDate !== null) {
+              @if (patient.age !== null) {
                 <span class="patient-list__line">{{ patient.age }} anos</span>
+              }
+            }
+            @case ('birth') {
+              @if (patient.birthDate !== null) {
                 <span class="patient-list__line">{{
                   birthLabel(patient.birthDate)
                 }}</span>
-              } @else {
-                <span class="patient-list__line">Não informado</span>
               }
             }
             @case ('therapy') {
               @if (patient.therapy !== null) {
                 <app-therapy-tag [label]="therapyLabel(patient.therapy)" />
-              } @else {
-                <span>NA</span>
               }
             }
             @case ('caloric') {
@@ -368,7 +386,7 @@
                     ></span>
                   </span>
                 }
-                {{ goalLabel(patient.adequacy?.caloric ?? null) || '-' }}
+                {{ goalLabel(patient.adequacy?.caloric ?? null) }}
               </span>
             }
             @case ('protein') {
@@ -386,7 +404,7 @@
                     ></span>
                   </span>
                 }
-                {{ goalLabel(patient.adequacy?.protein ?? null) || '-' }}
+                {{ goalLabel(patient.adequacy?.protein ?? null) }}
               </span>
             }
             @case ('location') {
@@ -395,10 +413,22 @@
               }}</span>
             }
             @case ('status') {
-              @for (tag of statusTags(patient); track tag.label) {
+              @if (turnMode() && shift.takenBy().get(patient.id); as who) {
+                <app-therapy-tag
+                  tone="active"
+                  [label]="'Em atendimento: ' + who"
+                />
+              }
+              @for (
+                tag of statusTags({
+                  attention: patient.attention,
+                  finished: patient.finished,
+                  firstEvaluation: patient.firstEvaluation,
+                  launch: launch.statusOf(patient.id),
+                });
+                track tag.label
+              ) {
                 <app-therapy-tag [tone]="tag.tone" [label]="tag.label" />
-              } @empty {
-                <span>NA</span>
               }
             }
           }

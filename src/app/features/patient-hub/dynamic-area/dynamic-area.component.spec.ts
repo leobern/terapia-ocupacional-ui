@@ -62,7 +62,7 @@ describe('DynamicAreaComponent', () => {
 
     expect(el().querySelectorAll('.tile--add').length).toBe(4);
     expect(el().textContent).toContain('4 grupos');
-    expect(el().textContent).toContain('Sem dado');
+    expect(el().textContent).toContain('Ainda não registrado');
   });
 
   it('clicar e segurar num tile liga o Organizar tela, sem abrir o registro', async () => {
@@ -177,6 +177,36 @@ describe('DynamicAreaComponent', () => {
     await new Promise(resolve => setTimeout(resolve, 300));
 
     expect(opened.length).toBe(2);
+  });
+
+  it('um clique num card com entradas (glicemia) abre o detalhe no painel lateral, sem gráfico inline', async () => {
+    const layout = await source.load('p1');
+    const glycemia = {
+      id: 'r-glic',
+      ranges: [],
+      size: 25,
+      title: 'Glicemia capilar',
+      typeId: 'glycemia',
+      unit: 'mg/dL',
+      values: {},
+    } as const;
+    const groups = layout.groups.map((g, i) => (i === 0 ? { ...g, records: [...g.records, glycemia] } : g));
+
+    await source.save('p1', groups, layout.columns, layout.version, 'glicemia');
+    await create();
+    const details: string[] = [];
+
+    fixture.componentInstance.detailOpened.subscribe(r => details.push(r.title));
+    const face = Array.from(el().querySelectorAll<HTMLElement>('.tile__face')).find(f =>
+      f.textContent?.includes('Glicemia'),
+    ) as HTMLElement;
+
+    face.click();
+    await new Promise(resolve => setTimeout(resolve, 300));
+    await flush();
+
+    expect(details).toEqual(['Glicemia capilar']);
+    expect(el().querySelector('app-measure-chart')).toBeNull();
   });
 
   it('cria um grupo e para no limite de 4', async () => {

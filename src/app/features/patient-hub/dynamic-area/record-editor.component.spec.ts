@@ -95,18 +95,41 @@ describe('RecordEditorComponent', () => {
     expect(added?.values).toEqual({ '2026-12-14': '5' });
   });
 
-  it('cria um registro do zero só com o título', async () => {
+  it('salva as faixas válidas do card livre e descarta as incompletas', async () => {
     const layout = await source.load('p1');
 
     await open({ groupId: layout.groups[1].id });
-    await type('.editor__input', 0, 'Diurese');
-    await type('.editor__input', 1, 'mL');
+    await type('.editor__input', 0, 'Pressão arterial');
+    const add = el().querySelector('.ranges__add') as HTMLButtonElement;
+
+    add.click();
+    await flush();
+    add.click();
+    await flush();
+    await type('[aria-label="Nome do status"]', 0, 'Normal');
+    await type('[aria-label="Valor inicial da faixa"]', 0, '90');
+    await type('[aria-label="Valor final da faixa"]', 0, '139');
+    await type('[aria-label="Nome do status"]', 1, 'Sem limites');
     controller.run('save');
     await flush();
 
     const added = (await source.load('p1')).groups[1].records.at(-1);
 
-    expect(added).toEqual(jasmine.objectContaining({ title: 'Diurese', typeId: 'free', unit: 'mL' }));
+    expect(added?.ranges).toEqual([{ from: 90, label: 'Normal', to: 139, tone: 'alert' }]);
+  });
+
+  it('cria um registro do zero só com o título', async () => {
+    const layout = await source.load('p1');
+
+    await open({ groupId: layout.groups[1].id });
+    await type('.editor__input', 0, 'Pressão arterial');
+    await type('.editor__input', 1, 'mmHg');
+    controller.run('save');
+    await flush();
+
+    const added = (await source.load('p1')).groups[1].records.at(-1);
+
+    expect(added).toEqual(jasmine.objectContaining({ title: 'Pressão arterial', typeId: 'free', unit: 'mmHg' }));
     expect(saved).toBe(1);
   });
 
@@ -159,6 +182,96 @@ describe('RecordEditorComponent', () => {
 
     expect(el().querySelectorAll('.editor__input').length).toBe(3);
     expect(saved).toBe(0);
+  });
+
+  describe('card com nome já existente no catálogo (RN-010)', () => {
+    const actionIds = (): string[] =>
+      controller
+        .active()
+        ?.actions()
+        .map(a => a.id) ?? [];
+
+    const clickSuggestion = async (index: number): Promise<void> => {
+      (el().querySelectorAll('.editor__suggestion button')[index] as HTMLButtonElement).click();
+      await flush();
+    };
+
+    it('sugere o tipo pelo nome digitado, sem acento nem maiúscula', async () => {
+      const layout = await source.load('p1');
+
+      await open({ groupId: layout.groups[1].id });
+      await type('.editor__input', 0, 'glicêmia');
+
+      expect(el().querySelector('.editor__suggestion')?.textContent).toContain('Glicemia capilar');
+      // Um único CTA primário por etapa: fora do card só há cancelar, sem salvar nem valor.
+      expect(actionIds()).toEqual(['cancel']);
+      expect(el().textContent).not.toContain('Valor de hoje');
+      expect(el().querySelectorAll('.editor__suggestion button').length).toBe(2);
+    });
+
+    it('cancelar na sugestão fecha o painel', async () => {
+      const layout = await source.load('p1');
+
+      await open({ groupId: layout.groups[1].id });
+      await type('.editor__input', 0, 'Glicemia');
+      controller.run('cancel');
+
+      expect(saved).toBe(1);
+    });
+
+    it('ao confirmar, cria o card do catálogo com unidade e faixas prontas e o valor informado', async () => {
+      const layout = await source.load('p1');
+
+      await open({ groupId: layout.groups[1].id });
+      await type('.editor__input', 0, 'Glicemia');
+      await clickSuggestion(0);
+
+      expect(el().querySelector('.editor__suggestion')).toBeNull();
+      expect(actionIds()).toEqual(['save']);
+      await type('.editor__input', 0, '142');
+      controller.run('save');
+      await flush();
+
+      const added = (await source.load('p1')).groups[1].records.at(-1);
+
+      expect(added).toEqual(
+        jasmine.objectContaining({
+          title: 'Glicemia capilar',
+          typeId: 'glycemia',
+          unit: 'mg/dL',
+          values: { '2026-12-14': '142' },
+        }),
+      );
+
+      expect(added?.ranges.length).toBeGreaterThan(0);
+    });
+
+    it('ao recusar, o card nasce livre com o nome digitado; mudar o nome volta a sugerir', async () => {
+      const layout = await source.load('p1');
+
+      await open({ groupId: layout.groups[1].id });
+      await type('.editor__input', 0, 'Glicemia');
+      await clickSuggestion(1);
+
+      expect(el().querySelector('.editor__suggestion')).toBeNull();
+      expect(actionIds()).toEqual(['save']);
+      controller.run('save');
+      await flush();
+
+      expect((await source.load('p1')).groups[1].records.at(-1)).toEqual(
+        jasmine.objectContaining({ title: 'Glicemia', typeId: 'free' }),
+      );
+    });
+
+    it('não sugere com nome sem correspondência', async () => {
+      const layout = await source.load('p1');
+
+      await open({ groupId: layout.groups[1].id });
+      await type('.editor__input', 0, 'Pressão arterial');
+
+      expect(el().querySelector('.editor__suggestion')).toBeNull();
+      expect(actionIds()).toEqual(['save']);
+    });
   });
 });
 

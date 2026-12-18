@@ -77,6 +77,13 @@ describe('PatientMessageApiService', () => {
     await second;
 
     expect((await service.list('7')).length).toBe(2);
+
+    const typed = service.send({ ...base, category: 'FARMACIA' });
+    const req3 = http.expectOne(r => r.url.endsWith('/mensagens'));
+
+    expect(req3.request.body.categoria).toBe('FARMACIA');
+    req3.flush(CREATED);
+    await typed;
   });
 
   it('id de paciente que não é número não chega à API', async () => {

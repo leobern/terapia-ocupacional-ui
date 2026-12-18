@@ -183,4 +183,44 @@ describe('CardPatientsComponent', () => {
       expect(fixture.nativeElement.querySelector('.card-patients__cta').tabIndex).toBe(0);
     });
   });
+
+  it('a linha de situações mostra só o que tem paciente e some sem nenhum', async () => {
+    await createWith({});
+    const text = (): string =>
+      fixture.nativeElement.querySelector('[data-testid="card-situations"]')?.textContent?.trim() ?? '';
+
+    expect(text()).toBe('');
+    fixture.componentRef.setInput('situations', { adjusting: 3, awaitingStart: 1, onTarget: 0 });
+    fixture.detectChanges();
+
+    expect(text()).toBe('3 em ajuste · 1 aguardando início');
+    fixture.componentRef.setInput('situations', { adjusting: 0, awaitingStart: 0, onTarget: 2 });
+    fixture.detectChanges();
+
+    expect(text()).toBe('2 em meta');
+    fixture.componentRef.setInput('situations', { adjusting: 0, awaitingStart: 0, onTarget: 0 });
+    fixture.detectChanges();
+
+    expect(text()).toBe('');
+  });
+
+  it('contador "a lançar" aparece só com pendência e abre a lista sem disparar o clique do card', async () => {
+    await createWith({});
+    const cardClicks = jasmine.createSpy('cardClicks');
+    const launchClicks = jasmine.createSpy('launchClicks');
+    const button = (): HTMLButtonElement | null => fixture.nativeElement.querySelector('[data-testid="card-launch"]');
+
+    fixture.componentInstance.cardClick.subscribe(cardClicks);
+    fixture.componentInstance.launchClick.subscribe(launchClicks);
+
+    expect(button()).toBeNull();
+    fixture.componentRef.setInput('toLaunch', 3);
+    fixture.detectChanges();
+
+    expect(button()?.textContent?.trim()).toBe('3 a lançar');
+    button()?.click();
+
+    expect(launchClicks).toHaveBeenCalledTimes(1);
+    expect(cardClicks).not.toHaveBeenCalled();
+  });
 });

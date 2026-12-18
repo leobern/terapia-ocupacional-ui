@@ -1,4 +1,6 @@
 import { Location } from '@angular/common';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -429,6 +431,7 @@ describe('PatientHubComponent', () => {
       expect(form?.title).toBe('Nova mensagem');
       expect(form?.fields.map(field => [field.id, field.kind, field.required])).toEqual([
         ['recipients', 'mention', true],
+        ['category', 'select', false],
         ['message', 'text', true],
       ]);
     });
@@ -544,6 +547,40 @@ describe('PatientHubComponent', () => {
       expect(assistant.activeAction()?.editor?.title).toBe('Prescrição');
     });
 
+    it('marcar como lançado na revisão em sequência fecha o painel e vai ao próximo paciente', async () => {
+      TestBed.resetTestingModule();
+      const go = spyOn(Router.prototype, 'navigate').and.resolveTo(true);
+      const f = await setup(new FakeSource(), 'p1', undefined, undefined, { fila: 'p1,p2' });
+      const assistant = TestBed.inject(AiAssistantService);
+
+      TestBed.inject(ScreenActionsService)
+        .actions()
+        .find(a => a.id === 'adjust-prescription')
+        ?.navigate?.();
+      f.detectChanges();
+      const inputs = assistant.activeAction()?.editor?.inputs as { launched: () => void };
+
+      inputs.launched();
+
+      expect(go).toHaveBeenCalledWith(['/patients', 'p2'], { queryParams: { fila: 'p1,p2' } });
+    });
+
+    it('marcar como lançado fora da revisão em sequência não navega', async () => {
+      TestBed.resetTestingModule();
+      const go = spyOn(Router.prototype, 'navigate').and.resolveTo(true);
+      const f = await setup(new FakeSource());
+      const assistant = TestBed.inject(AiAssistantService);
+
+      TestBed.inject(ScreenActionsService)
+        .actions()
+        .find(a => a.id === 'adjust-prescription')
+        ?.navigate?.();
+      f.detectChanges();
+      (assistant.activeAction()?.editor?.inputs as { launched: () => void }).launched();
+
+      expect(go).not.toHaveBeenCalled();
+    });
+
     it('Organizar tela alterna o modo pelo atalho e pelo botão do cabeçalho', async () => {
       const f = await setup(new FakeSource());
       const find = (): ScreenAction | undefined =>
@@ -586,6 +623,27 @@ describe('PatientHubComponent', () => {
 
       expect(assistant.activeAction()?.id).toBe('dynamic-record-value');
       expect(assistant.activeAction()?.editor?.title).toBe('Peso');
+      (assistant.activeAction()?.editor?.inputs as { saved: () => void }).saved();
+    });
+
+    it('o toque num card com entradas abre o detalhe no painel lateral e o registro recarrega a área', async () => {
+      const f = await setup(new FakeSource());
+      const assistant = TestBed.inject(AiAssistantService);
+      const area = f.debugElement.query(By.directive(DynamicAreaComponent)).componentInstance as DynamicAreaComponent;
+      const record = {
+        id: 'r-glic',
+        ranges: [],
+        size: 25,
+        title: 'Glicemia capilar',
+        typeId: 'glycemia',
+        unit: 'mg/dL',
+        values: {},
+      } as const;
+
+      area.detailOpened.emit(record);
+
+      expect(assistant.activeAction()?.id).toBe('dynamic-record-detail');
+      expect(assistant.activeAction()?.editor?.title).toBe('Glicemia capilar');
       (assistant.activeAction()?.editor?.inputs as { saved: () => void }).saved();
     });
 
@@ -972,6 +1030,53 @@ describe('PatientHubComponent', () => {
       expect(text(f)).not.toContain('Equipe responsável');
     });
 
+    it('médico assume o paciente sem médico: POST e o responsável passa a ser ele', async () => {
+      TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+      const source = new FakeSource();
+
+      source.profile = { ...PROFILE, responsibleDoctor: null };
+      const f = await setup(source);
+      const http = TestBed.inject(HttpTestingController);
+      const button = (): HTMLElement | undefined =>
+        Array.from<HTMLElement>(f.nativeElement.querySelectorAll('button')).find(b =>
+          b.textContent.includes('Assumir paciente'),
+        );
+
+      button()?.click();
+      http.expectOne(r => r.method === 'POST' && r.url.endsWith('/pacientes/p1/medico-responsavel/assumir')).flush({});
+      await f.whenStable();
+      f.detectChanges();
+
+      expect(button()).toBeUndefined();
+      expect(text(f)).toContain('Michelle');
+    });
+
+    it('falha ao assumir mantém o botão; quem não é médico ou já tem médico não o vê', async () => {
+      TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+      const source = new FakeSource();
+
+      source.profile = { ...PROFILE, responsibleDoctor: null };
+      const f = await setup(source);
+      const http = TestBed.inject(HttpTestingController);
+
+      Array.from<HTMLElement>(f.nativeElement.querySelectorAll('button'))
+        .find(b => b.textContent.includes('Assumir paciente'))
+        ?.click();
+      http.expectOne(() => true).error(new ProgressEvent('x'));
+      await f.whenStable();
+      f.detectChanges();
+
+      expect(text(f)).toContain('Assumir paciente');
+      TestBed.resetTestingModule();
+      const other = await setup(new FakeSource());
+
+      expect(text(other)).not.toContain('Assumir paciente');
+      TestBed.resetTestingModule();
+      const nurse = await setup(source, 'p1', undefined, 'other');
+
+      expect(text(nurse)).not.toContain('Assumir paciente');
+    });
+
     it('depois de salvar, o card mostra o novo diagnóstico e libera a próxima etapa', async () => {
       const source = new FakeSource();
 
@@ -1061,6 +1166,45 @@ describe('PatientHubComponent', () => {
 
       expect(card.classList).not.toContain('hub__identity--stuck');
       expect(back().getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('revisão em sequência: mostra "Paciente 2 de 3", vai ao próximo e conclui no último', async () => {
+      TestBed.resetTestingModule();
+      const navigate = spyOn(Router.prototype, 'navigate').and.resolveTo(true);
+      const g = await setup(new FakeSource(), 'p2', undefined, undefined, { fila: 'p1,p2,p3' });
+      const bar = (): HTMLElement | null => g.nativeElement.querySelector('[data-testid="hub-queue"]');
+      const press = (label: string): void =>
+        Array.from(bar()?.querySelectorAll('button') ?? [])
+          .find(b => b.textContent.includes(label))
+          ?.click();
+
+      expect(bar()?.textContent).toContain('Paciente 2 de 3');
+      press('Próximo paciente');
+
+      expect(navigate).toHaveBeenCalledWith(['/patients', 'p3'], { queryParams: { fila: 'p1,p2,p3' } });
+      press('Sair da revisão');
+
+      expect(navigate).toHaveBeenCalledWith(['/patients']);
+    });
+
+    it('revisão em sequência: no último a ação é concluir e volta à lista', async () => {
+      TestBed.resetTestingModule();
+      const navigate = spyOn(Router.prototype, 'navigate').and.resolveTo(true);
+      const g = await setup(new FakeSource(), 'p3', undefined, undefined, { fila: 'p1,p2,p3' });
+      const bar = g.nativeElement.querySelector('[data-testid="hub-queue"]') as HTMLElement;
+
+      expect(bar.textContent).toContain('Concluir revisão');
+      expect(bar.textContent).not.toContain('Sair da revisão');
+      bar.querySelector('button')?.click();
+
+      expect(navigate).toHaveBeenCalledWith(['/patients']);
+    });
+
+    it('sem fila (ou paciente fora dela) não mostra a revisão', async () => {
+      TestBed.resetTestingModule();
+      const g = await setup(new FakeSource(), 'p9', undefined, undefined, { fila: 'p1,p2' });
+
+      expect(g.nativeElement.querySelector('[data-testid="hub-queue"]')).toBeNull();
     });
 
     it('chegando do cadastro do paciente (?avaliar=1) limpa o parâmetro uma vez', async () => {

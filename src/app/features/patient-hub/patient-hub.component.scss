@@ -514,3 +514,24 @@ $hub-three-columns: 1100px;
     color: tokens.c(content-1);
   }
 }
+
+.hub__queue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: tokens.$space-16;
+  padding: 0 tokens.$space-16;
+}
+
+.hub__queue-count {
+  @include typography.label-lg;
+
+  color: tokens.c(content-1);
+}
+
+.hub__queue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: tokens.$space-16;
+}

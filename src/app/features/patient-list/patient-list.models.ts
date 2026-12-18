@@ -1,3 +1,4 @@
+import { type AttentionLevel, type PatientSituation } from '../../shared/clinical-rules/clinical-rules';
 import { ReviewCadence } from '../patient-hub/plan/review-cadence';
 
 /** Tipo de terapia nutricional exibido em texto no card (FR-003). */
@@ -51,6 +52,11 @@ export interface CensusPatient {
 
   /** A reavaliação da data selecionada já foi concluída. Ausente = ainda aberta. */
   readonly reassessmentDone?: boolean;
+
+  /** Id do usuário do médico responsável (base do filtro "Meus"); ausente ou nulo = sem médico com conta. */
+  readonly responsibleUserId?: number | null;
+  /** Nome do médico responsável; ausente ou nulo = sem médico. */
+  readonly responsibleName?: string | null;
 }
 
 /** Projeção somente leitura "paciente em visão de card" (FR-003). */
@@ -74,4 +80,10 @@ export interface PatientCard {
   readonly finished: boolean;
   /** FT-004-6: a data cai na cadência de revisão do Plano e a reavaliação ainda está aberta. */
   readonly reassessmentDue: boolean;
+  /** Situação da jornada clínica (Aguardando início, Em ajuste, Em meta), pela prescrição e pelo % da meta. */
+  readonly situation: PatientSituation;
+  readonly responsibleUserId?: number | null;
+  readonly responsibleName?: string | null;
+  /** D4 em diante com a meta baixa: "merece atenção"; D7: ação obrigatória. */
+  readonly attention: AttentionLevel;
 }

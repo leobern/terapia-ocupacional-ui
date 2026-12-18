@@ -1,5 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { ClinicalParamsService } from '../../../shared/clinical-rules/clinical-params.service';
+import { DEFAULT_CLINICAL_PARAMS } from '../../../shared/clinical-rules/clinical-rules';
+import { LaunchService } from '../../../shared/launch/launch.service';
 import { AiAssistantService } from '../../../shared/services/ai-assistant.service';
 import { AssistantEditorController } from '../../../shared/services/assistant-editor-controller.service';
 import { ConnectivityService } from '../../../shared/services/connectivity.service';
@@ -7,9 +10,12 @@ import { dropdownOptions, pickDropdown } from '../../../shared/testing/dropdown'
 import { NOW, ProfessionalProfileReader } from '../../home/professional-profile';
 import { Formula } from '../../pharmacy/formulas.models';
 import { FormulasApi } from '../../pharmacy/formulas-api';
+import { DynamicLayoutSource } from '../dynamic-area/dynamic-layout-source';
+import { ProvisionalDynamicLayoutSource } from '../dynamic-area/provisional-dynamic-layout-source';
 import { NutritionTargetsReader } from '../plan/nutrition-targets-reader';
 import { Prescription, PrescriptionSaveRequest } from './prescription.models';
 import {
+  isoOfBrDate,
   NO_LAST_PRESCRIPTION_HINT,
   PRESCRIPTION_LOAD_FAILED_HINT,
   PRESCRIPTION_OFFLINE_HINT,
@@ -83,6 +89,7 @@ describe('PrescriptionEditorComponent', () => {
   let fixture: ComponentFixture<PrescriptionEditorComponent>;
   let source: FakeSource;
   let saved: jasmine.Spy;
+  let launchedCallback: jasmine.Spy;
   let catalogFails: boolean;
   let hasTargets: boolean;
   const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -122,6 +129,7 @@ describe('PrescriptionEditorComponent', () => {
   beforeEach(async () => {
     source = new FakeSource();
     saved = jasmine.createSpy('saved');
+    launchedCallback = jasmine.createSpy('launchedCallback');
     catalogFails = false;
     hasTargets = true;
     TestBed.configureTestingModule({
@@ -142,6 +150,7 @@ describe('PrescriptionEditorComponent', () => {
           },
         },
         { provide: NOW, useValue: (): Date => new Date(2026, 4, 28, 12, 0) },
+        { provide: DynamicLayoutSource, useExisting: ProvisionalDynamicLayoutSource },
         {
           provide: ProfessionalProfileReader,
           useValue: { read: (): { name: string; role: string } => ({ name: 'Michelle', role: 'doctor' }) },
@@ -156,6 +165,7 @@ describe('PrescriptionEditorComponent', () => {
     fixture.componentRef.setInput('patientId', 'p1');
     fixture.componentRef.setInput('hospitalId', 1);
     fixture.componentRef.setInput('saved', saved);
+    fixture.componentRef.setInput('launched', launchedCallback);
     await settle();
   };
 
@@ -166,10 +176,10 @@ describe('PrescriptionEditorComponent', () => {
     expect(text()).toContain('Volume diário');
     expect(text()).toContain('Modalidade contínua: 24 h de administração.');
     // O atalho verde de salvar só aparece com algum campo preenchido.
-    expect(actionIds()).toEqual(['last']);
+    expect(actionIds()).toEqual(['last', 'rate-10m', 'rate+10', 'rate+20', 'copy']);
     await fill('rx-volume', '1200');
 
-    expect(actionIds()).toEqual(['last', 'save']);
+    expect(actionIds()).toEqual(['last', 'rate-10m', 'rate+10', 'rate+20', 'copy', 'save']);
   });
 
   it('calcula o aporte ao preencher e salva a prescrição, fechando o painel', async () => {
@@ -199,13 +209,13 @@ describe('PrescriptionEditorComponent', () => {
     await create();
     await fill('rx-modality', 'Intermitente', 'change');
 
-    expect(actionIds()).toEqual(['last', 'pause']);
+    expect(actionIds()).toEqual(['last', 'rate-10m', 'rate+10', 'rate+20', 'pause', 'copy']);
     await run('pause');
     await fill('rx-pause-0', '20:00');
 
     expect((root().querySelector('#rx-pause-0') as HTMLInputElement).value).toBe('20:00');
     await run('pause');
-    (root().querySelector('app-field-card app-button button') as HTMLButtonElement).click();
+    (root().querySelector('app-field-card:not(:has(.rx__stepper)) app-button button') as HTMLButtonElement).click();
     await settle();
 
     expect(root().querySelectorAll('[id^="rx-pause-"]').length).toBe(1);
@@ -296,5 +306,208 @@ describe('PrescriptionEditorComponent', () => {
 
     expect(text()).toContain('Modalidade contínua: 24 h de administração.');
     expect((root().querySelector('#rx-formula') as HTMLSelectElement).value).toBe('');
+  });
+
+  describe('vazão e conduta do dia', () => {
+    const click = async (selector: string, index = 0): Promise<void> => {
+      (root().querySelectorAll(selector)[index] as HTMLElement).click();
+      await settle();
+    };
+    const press = async (index: number): Promise<void> => {
+      const button = root().querySelectorAll('.rx__stepper app-button')[index] as HTMLElement;
+
+      button.dispatchEvent(new Event('pointerdown'));
+      button.dispatchEvent(new Event('pointerup'));
+      await settle();
+    };
+
+    beforeEach(() => localStorage.clear());
+
+    afterEach(() => localStorage.clear());
+
+    it('atalhos de vazão somam mL/h ao volume diário e nunca ficam abaixo de zero', async () => {
+      await create();
+      await fillValid();
+
+      expect(root().querySelector('[data-testid="rx-rate"]')?.textContent).toContain('50');
+      await run('rate+10');
+
+      expect(root().querySelector('[data-testid="rx-rate"]')?.textContent).toContain('60');
+      await run('rate+20');
+      await run('rate-10m');
+
+      expect(root().querySelector('[data-testid="rx-rate"]')?.textContent).toContain('70');
+      await fill('rx-volume', '120');
+      await run('rate-10m');
+      await run('rate-10m');
+
+      expect((root().querySelector('#rx-volume') as HTMLInputElement).value).toBe('');
+    });
+
+    it('botões − e + andam de 5 em 5 mL/h e segurar repete e acelera', async () => {
+      await create();
+      await fillValid();
+      await press(1);
+
+      expect(root().querySelector('[data-testid="rx-rate"]')?.textContent).toContain('55');
+      await press(0);
+      await press(0);
+
+      expect(root().querySelector('[data-testid="rx-rate"]')?.textContent).toContain('45');
+      const plus = root().querySelectorAll('.rx__stepper app-button')[1] as HTMLElement;
+
+      plus.dispatchEvent(new Event('pointerdown'));
+      await new Promise(resolve => setTimeout(resolve, 1300));
+      plus.dispatchEvent(new Event('pointerleave'));
+      await settle();
+
+      expect(
+        Number(root().querySelector('[data-testid="rx-rate"]')?.textContent?.replace(/\D+/gu, '')),
+      ).toBeGreaterThan(60);
+    });
+
+    it('mostra o efeito ao vivo contra a prescrição vigente', async () => {
+      source.stored = [{ ...LAST, modality: 'continuous', pauseTimes: [], volumeMl: 1200 }];
+      await create();
+      await fillValid();
+      await fill('rx-volume', '1800');
+
+      expect(root().querySelector('[data-testid="rx-effect"]')?.textContent).toContain('% → ');
+    });
+
+    it('"Manter" sozinho grava a conduta com quem e quando e fecha, sem mexer na prescrição', async () => {
+      await create();
+      await click('.rx__chip', 0);
+
+      expect(actionIds()).toContain('save');
+      await run('save');
+
+      expect(source.saves).toEqual([]);
+      expect(saved).toHaveBeenCalledWith();
+      const entries = await TestBed.inject(ProvisionalDynamicLayoutSource).entries('p1', 'conduct:NE');
+
+      expect(entries[0]).toEqual(
+        jasmine.objectContaining({ fields: { action: 'keep' }, author: 'Dra. Mariana Albuquerque Rezende' }),
+      );
+    });
+
+    it('salvar entra na fila de lançar; "Manter" sozinho só fica de fora se o gestor dispensar', async () => {
+      const launch = TestBed.inject(LaunchService);
+      const mark = spyOn(launch, 'markToLaunch').and.resolveTo();
+
+      await create();
+      await fillValid();
+      await run('save');
+
+      expect(mark).toHaveBeenCalledWith('p1', 'NE', jasmine.any(Date));
+      mark.calls.reset();
+      spyOn(TestBed.inject(ClinicalParamsService), 'forHospital').and.resolveTo({
+        ...DEFAULT_CLINICAL_PARAMS,
+        keptNoLaunch: 1,
+      });
+      await create();
+      await click('.rx__chip', 0);
+      await run('save');
+      await fixture.whenStable();
+
+      expect(mark).not.toHaveBeenCalled();
+    });
+
+    it('copiar leva o texto consolidado e marcar como lançado sai da fila', async () => {
+      const written: string[] = [];
+
+      spyOn(navigator.clipboard, 'writeText').and.callFake(t => (written.push(t), Promise.resolve()));
+      await create();
+      await run('copy');
+
+      expect(text()).toContain('Ainda não há prescrição para copiar');
+      await fillValid();
+      await run('copy');
+
+      expect(written[0]).toContain('Nutrição enteral');
+      expect(text()).toContain('Texto copiado');
+      expect(actionIds()).not.toContain('launched');
+      const launch = TestBed.inject(LaunchService);
+
+      launch.states.set(new Map([['p1:NE', 'to-launch' as const]]));
+      fixture.detectChanges();
+
+      expect(actionIds()).toContain('launched');
+      const mark = spyOn(launch, 'markLaunched').and.resolveTo();
+
+      await run('launched');
+
+      expect(mark).toHaveBeenCalledWith('p1', 'NE', jasmine.any(Date));
+      expect(text()).toContain('Marcado como lançado');
+      expect(launchedCallback).toHaveBeenCalledTimes(1);
+    });
+
+    it('falha ao copiar avisa em texto', async () => {
+      spyOn(navigator.clipboard, 'writeText').and.rejectWith(new Error('negado'));
+      await create();
+      await fillValid();
+      await run('copy');
+
+      expect(text()).toContain('Não foi possível copiar');
+    });
+
+    it('reduzir exige o motivo; com motivo grava junto com a prescrição', async () => {
+      await create();
+      await fillValid();
+      await click('.rx__chip', 2);
+      await run('save');
+
+      expect(text()).toContain('Informe o motivo');
+      expect(source.saves).toEqual([]);
+      await fill('rx-reason', 'diarreia');
+      await run('save');
+
+      expect(source.saves.length).toBe(1);
+      const [entry] = await TestBed.inject(ProvisionalDynamicLayoutSource).entries('p1', 'conduct:NE');
+
+      expect(entry.fields).toEqual({ action: 'reduce', reason: 'diarreia' });
+    });
+
+    it('"Não iniciou" pede motivo e aceita o início previsto; data inválida é recusada', async () => {
+      await create();
+      await click('.rx__chip', 5);
+      await fill('rx-reason', 'aguardando fórmula');
+      await fill('rx-start-date', '31/02/2026');
+      await run('save');
+
+      expect(text()).toContain('Informe o início previsto');
+      await fill('rx-start-date', '20/12/2026');
+      await run('save');
+      const [entry] = await TestBed.inject(ProvisionalDynamicLayoutSource).entries('p1', 'conduct:NE');
+
+      expect(entry.fields).toEqual({ action: 'not-started', reason: 'aguardando fórmula', startDate: '2026-12-20' });
+    });
+
+    it('escolher a mesma conduta de novo a desmarca e a última conduta aparece ao reabrir', async () => {
+      await TestBed.inject(ProvisionalDynamicLayoutSource).addEntry('p1', 'conduct:NE', {
+        day: '2026-05-27',
+        fields: { action: 'keep' },
+        note: null,
+        time: '09:40',
+      });
+      await create();
+
+      expect(root().querySelector('[data-testid="rx-last-conduct"]')?.textContent).toContain(
+        'Manter · Mariana · 27/05 09:40',
+      );
+      await click('.rx__chip', 1);
+      await click('.rx__chip', 1);
+
+      expect(root().querySelector('.rx__chip--on')).toBeNull();
+    });
+  });
+});
+
+describe('isoOfBrDate', () => {
+  it('converte, aceita vazio e recusa o inexistente', () => {
+    expect(isoOfBrDate('20/12/2026')).toBe('2026-12-20');
+    expect(isoOfBrDate(' ')).toBe('');
+    expect(isoOfBrDate('31/02/2026')).toBeNull();
+    expect(isoOfBrDate('2026-12-20')).toBeNull();
   });
 });

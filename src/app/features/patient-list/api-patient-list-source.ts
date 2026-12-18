@@ -23,6 +23,9 @@ export interface CensoPacienteDto {
   readonly adequacy?: { readonly caloric?: number | null; readonly protein?: number | null } | null;
   /** Via do plano nutricional vigente (VO, NE, NP ou MISTA); nula sem plano. */
   readonly therapy?: TherapyType | null;
+  /** Médico responsável: id do usuário (quando tem conta) e nome; nulos = sem médico. */
+  readonly responsibleUserId?: number | null;
+  readonly responsibleName?: string | null;
 }
 
 interface CensoHospitalDto {
@@ -62,6 +65,8 @@ export function toCensusPatient(dto: CensoPacienteDto, hospitalId: number, provi
     hospitalId,
     id: String(dto.id),
     name: patientDisplayName(dto.fullName, bed),
+    responsibleName: dto.responsibleName ?? null,
+    responsibleUserId: dto.responsibleUserId ?? null,
     therapyStartDate: dto.nutritionalTherapyStartDate ?? null,
     ...(dto.therapy ? { therapy: dto.therapy } : {}),
     ...(dto.adequacy

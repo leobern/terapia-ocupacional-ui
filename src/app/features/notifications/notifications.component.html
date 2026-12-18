@@ -132,7 +132,7 @@
     [authorName]="cardName(notification)"
     [authorSpecialty]="cardSubtitle(notification)"
     [authorPhotoUrl]="notification.author?.photoUrl ?? null"
-    [kindLabel]="kindLabel(notification.type)"
+    [kindLabel]="kindLabel(notification)"
     [overdue]="notification.overdue === true"
     [readOnly]="isTask(notification)"
     [unread]="!notification.read"
