@@ -62,7 +62,7 @@ describe('DynamicAreaComponent', () => {
 
     expect(el().querySelectorAll('.tile--add').length).toBe(4);
     expect(el().textContent).toContain('4 grupos');
-    expect(el().textContent).toContain('Sem dado');
+    expect(el().textContent).toContain('Ainda não registrado');
   });
 
   it('clicar e segurar num tile liga o Organizar tela, sem abrir o registro', async () => {

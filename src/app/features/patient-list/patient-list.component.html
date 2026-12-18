@@ -356,22 +356,20 @@
               </span>
             }
             @case ('age') {
-              <span class="patient-list__line">{{
-                patient.age === null ? 'Não informado' : patient.age + ' anos'
-              }}</span>
+              @if (patient.age !== null) {
+                <span class="patient-list__line">{{ patient.age }} anos</span>
+              }
             }
             @case ('birth') {
-              <span class="patient-list__line">{{
-                patient.birthDate === null
-                  ? 'Não informado'
-                  : birthLabel(patient.birthDate)
-              }}</span>
+              @if (patient.birthDate !== null) {
+                <span class="patient-list__line">{{
+                  birthLabel(patient.birthDate)
+                }}</span>
+              }
             }
             @case ('therapy') {
               @if (patient.therapy !== null) {
                 <app-therapy-tag [label]="therapyLabel(patient.therapy)" />
-              } @else {
-                <span>NA</span>
               }
             }
             @case ('caloric') {
@@ -389,7 +387,7 @@
                     ></span>
                   </span>
                 }
-                {{ goalLabel(patient.adequacy?.caloric ?? null) || '-' }}
+                {{ goalLabel(patient.adequacy?.caloric ?? null) }}
               </span>
             }
             @case ('protein') {
@@ -407,7 +405,7 @@
                     ></span>
                   </span>
                 }
-                {{ goalLabel(patient.adequacy?.protein ?? null) || '-' }}
+                {{ goalLabel(patient.adequacy?.protein ?? null) }}
               </span>
             }
             @case ('location') {
@@ -432,8 +430,6 @@
                 track tag.label
               ) {
                 <app-therapy-tag [tone]="tag.tone" [label]="tag.label" />
-              } @empty {
-                <span>NA</span>
               }
             }
           }
