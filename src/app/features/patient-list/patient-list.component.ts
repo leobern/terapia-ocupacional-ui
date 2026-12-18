@@ -748,7 +748,7 @@ export class PatientListComponent implements OnInit {
     this.turnError.set(null);
     try {
       await this.shift.savePatients([...this.picked()]);
-      await this.leaveTurn();
+      await this.startReview();
     } catch {
       this.turnError.set(
         'Algum paciente já está em atendimento por outro profissional do seu perfil. Atualize e escolha de novo.',
@@ -828,5 +828,19 @@ export class PatientListComponent implements OnInit {
     if (from !== null && event.changedTouches[0].clientY - from > PULL_THRESHOLD) {
       void this.refresh();
     }
+  }
+
+  /** Atendimento paciente por paciente: abre o primeiro da fila (na ordem da tela); sem escolhidos, volta à lista. */
+  private async startReview(): Promise<void> {
+    const ids = this.sorted()
+      .map(p => p.id)
+      .filter(id => this.picked().has(id));
+
+    if (ids.length === 0) {
+      await this.leaveTurn();
+
+      return;
+    }
+    await this.router.navigate(['/patients', ids[0]], { queryParams: { fila: ids.join(',') } });
   }
 }

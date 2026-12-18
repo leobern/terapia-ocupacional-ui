@@ -1084,6 +1084,45 @@ describe('PatientHubComponent', () => {
       expect(back().getAttribute('aria-hidden')).toBe('true');
     });
 
+    it('revisão em sequência: mostra "Paciente 2 de 3", vai ao próximo e conclui no último', async () => {
+      TestBed.resetTestingModule();
+      const navigate = spyOn(Router.prototype, 'navigate').and.resolveTo(true);
+      const g = await setup(new FakeSource(), 'p2', undefined, undefined, { fila: 'p1,p2,p3' });
+      const bar = (): HTMLElement | null => g.nativeElement.querySelector('[data-testid="hub-queue"]');
+      const press = (label: string): void =>
+        Array.from(bar()?.querySelectorAll('button') ?? [])
+          .find(b => b.textContent.includes(label))
+          ?.click();
+
+      expect(bar()?.textContent).toContain('Paciente 2 de 3');
+      press('Próximo paciente');
+
+      expect(navigate).toHaveBeenCalledWith(['/patients', 'p3'], { queryParams: { fila: 'p1,p2,p3' } });
+      press('Sair da revisão');
+
+      expect(navigate).toHaveBeenCalledWith(['/patients']);
+    });
+
+    it('revisão em sequência: no último a ação é concluir e volta à lista', async () => {
+      TestBed.resetTestingModule();
+      const navigate = spyOn(Router.prototype, 'navigate').and.resolveTo(true);
+      const g = await setup(new FakeSource(), 'p3', undefined, undefined, { fila: 'p1,p2,p3' });
+      const bar = g.nativeElement.querySelector('[data-testid="hub-queue"]') as HTMLElement;
+
+      expect(bar.textContent).toContain('Concluir revisão');
+      expect(bar.textContent).not.toContain('Sair da revisão');
+      bar.querySelector('button')?.click();
+
+      expect(navigate).toHaveBeenCalledWith(['/patients']);
+    });
+
+    it('sem fila (ou paciente fora dela) não mostra a revisão', async () => {
+      TestBed.resetTestingModule();
+      const g = await setup(new FakeSource(), 'p9', undefined, undefined, { fila: 'p1,p2' });
+
+      expect(g.nativeElement.querySelector('[data-testid="hub-queue"]')).toBeNull();
+    });
+
     it('chegando do cadastro do paciente (?avaliar=1) limpa o parâmetro uma vez', async () => {
       TestBed.resetTestingModule();
       const navigate = spyOn(Router.prototype, 'navigate').and.resolveTo(true);

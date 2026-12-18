@@ -278,6 +278,14 @@ export class PatientHubComponent implements OnInit {
 
   /** % de adequação do dia (cálculo único, FT-004-7); `null` até a primeira leitura. */
   protected readonly adequacy = signal<DailyAdequacy | null>(null);
+  /** Revisão em sequência (`?fila=id1,id2&pos=0`): os pacientes que o profissional vai atender, um por vez. */
+  protected readonly queue = computed(() => {
+    const ids = (this.route.snapshot?.queryParamMap?.get('fila') ?? '').split(',').filter(id => id !== '');
+    const at = ids.indexOf(this.patientId() ?? '');
+
+    return ids.length === 0 || at < 0 ? null : { at, ids, next: (ids[at + 1] as string | undefined) ?? null };
+  });
+
   private readonly identity = viewChild<ElementRef<HTMLElement>>('identity');
   private readonly screenActions = inject(ScreenActionsService);
   private readonly moveBed = inject(MoveBedAction);
@@ -460,6 +468,23 @@ export class PatientHubComponent implements OnInit {
   /** Tipo do erro de tela: sem rede quando o navegador está offline; senão erro ao carregar. */
   protected errorKind(): StateKind {
     return stateKindOfError(null);
+  }
+
+  /** Vai ao próximo paciente da fila; no último, encerra a revisão e volta à lista. */
+  protected async nextInQueue(): Promise<void> {
+    const queue = this.queue();
+
+    if (queue === null || queue.next === null) {
+      await this.router.navigate(['/patients']);
+
+      return;
+    }
+    await this.router.navigate(['/patients', queue.next], { queryParams: { fila: queue.ids.join(',') } });
+  }
+
+  /** Sai da revisão em sequência sem percorrer o resto da fila. */
+  protected leaveQueue(): Promise<boolean> {
+    return this.router.navigate(['/patients']);
   }
 
   protected back(): void {

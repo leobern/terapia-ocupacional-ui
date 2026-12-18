@@ -951,6 +951,15 @@ describe('PatientListComponent', () => {
       await flush();
 
       expect((await shifts().listActive(1))[0].patientIds).toEqual(['p0', 'p2']);
+      expect(router.navigate).toHaveBeenCalledWith(['/patients', 'p0'], { queryParams: { fila: 'p0,p2' } });
+    });
+
+    it('iniciar atendimento sem ninguém escolhido volta à lista', async () => {
+      await startMine();
+      await open();
+      await fixture.componentInstance.confirmTurn();
+      await flush();
+
       expect(router.navigate).toHaveBeenCalledWith(['/patients'], { replaceUrl: true });
     });
 
