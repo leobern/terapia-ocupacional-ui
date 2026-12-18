@@ -120,19 +120,6 @@
         >
           A lançar ({{ launch.toLaunchCount() }})
         </button>
-        <label class="patient-list__sort-select" hidden>
-          <span class="patient-list__sr">Ordenar</span>
-          <span aria-hidden="true">Ordenar: {{ sortLabel() }}</span>
-          <ph-icon name="caret-down" [size]="20" />
-          <select aria-label="Ordenar" (change)="onSortSelect($event)">
-            <option value="priority" [selected]="presetSort() === 'priority'">
-              Por prioridade
-            </option>
-            <option value="bed" [selected]="presetSort() === 'bed'">
-              Por leito
-            </option>
-          </select>
-        </label>
         <app-search-field
           class="patient-list__search"
           placeholder="Buscar paciente, leito ou ala"
@@ -390,23 +377,19 @@
                   />
                 }
                 <span class="patient-list__name">{{ patient.name }}</span>
-                @if (turnMode() && shift.takenBy().get(patient.id); as who) {
-                  <app-therapy-tag
-                    tone="active"
-                    [label]="'Em atendimento: ' + who"
-                  />
-                }
               </span>
             }
             @case ('age') {
-              @if (patient.birthDate !== null) {
-                <span class="patient-list__line">{{ patient.age }} anos</span>
-                <span class="patient-list__line">{{
-                  birthLabel(patient.birthDate)
-                }}</span>
-              } @else {
-                <span class="patient-list__line">Não informado</span>
-              }
+              <span class="patient-list__line">{{
+                patient.age === null ? 'Não informado' : patient.age + ' anos'
+              }}</span>
+            }
+            @case ('birth') {
+              <span class="patient-list__line">{{
+                patient.birthDate === null
+                  ? 'Não informado'
+                  : birthLabel(patient.birthDate)
+              }}</span>
             }
             @case ('therapy') {
               @if (patient.therapy !== null) {
@@ -457,6 +440,12 @@
               }}</span>
             }
             @case ('status') {
+              @if (turnMode() && shift.takenBy().get(patient.id); as who) {
+                <app-therapy-tag
+                  tone="active"
+                  [label]="'Em atendimento: ' + who"
+                />
+              }
               @for (
                 tag of statusTags({
                   attention: patient.attention,

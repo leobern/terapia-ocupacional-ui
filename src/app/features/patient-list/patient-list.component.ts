@@ -100,7 +100,8 @@ const patientKey = (patient: PatientCard): string => patient.id;
 /** Colunas da tabela do desktop (larguras padrão e mínimas em px); o usuário ajusta arrastando a divisória. */
 const COLUMNS: readonly DataTableColumn[] = [
   { key: 'name', label: 'Paciente', minWidth: 180, sortable: true, width: 280 },
-  { key: 'age', label: 'Idade / nascimento', minWidth: 110, sortable: true, width: 150 },
+  { key: 'age', label: 'Idade', minWidth: 90, sortable: true, width: 110 },
+  { key: 'birth', label: 'Nascimento', minWidth: 110, sortable: true, width: 130 },
   { key: 'therapy', label: 'Terapia', minWidth: 130, sortable: true, width: 120 },
   { key: 'caloric', label: 'Meta calórica', minWidth: 130, sortable: true, width: 170 },
   { key: 'protein', label: 'Meta proteica', minWidth: 130, sortable: true, width: 170 },
@@ -108,7 +109,7 @@ const COLUMNS: readonly DataTableColumn[] = [
   { key: 'status', label: 'Status', minWidth: 200, sortable: true, width: 200 },
 ];
 
-export type SortKey = 'name' | 'age' | 'therapy' | 'caloric' | 'protein' | 'location' | 'status' | 'priority';
+export type SortKey = 'name' | 'age' | 'birth' | 'therapy' | 'caloric' | 'protein' | 'location' | 'status' | 'priority';
 export type SortDirection = 'asc' | 'desc';
 
 /** Critérios pré-definidos dos chips do painel de Atalhos (FR-019). */
@@ -150,6 +151,7 @@ function metaLineOf(patient: PatientCard): string {
 /** Valor de ordenação de cada coluna; `null` = indisponível. */
 const SORT_VALUE: Readonly<Record<SortKey, (p: PatientCard) => number | string | null>> = {
   age: p => p.age,
+  birth: p => p.birthDate,
   caloric: p => p.adequacy?.caloric ?? null,
   location: p => `${p.ward} ${p.bed}`,
   name: p => p.name,
@@ -162,17 +164,6 @@ const SORT_VALUE: Readonly<Record<SortKey, (p: PatientCard) => number | string |
     return labels.length === 0 ? null : labels.join(' · ');
   },
   therapy: p => therapyLabelOf(p.therapy),
-};
-
-const SORT_LABEL: Readonly<Record<SortKey, string>> = {
-  age: 'idade',
-  caloric: 'meta calórica',
-  location: 'leito',
-  name: 'paciente',
-  priority: 'prioridade',
-  protein: 'meta proteica',
-  status: 'status',
-  therapy: 'terapia',
 };
 
 /**
@@ -255,15 +246,13 @@ export class PatientListComponent implements OnInit {
    */
   // Padrão: prioridade (Fora/Dentro da meta), como no Figma "Ordenar: prioridade".
   readonly presetSort = signal<PresetSort | null>('priority');
-  /** Texto da tag "Ordenar: …" (padrão: prioridade, ver `presetSort`). */
-  readonly sortLabel = computed(() => SORT_LABEL[this.sortKey()]);
   readonly activeSort = computed<string | null>(() => this.presetSort());
   /** Prioridade: quem está fora da meta primeiro, do mais crítico ao menos. Leito: grupos por ala, leitos em ordem numérica. */
   readonly groups = computed<readonly PatientGroup[]>(() =>
     this.presetSort() === 'priority' ? this.priorityGroups() : this.bedGroups(),
   );
   /** Ordenação da tabela: uma coluna ordena todas as outras. Padrão: localização, crescente. */
-  readonly sortKey = signal<SortKey>('priority');
+  readonly sortKey = signal<SortKey>('location');
   readonly sortDir = signal<SortDirection>('asc');
   /** Texto da busca (Figma 4690:24100): paciente, leito ou ala. */
   readonly query = signal('');
@@ -616,12 +605,6 @@ export class PatientListComponent implements OnInit {
     // A tabela do desktop acompanha o critério pré-definido (prioridade ou leito).
     this.sortKey.set(sort === 'priority' ? 'priority' : 'location');
     this.sortDir.set('asc');
-  }
-
-  /** Digitação na busca. */
-  /** Escolha no seletor "Ordenar". */
-  onSortSelect(event: Event): void {
-    this.selectSort((event.target as HTMLSelectElement).value as PresetSort);
   }
 
   retry(): void {

@@ -318,23 +318,20 @@ describe('PatientListComponent', () => {
       await create();
     });
 
-    it('o seletor mostra o critério ativo e aparece também carregando', async () => {
-      const tag = (): string =>
-        q('.patient-list__sort-select > span[aria-hidden]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-
-      expect(tag()).toBe('Ordenar: prioridade');
+    it('não há botão nem seletor de ordenação; o atalho "Por leito" ordena a tabela por localização', async () => {
+      expect(q('.patient-list__sort-select')).toBeNull();
+      expect(fixture.componentInstance.sortKey()).toBe('location');
 
       sort()?.select('bed');
       fixture.detectChanges();
 
-      expect(tag()).toBe('Ordenar: leito');
+      expect(fixture.componentInstance.sortKey()).toBe('location');
 
       source.result = new Promise<readonly CensusPatient[]>(() => undefined);
       fixture.componentInstance.selectDate(new Date(Date.now() - 86_400_000));
       fixture.detectChanges();
 
       expect(q('.patient-list__skeleton')).not.toBeNull();
-      expect(tag()).toBe('Ordenar: leito');
     });
 
     it('padrão: por prioridade (Fora/Dentro da meta), como no Figma, com o chip selecionado', () => {
@@ -460,8 +457,8 @@ describe('PatientListComponent', () => {
       await create();
     });
 
-    it('começa ordenada por prioridade; "Por leito" ordena por localização, crescente (ala e leito numérico)', () => {
-      expect(fixture.componentInstance.sortKey()).toBe('priority');
+    it('começa ordenada por localização, com a seta na coluna; "Por leito" mantém ala e leito numérico', () => {
+      expect(fixture.componentInstance.sortKey()).toBe('location');
 
       fixture.componentInstance.selectSort('bed');
       fixture.detectChanges();
@@ -495,15 +492,28 @@ describe('PatientListComponent', () => {
     });
 
     it('ordena por adequação com indisponível sempre no fim, nas duas direções', () => {
-      sortButton(3).click();
+      sortButton(4).click();
       fixture.detectChanges();
 
       expect(rowNames()).toEqual(['Ana', 'Bruna', 'Carla']);
 
-      sortButton(3).click();
+      sortButton(4).click();
       fixture.detectChanges();
 
       expect(rowNames()).toEqual(['Bruna', 'Ana', 'Carla']);
+    });
+
+    it('Nascimento é coluna própria e ordena pela data', () => {
+      const heads = Array.from(fixture.nativeElement.querySelectorAll('th')).map(th =>
+        (th as HTMLElement).textContent?.trim(),
+      );
+
+      expect(heads).toContain('Nascimento');
+
+      sortButton(2).click();
+      fixture.detectChanges();
+
+      expect(rowNames()).toEqual(['Carla', 'Bruna', 'Ana']);
     });
 
     it('ordena por idade e por terapia', () => {
@@ -518,12 +528,12 @@ describe('PatientListComponent', () => {
       expect(rowNames()).toEqual(['Carla', 'Bruna', 'Ana']);
       expect((fixture.nativeElement as HTMLElement).querySelector('th[aria-sort="descending"]')).not.toBeNull();
 
-      sortButton(2).click();
+      sortButton(3).click();
       fixture.detectChanges();
 
       expect(rowNames()).toEqual(['Ana', 'Carla', 'Bruna']);
 
-      sortButton(4).click();
+      sortButton(5).click();
       fixture.detectChanges();
 
       expect(rowNames()).toEqual(['Bruna', 'Carla', 'Ana']);
@@ -588,7 +598,9 @@ describe('PatientListComponent', () => {
     );
 
     expect(heads).toContain('Meta calórica');
-    expect(heads).toContain('Idade / nascimento');
+    expect(heads).toContain('Idade');
+    expect(heads).toContain('Nascimento');
+    expect(heads).not.toContain('Idade / nascimento');
     expect(heads).toContain('Status');
     expect(text()).toContain('80% · na meta');
     expect(text()).not.toContain('Indisponível');
@@ -659,10 +671,6 @@ describe('PatientListComponent', () => {
       await search('');
 
       expect(names().length).toBe(3);
-    });
-
-    it('o botão "Ordenar por prioridade" fica oculto por enquanto', () => {
-      expect(q('.patient-list__sort-select')?.hasAttribute('hidden')).toBeTrue();
     });
 
     describe('busca em datas anteriores', () => {
@@ -742,7 +750,7 @@ describe('PatientListComponent', () => {
       const statusOf = (name: string): string =>
         rows
           .find(r => r.textContent?.includes(name))
-          ?.querySelector('td:nth-child(7)')
+          ?.querySelector('td:nth-child(8)')
           ?.textContent?.trim() ?? '';
 
       // A situação não é tag (decisão de 18/12); só as exceções e as tags de fluxo aparecem.
@@ -841,25 +849,6 @@ describe('PatientListComponent', () => {
     fixture.detectChanges();
 
     expect(qa('.data-table__tr .patient-list__name').map(n => n.textContent?.trim())).toEqual(['Paciente 0']);
-  });
-
-  it('o seletor "Ordenar" troca o critério (prioridade e leito) e mostra o escolhido', async () => {
-    source.result = Promise.resolve(census(3));
-    await create();
-    const select = q('.patient-list__sort-select select') as HTMLSelectElement;
-
-    select.value = 'bed';
-    select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-
-    expect(fixture.componentInstance.sortKey()).toBe('location');
-    expect(q('.patient-list__sort-select > span[aria-hidden]')?.textContent).toContain('leito');
-
-    select.value = 'priority';
-    select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-
-    expect(fixture.componentInstance.sortKey()).toBe('priority');
   });
 
   it('encerramento gravado recarrega a lista; fechar o modal limpa o alvo; voltar a ficar visível rebusca', async () => {
