@@ -514,6 +514,7 @@ export class PatientHubComponent implements OnInit {
         description: `Acompanhe ${record.title} e registre uma nova medição.`,
         inputs: {
           day: this.dayIso(),
+          hospitalId: this.hospitalId(),
           patientId: id,
           readOnly: this.readOnly(),
           record,

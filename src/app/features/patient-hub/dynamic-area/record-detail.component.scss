@@ -112,3 +112,7 @@
 
   @include typography.body-lg;
 }
+
+.detail__hint--low {
+  color: tokens.c(comm-warning-strong);
+}

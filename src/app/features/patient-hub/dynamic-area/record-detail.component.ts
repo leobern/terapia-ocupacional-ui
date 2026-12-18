@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 
+import { ClinicalParamsService } from '../../../shared/clinical-rules/clinical-params.service';
+import { DEFAULT_CLINICAL_PARAMS, lowReceived } from '../../../shared/clinical-rules/clinical-rules';
 import { DropdownSelectComponent } from '../../../shared/components/dropdown-select/dropdown-select.component';
 import { IconButtonComponent } from '../../../shared/components/icon-button/icon-button.component';
 import {
@@ -7,10 +9,12 @@ import {
   type EditorAction,
 } from '../../../shared/services/assistant-editor-controller.service';
 import { MeasureChartComponent, type MeasurePoint } from '../charts/measure-chart.component';
+import { PrescriptionSource } from '../prescription/prescription-source';
 import { type DynamicRecord } from './dynamic-layout.models';
 import { DynamicLayoutSource } from './dynamic-layout-source';
 import {
   type EntryField,
+  entryNumber,
   type EntrySchema,
   entrySchemaOf,
   entrySeries,
@@ -44,6 +48,8 @@ export class RecordDetailComponent {
   /** AAAA-MM-DD do dia mostrado na tela; a entrada nasce nele. */
   readonly day = input.required<string>();
   readonly readOnly = input(false);
+  /** Hospital do paciente, para os parâmetros do gestor; ausente = padrão. */
+  readonly hospitalId = input<number | null>(null);
   readonly saved = input<() => void>(() => undefined);
 
   protected readonly entries = signal<readonly RecordEntry[]>([]);
@@ -95,7 +101,32 @@ export class RecordDetailComponent {
     );
   });
 
+  /** Previsto do dia (mL) pela prescrição ativa de NE e NP; `null` = sem prescrição ou sem leitura. */
+  protected readonly expectedMl = signal<number | null>(null);
+  protected readonly lowThreshold = signal(DEFAULT_CLINICAL_PARAMS.lowReceivedPct);
+  /** Recebido do dia mostrado × previsto; só no card "Recebido". Abaixo do corte é destacado. */
+  protected readonly receivedSummary = computed(() => {
+    const expected = this.expectedMl();
+
+    if (this.record().typeId !== 'received' || expected === null || expected <= 0) {
+      return null;
+    }
+    const day = this.day();
+    const received = this.entries()
+      .filter(e => e.day === day)
+      .reduce((sum, e) => sum + (entryNumber(e, 'value') ?? 0), 0);
+    const percent = Math.round((received / expected) * 100);
+
+    return {
+      low:
+        received > 0 && lowReceived('NE', percent, { ...DEFAULT_CLINICAL_PARAMS, lowReceivedPct: this.lowThreshold() }),
+      text: `Recebido ${received} de ${expected} mL previstos (${percent}%)`,
+    };
+  });
+
   private readonly source = inject(DynamicLayoutSource);
+  private readonly prescriptions = inject(PrescriptionSource, { optional: true });
+  private readonly params = inject(ClinicalParamsService);
   private readonly editor = inject(AssistantEditorController);
   private readonly actions = computed<readonly EditorAction[]>(() =>
     this.canSave() ? [{ finish: true, id: 'save', label: 'Registrar' }] : [],
@@ -104,6 +135,11 @@ export class RecordDetailComponent {
   constructor() {
     effect(() => {
       void this.load(this.patientId(), this.record().id);
+    });
+    effect(() => {
+      if (this.record().typeId === 'received') {
+        void this.loadExpected(this.patientId(), this.hospitalId());
+      }
     });
     effect(onCleanup => {
       onCleanup(
@@ -166,6 +202,21 @@ export class RecordDetailComponent {
 
   private has(field: EntryField): boolean {
     return (this.values()[field.key] ?? '').trim() !== '';
+  }
+
+  /** Previsto pela prescrição ativa de NE e NP (soma dos volumes) e o corte de "recebido baixo" do hospital. */
+  private async loadExpected(patientId: string, hospitalId: number | null): Promise<void> {
+    try {
+      const active = (await this.prescriptions?.load(patientId)) ?? [];
+      const total = active.filter(p => p.route === 'NE' || p.route === 'NP').reduce((sum, p) => sum + p.volumeMl, 0);
+
+      this.expectedMl.set(total > 0 ? total : null);
+      if (hospitalId !== null) {
+        this.lowThreshold.set((await this.params.forHospital(hospitalId)).lowReceivedPct);
+      }
+    } catch {
+      this.expectedMl.set(null);
+    }
   }
 
   private async load(patientId: string, recordId: string): Promise<void> {

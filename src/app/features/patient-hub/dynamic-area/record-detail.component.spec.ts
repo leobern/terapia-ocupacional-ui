@@ -2,6 +2,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { AssistantEditorController } from '../../../shared/services/assistant-editor-controller.service';
 import { NOW } from '../../home/professional-profile';
+import { PrescriptionSource } from '../prescription/prescription-source';
 import { type DynamicRecord } from './dynamic-layout.models';
 import { DynamicLayoutSource } from './dynamic-layout-source';
 import { ProvisionalDynamicLayoutSource } from './provisional-dynamic-layout-source';
@@ -220,5 +221,53 @@ describe('RecordDetailComponent', () => {
     await type('.detail__input', 0, '900');
 
     expect(actionIds()).toEqual(['save']);
+  });
+
+  it('recebido × previsto: soma o dia, mostra o % e destaca abaixo do corte', async () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: NOW, useValue: (): Date => new Date('2026-12-14T10:00:00Z') },
+        { provide: DynamicLayoutSource, useExisting: ProvisionalDynamicLayoutSource },
+        {
+          provide: PrescriptionSource,
+          useValue: { load: (): Promise<unknown[]> => Promise.resolve([{ route: 'NE', volumeMl: 1000 }]) },
+        },
+      ],
+    });
+    source = TestBed.inject(ProvisionalDynamicLayoutSource);
+    controller = TestBed.inject(AssistantEditorController);
+    await source.addEntry('p1', 'r-rec', { day: '2026-12-14', fields: { value: '500' }, note: null, time: null });
+    await source.addEntry('p1', 'r-rec', { day: '2026-12-14', fields: { value: '300' }, note: null, time: null });
+    await open({ ...glycemia, id: 'r-rec', title: 'Recebido', typeId: 'received', unit: 'mL' });
+    const text = (): string =>
+      el().querySelector('[data-testid="received-summary"]')?.textContent?.replace(/\s+/gu, ' ').trim() ?? '';
+
+    expect(text()).toBe('Recebido 800 de 1000 mL previstos (80%)');
+    await source.addEntry('p1', 'r-rec', { day: '2026-12-13', fields: { value: '100' }, note: null, time: null });
+    fixture.destroy();
+    await open({ ...glycemia, id: 'r-rec', title: 'Recebido', typeId: 'received', unit: 'mL' });
+
+    expect(text()).toContain('(80%)');
+    expect(el().querySelector('.detail__hint--low')).toBeNull();
+  });
+
+  it('recebido abaixo do corte vem destacado', async () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: NOW, useValue: (): Date => new Date('2026-12-14T10:00:00Z') },
+        { provide: DynamicLayoutSource, useExisting: ProvisionalDynamicLayoutSource },
+        {
+          provide: PrescriptionSource,
+          useValue: { load: (): Promise<unknown[]> => Promise.resolve([{ route: 'NP', volumeMl: 1000 }]) },
+        },
+      ],
+    });
+    source = TestBed.inject(ProvisionalDynamicLayoutSource);
+    await source.addEntry('p1', 'r-rec', { day: '2026-12-14', fields: { value: '400' }, note: null, time: null });
+    await open({ ...glycemia, id: 'r-rec', title: 'Recebido', typeId: 'received', unit: 'mL' });
+
+    expect(el().querySelector('.detail__hint--low')?.textContent).toContain('abaixo do esperado');
   });
 });

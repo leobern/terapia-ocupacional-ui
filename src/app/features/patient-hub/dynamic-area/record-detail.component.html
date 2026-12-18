@@ -15,6 +15,15 @@
         {{ schema.unit }}
       </p>
     }
+    @if (receivedSummary(); as received) {
+      <p
+        class="detail__hint"
+        data-testid="received-summary"
+        [class.detail__hint--low]="received.low"
+      >
+        {{ received.text }}{{ received.low ? ' · abaixo do esperado' : '' }}
+      </p>
+    }
     @if (failed()) {
       <p class="detail__error" role="alert">
         Não foi possível carregar os registros. Tente novamente.
