@@ -56,10 +56,23 @@ app-page-header {
 
 .patient-list__filters {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: tokens.$space-8;
 
+  // Mobile (Figma 4602:2983): a busca ocupa a largura toda logo abaixo da faixa de datas; Meus/Todos e "A lançar" vêm depois.
+  .patient-list__search {
+    flex: 1 1 100%;
+    order: -1;
+
+    @include breakpoints.md {
+      flex: none;
+      order: 0;
+    }
+  }
+
   @include breakpoints.md {
+    flex-wrap: nowrap;
     gap: tokens.$space-16;
   }
 }
@@ -418,11 +431,11 @@ app-page-header {
 }
 
 .patient-list__division {
-  align-self: center;
-  flex: 1;
   margin: 0;
 
   @include breakpoints.md {
+    align-self: center;
+    flex: 1;
     padding-inline: tokens.$space-16;
   }
 
