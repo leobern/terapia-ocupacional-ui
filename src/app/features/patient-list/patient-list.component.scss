@@ -26,6 +26,13 @@
   }
 }
 
+// Desktop (Figma 4690:23740): a faixa de datas encosta no cabeçalho (a faixa de 56px + 16 de respiro já vêm dele).
+app-page-header {
+  @include breakpoints.md {
+    margin-bottom: -(tokens.$space-16);
+  }
+}
+
 // Figma 4690:24100: faixa de datas acima da tabela (à esquerda); ordenação e busca à direita. No mobile empilha.
 .patient-list__toolbar {
   display: flex;
@@ -392,8 +399,33 @@
   @include typography.title-md;
 }
 
+.patient-list__scope-chip {
+  min-height: 44px;
+  padding: 0 tokens.$space-16;
+  border: 1px solid tokens.c(border-2);
+  border-radius: tokens.$radius-pill;
+  background: transparent;
+  color: tokens.c(content-1);
+  cursor: pointer;
+
+  @include typography.label-lg;
+
+  &--on {
+    border-color: tokens.c(secondary);
+    background: tokens.c(secondary);
+    color: tokens.c(content-6);
+  }
+}
+
 .patient-list__division {
+  align-self: center;
+  flex: 1;
   margin: 0;
+
+  @include breakpoints.md {
+    padding-inline: tokens.$space-16;
+  }
+
   color: tokens.c(content-3);
 
   @include typography.caption;

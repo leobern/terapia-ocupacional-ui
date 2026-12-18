@@ -272,8 +272,6 @@ export class PatientListComponent implements OnInit {
     { label: 'Meus', value: 'mine' },
     { label: 'Todos', value: 'all' },
   ];
-  /** Id do usuário logado; sem ele (dev sem sessão) o filtro "Meus" fica oculto. */
-  readonly myUserId = inject(ProfessionalProfileReader, { optional: true })?.read().id ?? null;
   /** Divisão do dia por médico: "Michelle 8 · Bruna 7 · sem médico 2"; some quando ninguém tem médico definido. */
   readonly division = computed(() => {
     const counts = new Map<string, number>();
@@ -302,9 +300,9 @@ export class PatientListComponent implements OnInit {
   readonly filtered = computed(() => {
     const term = normalize(this.query());
     const base =
-      this.scope() === 'mine' && this.myUserId !== null
+      this.scope() === 'mine' && this.myUserId() !== null
         ? this.patients().filter(
-            p => p.responsibleUserId === this.myUserId || this.shift.mine()?.patientIds.includes(p.id),
+            p => p.responsibleUserId === this.myUserId() || this.shift.mine()?.patientIds.includes(p.id),
           )
         : this.patients();
 
@@ -379,6 +377,8 @@ export class PatientListComponent implements OnInit {
   private readonly clinicalParams = inject(ClinicalParamsService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute, { optional: true });
+  /** Perfil do usuário logado; sem id (dev sem sessão) o filtro "Meus" fica oculto. */
+  private readonly profile = inject(ProfessionalProfileReader, { optional: true });
   private readonly launchRequested = toSignal(
     (this.route?.queryParamMap ?? of<ParamMap | null>(null)).pipe(
       map((p: ParamMap | null) => p?.get('lancar') === '1'),
@@ -775,6 +775,11 @@ export class PatientListComponent implements OnInit {
   /** Sai da escolha do turno sem gravar. */
   async leaveTurn(): Promise<void> {
     await this.router.navigate(['/patients'], { replaceUrl: true });
+  }
+
+  /** Lido a cada uso: no modo dev o token de teste chega depois da primeira renderização. */
+  protected myUserId(): number | null {
+    return this.profile?.read().id ?? null;
   }
 
   protected bellLabel(): string {

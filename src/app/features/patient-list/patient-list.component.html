@@ -79,8 +79,13 @@
         [minDate]="firstDay()"
         (dateChange)="selectDate($event)"
       />
+      @if (division() !== '') {
+        <p class="patient-list__division" data-testid="patient-division">
+          Divisão do dia: {{ division() }}
+        </p>
+      }
       <div class="patient-list__filters">
-        @if (myUserId !== null) {
+        @if (myUserId() !== null) {
           <app-segmented-switch
             ariaLabel="Pacientes"
             [options]="scopeOptions"
@@ -105,12 +110,6 @@
         />
       </div>
     </div>
-
-    @if (division() !== '') {
-      <p class="patient-list__division" data-testid="patient-division">
-        Divisão do dia: {{ division() }}
-      </p>
-    }
 
     @switch (status()) {
       @case ('loading') {
