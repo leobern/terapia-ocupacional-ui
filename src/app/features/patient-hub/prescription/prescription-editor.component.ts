@@ -16,6 +16,7 @@ import { DynamicLayoutSource } from '../dynamic-area/dynamic-layout-source';
 import { NutritionTargetsReader } from '../plan/nutrition-targets-reader';
 import { formatNumber } from '../plan/plan-targets';
 import { CONDUCT_OPTIONS, type ConductAction, conductNeedsReason, conductRecordId, describeConduct } from './conduct';
+import { prescriptionLaunchText } from './launch-text';
 import {
   AdministrationModality,
   CONTINUOUS_HOURS,
@@ -199,6 +200,10 @@ export class PrescriptionEditorComponent {
         { id: 'rate+10', label: '+10' },
         { id: 'rate+20', label: '+20' },
         ...(this.continuous() ? [] : [{ id: 'pause', label: 'Adicionar horário de pausa' }]),
+        { id: 'copy', label: 'Copiar para o sistema do hospital' },
+        ...(this.launch.statusOf(this.patientId()) === 'to-launch'
+          ? [{ id: 'launched', label: 'Marcar como lançado' }]
+          : []),
         ...(this.hasInput() ? [{ finish: true, id: 'save', label: 'Salvar prescrição' }] : []),
       ]);
 
@@ -211,6 +216,10 @@ export class PrescriptionEditorComponent {
               void this.useLast();
             } else if (action.startsWith('rate')) {
               this.adjustRate(RATE_SHORTCUTS[action]);
+            } else if (action === 'copy') {
+              void this.copyText();
+            } else if (action === 'launched') {
+              void this.markLaunched();
             } else if (action === 'pause') {
               this.patch({ pauseTimes: [...this.draft().pauseTimes, ''] });
             } else {
@@ -325,6 +334,42 @@ export class PrescriptionEditorComponent {
     } catch {
       this.hint.set(PRESCRIPTION_LOAD_FAILED_HINT);
     }
+  }
+
+  /** Copia o texto consolidado (o que está no formulário ou, sem ele, a prescrição vigente da via) para colar no hospital. */
+  protected async copyText(): Promise<void> {
+    const route = DEFAULT_PRESCRIPTION_ROUTES[0];
+    const conduct = this.conduct();
+
+    try {
+      const typed = toPrescription(this.draft(), {
+        at: this.now().toISOString(),
+        author: this.professional.read().name,
+        route,
+      });
+      const prescription = typed ?? (await this.prescriptions.load(this.patientId())).find(p => p.route === route);
+
+      if (prescription === undefined) {
+        this.hint.set('Ainda não há prescrição para copiar.');
+
+        return;
+      }
+      await navigator.clipboard.writeText(
+        prescriptionLaunchText(
+          prescription,
+          conduct === null ? undefined : { action: conduct, reason: this.conductReason() },
+        ),
+      );
+      this.hint.set('Texto copiado. Cole no sistema do hospital e marque como lançado.');
+    } catch {
+      this.hint.set('Não foi possível copiar. Tente de novo.');
+    }
+  }
+
+  /** O profissional colou no sistema do hospital: sai da fila "a lançar". */
+  protected async markLaunched(): Promise<void> {
+    await this.launch.markLaunched(this.patientId(), DEFAULT_PRESCRIPTION_ROUTES[0], this.now());
+    this.hint.set('Marcado como lançado.');
   }
 
   /** Confirma: a prescrição passa a ser a vigente. Falha ou offline mantém o formulário e o que foi digitado. */

@@ -173,10 +173,10 @@ describe('PrescriptionEditorComponent', () => {
     expect(text()).toContain('Volume diário');
     expect(text()).toContain('Modalidade contínua: 24 h de administração.');
     // O atalho verde de salvar só aparece com algum campo preenchido.
-    expect(actionIds()).toEqual(['last', 'rate-10m', 'rate+10', 'rate+20']);
+    expect(actionIds()).toEqual(['last', 'rate-10m', 'rate+10', 'rate+20', 'copy']);
     await fill('rx-volume', '1200');
 
-    expect(actionIds()).toEqual(['last', 'rate-10m', 'rate+10', 'rate+20', 'save']);
+    expect(actionIds()).toEqual(['last', 'rate-10m', 'rate+10', 'rate+20', 'copy', 'save']);
   });
 
   it('calcula o aporte ao preencher e salva a prescrição, fechando o painel', async () => {
@@ -206,7 +206,7 @@ describe('PrescriptionEditorComponent', () => {
     await create();
     await fill('rx-modality', 'Intermitente', 'change');
 
-    expect(actionIds()).toEqual(['last', 'rate-10m', 'rate+10', 'rate+20', 'pause']);
+    expect(actionIds()).toEqual(['last', 'rate-10m', 'rate+10', 'rate+20', 'pause', 'copy']);
     await run('pause');
     await fill('rx-pause-0', '20:00');
 
@@ -408,6 +408,43 @@ describe('PrescriptionEditorComponent', () => {
       await fixture.whenStable();
 
       expect(mark).not.toHaveBeenCalled();
+    });
+
+    it('copiar leva o texto consolidado e marcar como lançado sai da fila', async () => {
+      const written: string[] = [];
+
+      spyOn(navigator.clipboard, 'writeText').and.callFake(t => (written.push(t), Promise.resolve()));
+      await create();
+      await run('copy');
+
+      expect(text()).toContain('Ainda não há prescrição para copiar');
+      await fillValid();
+      await run('copy');
+
+      expect(written[0]).toContain('Nutrição enteral');
+      expect(text()).toContain('Texto copiado');
+      expect(actionIds()).not.toContain('launched');
+      const launch = TestBed.inject(LaunchService);
+
+      launch.states.set(new Map([['p1:NE', 'to-launch' as const]]));
+      fixture.detectChanges();
+
+      expect(actionIds()).toContain('launched');
+      const mark = spyOn(launch, 'markLaunched').and.resolveTo();
+
+      await run('launched');
+
+      expect(mark).toHaveBeenCalledWith('p1', 'NE', jasmine.any(Date));
+      expect(text()).toContain('Marcado como lançado');
+    });
+
+    it('falha ao copiar avisa em texto', async () => {
+      spyOn(navigator.clipboard, 'writeText').and.rejectWith(new Error('negado'));
+      await create();
+      await fillValid();
+      await run('copy');
+
+      expect(text()).toContain('Não foi possível copiar');
     });
 
     it('reduzir exige o motivo; com motivo grava junto com a prescrição', async () => {
