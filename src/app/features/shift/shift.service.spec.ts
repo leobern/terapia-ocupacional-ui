@@ -6,7 +6,7 @@ import { HospitalSiteSource } from './hospital-site-source';
 import { ProvisionalHospitalSiteSource } from './provisional-hospital-site-source';
 import { ProvisionalShiftSource } from './provisional-shift-source';
 import { HospitalSite, Shift } from './shift.models';
-import { shiftFailureMessage, ShiftService } from './shift.service';
+import { SHIFT_GEOLOCATION, shiftFailureMessage, ShiftService } from './shift.service';
 import { ShiftSource } from './shift-source';
 
 class FakeGeo {
@@ -33,6 +33,7 @@ describe('ShiftService', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: GeolocationService, useValue: geo },
+        { provide: SHIFT_GEOLOCATION, useValue: true },
         { provide: HospitalSiteSource, useClass: ProvisionalHospitalSiteSource },
         { provide: ShiftSource, useClass: ProvisionalShiftSource },
         { provide: ProfessionalProfileReader, useValue: { read: (): typeof who => who } },
@@ -186,5 +187,51 @@ describe('ShiftService', () => {
 
     expect(await sites.load(1)).toEqual(SITE);
     expect(await sites.load(2)).toBeNull();
+  });
+
+  describe('geolocalização em stand-by (padrão) e exclusividade por perfil', () => {
+    beforeEach(() => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: GeolocationService, useValue: geo },
+          { provide: HospitalSiteSource, useClass: ProvisionalHospitalSiteSource },
+          { provide: ShiftSource, useClass: ProvisionalShiftSource },
+          { provide: ProfessionalProfileReader, useValue: { read: (): typeof who => who } },
+          { provide: NOW, useValue: (): Date => new Date(2026, 10, 25, 8, 0) },
+        ],
+      });
+      service = TestBed.inject(ShiftService);
+      shiftSource = TestBed.inject(ShiftSource);
+    });
+
+    it('inicia sem hospital cadastrado e sem posição', async () => {
+      geo.point = new GeolocationError('denied');
+
+      expect((await service.start(1)).ok).toBeTrue();
+      expect(service.mine()?.professionalName).toBe('Dra. Ana');
+    });
+
+    it('só bloqueia paciente de outro do mesmo perfil e encerra turno de outro pelo id', async () => {
+      const base = { hospitalId: 1, startedAt: new Date(2026, 10, 25, 7, 0).toISOString() };
+      const a = await shiftSource.start({ ...base, professionalName: 'Dr. Bia', professionalRole: 'Médico' });
+      const b = await shiftSource.start({ ...base, professionalName: 'Nutri Caio', professionalRole: 'Equipe' });
+
+      await shiftSource.selectPatients(a.id, ['p1']);
+      await shiftSource.selectPatients(b.id, ['p2']);
+      await service.start(1);
+      service.shifts.update(list =>
+        list.map(s => ({ ...s, profile: s.professionalName === 'Nutri Caio' ? 'TERAPEUTA' : 'MEDICO' })),
+      );
+
+      expect([...service.takenBy().keys()]).toEqual(['p1']);
+      service.shifts.update(list => list.map(s => (s.professionalName === 'Dra. Ana' ? { ...s, userId: 1 } : s)));
+      who = { ...who, id: 1 } as typeof who;
+
+      expect(service.mine()?.professionalName).toBe('Dra. Ana');
+      await service.endShiftOf(a.id);
+
+      expect((await shiftSource.listActive(1)).some(s => s.id === a.id)).toBeFalse();
+    });
   });
 });

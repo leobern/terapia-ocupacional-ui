@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, InjectionToken, signal } from '@angular/core';
 
 import { distanceMeters, GeolocationError, GeolocationService } from '../../shared/services/geolocation.service';
 import { NOW, ProfessionalProfileReader } from '../home/professional-profile';
@@ -16,6 +16,14 @@ export interface ShiftStartResult {
   readonly distanceMeters?: number;
   readonly radiusMeters?: number;
 }
+
+/**
+ * Geolocalização do turno em stand-by (Thiago, 2026-12-18): por padrão o turno inicia sem validar o raio do hospital.
+ * Ligar (`true`) reativa a checagem de posição.
+ */
+export const SHIFT_GEOLOCATION = new InjectionToken<boolean>('SHIFT_GEOLOCATION', {
+  factory: (): boolean => false,
+});
 
 /** Texto de distância: metros até 1 km, depois quilômetros. */
 function distanceText(meters: number): string {
@@ -50,13 +58,20 @@ export function shiftFailureMessage(result: ShiftStartResult): string {
 export class ShiftService {
   /** Turnos em andamento do hospital em contexto (todos os profissionais). */
   readonly shifts = signal<readonly Shift[]>([]);
-  readonly mine = computed(() => this.shifts().find(s => s.professionalName === this.profile.read().name) ?? null);
-  readonly others = computed(() => this.shifts().filter(s => s.professionalName !== this.profile.read().name));
-  /** Pacientes escolhidos por outros profissionais: id do paciente → nome de quem vai visitar. */
+  readonly mine = computed(() => this.shifts().find(s => this.isMine(s)) ?? null);
+  readonly others = computed(() => this.shifts().filter(s => !this.isMine(s)));
+  /**
+   * Pacientes já escolhidos por outro profissional do MESMO perfil (id do paciente → nome): só esses ficam indisponíveis.
+   * Perfis diferentes (médico e nutricionista) podem atender o mesmo paciente.
+   */
   readonly takenBy = computed(() => {
     const map = new Map<string, string>();
+    const myProfile = this.mine()?.profile;
 
     for (const shift of this.others()) {
+      if (myProfile !== undefined && shift.profile !== undefined && shift.profile !== myProfile) {
+        continue;
+      }
       for (const id of shift.patientIds) {
         map.set(id, shift.professionalName);
       }
@@ -70,6 +85,7 @@ export class ShiftService {
   private readonly geolocation = inject(GeolocationService);
   private readonly profile = inject(ProfessionalProfileReader);
   private readonly now = inject(NOW);
+  private readonly checkLocation = inject(SHIFT_GEOLOCATION);
   private hospitalId: number | null = null;
 
   /** Lê os turnos em andamento do hospital; falha mantém o que já está. */
@@ -85,16 +101,18 @@ export class ShiftService {
   /** Inicia o turno só se o profissional está dentro do raio do hospital. */
   async start(hospitalId: number): Promise<ShiftStartResult> {
     try {
-      const site = await this.siteSource.load(hospitalId);
+      if (this.checkLocation) {
+        const site = await this.siteSource.load(hospitalId);
 
-      if (site === null) {
-        return { ok: false, reason: 'no-site' };
-      }
-      const position = await this.geolocation.locate();
-      const distance = distanceMeters(position, site);
+        if (site === null) {
+          return { ok: false, reason: 'no-site' };
+        }
+        const position = await this.geolocation.locate();
+        const distance = distanceMeters(position, site);
 
-      if (distance > site.radiusMeters) {
-        return { distanceMeters: distance, ok: false, radiusMeters: site.radiusMeters, reason: 'outside' };
+        if (distance > site.radiusMeters) {
+          return { distanceMeters: distance, ok: false, radiusMeters: site.radiusMeters, reason: 'outside' };
+        }
       }
       const me = this.profile.read();
       const shift = await this.shiftSource.start({
@@ -123,6 +141,14 @@ export class ShiftService {
     await this.refresh(this.hospitalId);
   }
 
+  /** Encerra o turno de outro profissional (turno esquecido): só gestor e admin; o backend recusa os demais. */
+  async endShiftOf(shiftId: string): Promise<void> {
+    await this.shiftSource.end(shiftId);
+    if (this.hospitalId !== null) {
+      await this.refresh(this.hospitalId);
+    }
+  }
+
   /** Encerra o turno do profissional. */
   async end(): Promise<void> {
     const shift = this.mine();
@@ -132,5 +158,13 @@ export class ShiftService {
     }
     await this.shiftSource.end(shift.id);
     await this.refresh(this.hospitalId);
+  }
+
+  private isMine(shift: Shift): boolean {
+    const me = this.profile.read();
+
+    return shift.userId !== undefined && me.id !== undefined
+      ? shift.userId === me.id
+      : shift.professionalName === me.name;
   }
 }

@@ -457,3 +457,10 @@
 
   @include typography.caption;
 }
+
+.patient-list__turn-error {
+  @include typography.body-md;
+
+  margin: 0;
+  color: tokens.c(comm-alert);
+}

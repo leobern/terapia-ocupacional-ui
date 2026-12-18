@@ -35,7 +35,7 @@ import { UnreadNotificationsReader } from '../home/unread-notifications-reader';
 import { ChangeLocationAction } from '../patient-hub/change-location/change-location.action';
 import { MoveBedAction } from '../patient-hub/move-bed/move-bed.action';
 import { PatientRegistrationAction } from '../patient-registration/patient-registration.action';
-import { ShiftService } from '../shift/shift.service';
+import { shiftFailureMessage, ShiftService } from '../shift/shift.service';
 import {
   adequacyLabel,
   birthLabel,
@@ -300,7 +300,9 @@ export class PatientListComponent implements OnInit {
     const term = normalize(this.query());
     const base =
       this.scope() === 'mine' && this.myUserId !== null
-        ? this.patients().filter(p => p.responsibleUserId === this.myUserId)
+        ? this.patients().filter(
+            p => p.responsibleUserId === this.myUserId || this.shift.mine()?.patientIds.includes(p.id),
+          )
         : this.patients();
 
     return term === '' ? base : base.filter(p => matchesTerm(p, term));
@@ -362,6 +364,7 @@ export class PatientListComponent implements OnInit {
   /** Pacientes marcados na escolha do turno (começa com os já gravados no turno). */
   protected readonly picked = signal<ReadonlySet<string>>(new Set());
   protected readonly turnSaving = signal(false);
+  protected readonly turnError = signal<string | null>(null);
 
   private readonly context = inject(HospitalContextService);
   private readonly source = inject(PatientListSource);
@@ -715,6 +718,9 @@ export class PatientListComponent implements OnInit {
 
   /** Marca ou desmarca um paciente na escolha do turno. */
   togglePicked(id: string): void {
+    if (this.shift.takenBy().has(id)) {
+      return;
+    }
     this.picked.update(current => {
       const next = new Set(current);
 
@@ -732,12 +738,41 @@ export class PatientListComponent implements OnInit {
       return;
     }
     this.turnSaving.set(true);
+    this.turnError.set(null);
     try {
       await this.shift.savePatients([...this.picked()]);
       await this.leaveTurn();
+    } catch {
+      this.turnError.set(
+        'Algum paciente já está em atendimento por outro profissional do seu perfil. Atualize e escolha de novo.',
+      );
+      await this.shift.refresh(this.context.selected()?.id ?? 0);
     } finally {
       this.turnSaving.set(false);
     }
+  }
+
+  /** Inicia o turno (sem geolocalização por ora) e abre a escolha dos pacientes. */
+  async startTurn(): Promise<void> {
+    const hospitalId = this.context.selected()?.id;
+
+    if (hospitalId === undefined) {
+      return;
+    }
+    this.turnError.set(null);
+    const result = await this.shift.start(hospitalId);
+
+    if (!result.ok) {
+      this.turnError.set(shiftFailureMessage(result));
+
+      return;
+    }
+    await this.router.navigate(['/patients'], { queryParams: { turno: '1' } });
+  }
+
+  /** Encerra o turno do profissional e libera os pacientes dele. */
+  async endTurn(): Promise<void> {
+    await this.shift.end();
   }
 
   /** Sai da escolha do turno sem gravar. */

@@ -920,7 +920,9 @@ describe('PatientListComponent', () => {
       rows()[0].click();
       rows()[2].click();
       await flush();
-      const confirm = qa('.patient-list__turn app-button button').find(b => b.textContent.includes('Confirmar'));
+      const confirm = qa('.patient-list__turn app-button button').find(b =>
+        b.textContent.includes('Iniciar atendimento'),
+      );
 
       confirm?.click();
       await flush();
@@ -928,6 +930,66 @@ describe('PatientListComponent', () => {
 
       expect((await shifts().listActive(1))[0].patientIds).toEqual(['p0', 'p2']);
       expect(router.navigate).toHaveBeenCalledWith(['/patients'], { replaceUrl: true });
+    });
+
+    it('mesmo perfil não escolhe paciente de outro; perfil diferente escolhe', async () => {
+      const other = await shifts().start({
+        hospitalId: 1,
+        professionalName: 'Dr. Outro',
+        professionalRole: 'Médico',
+        startedAt: new Date().toISOString(),
+      });
+
+      await shifts().selectPatients(other.id, ['p0']);
+      await startMine();
+      await open();
+      rows()[0].click();
+      rows()[1].click();
+      await flush();
+
+      await fixture.componentInstance.confirmTurn();
+      await flush();
+
+      expect((await shifts().listActive(1)).find(x => x.professionalName === 'Michelle')?.patientIds).toEqual(['p1']);
+      expect(text()).toContain('Em atendimento: Dr. Outro');
+    });
+
+    it('conflito ao gravar (409) mostra o aviso e mantém a escolha', async () => {
+      await startMine();
+      await open();
+      spyOn(TestBed.inject(ShiftService), 'savePatients').and.rejectWith(new Error('409'));
+      await fixture.componentInstance.confirmTurn();
+      await flush();
+
+      expect(q('.patient-list__turn-error')?.textContent).toContain('já está em atendimento');
+      expect(router.navigate).not.toHaveBeenCalledWith(['/patients'], { replaceUrl: true });
+    });
+
+    it('"Iniciar turno de trabalho" abre a escolha; "Encerrar turno" libera', async () => {
+      source.result = Promise.resolve(census(2));
+      await create();
+      const button = (label: string): HTMLElement | undefined =>
+        qa('app-button button').find(b => b.textContent.includes(label));
+
+      button('Iniciar turno de trabalho')?.click();
+      await flush();
+
+      expect(router.navigate).toHaveBeenCalledWith(['/patients'], { queryParams: { turno: '1' } });
+      expect(button('Encerrar turno')).toBeDefined();
+      button('Encerrar turno')?.click();
+      await flush();
+
+      expect(button('Iniciar turno de trabalho')).toBeDefined();
+    });
+
+    it('falha ao iniciar o turno mostra o motivo em texto', async () => {
+      source.result = Promise.resolve(census(2));
+      await create();
+      spyOn(TestBed.inject(ShiftService), 'start').and.resolveTo({ ok: false, reason: 'error' });
+      await fixture.componentInstance.startTurn();
+      await flush();
+
+      expect(q('.patient-list__turn-error')?.textContent).toContain('Não foi possível iniciar o turno');
     });
 
     it('cancelar volta à lista normal sem gravar', async () => {
@@ -1060,7 +1122,9 @@ describe('PatientListComponent', () => {
     await create();
 
     expect(text()).toContain('Nenhum paciente para este dia');
-    q('.patient-list__register button')?.click();
+    qa('.patient-list__register button')
+      .find(b => b.textContent.includes('Cadastrar paciente'))
+      ?.click();
     const assistant = TestBed.inject(AiAssistantService);
 
     expect(assistant.isOpen()).toBeTrue();

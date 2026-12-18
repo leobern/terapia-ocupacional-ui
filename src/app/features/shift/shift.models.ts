@@ -26,6 +26,10 @@ export interface Shift {
   /** ISO 8601 */
   readonly startedAt: string;
   readonly patientIds: readonly string[];
+  /** Perfil do sistema (MEDICO, TERAPEUTA...): a exclusividade de atendimento vale dentro do mesmo perfil. */
+  readonly profile?: string;
+  /** Id do usuário no backend; ausente na fonte provisória. */
+  readonly userId?: number;
 }
 
 /** Dados para iniciar um turno. */

@@ -156,9 +156,9 @@ import { PatientDuplicateApiService } from './features/patient-registration/pati
 import { PatientDuplicateSource } from './features/patient-registration/patient-duplicate-source';
 import { FormulasApi } from './features/pharmacy/formulas-api';
 import { HttpFormulasApi } from './features/pharmacy/http-formulas-api';
+import { ApiShiftSource } from './features/shift/api-shift-source';
 import { HospitalSiteSource } from './features/shift/hospital-site-source';
 import { ProvisionalHospitalSiteSource } from './features/shift/provisional-hospital-site-source';
-import { ProvisionalShiftSource } from './features/shift/provisional-shift-source';
 import { ShiftSource } from './features/shift/shift-source';
 import { LocalStartupStateReader } from './features/splash/local-startup-state-reader';
 import { StartupStateReader } from './features/splash/startup-state';
@@ -205,7 +205,7 @@ export const appConfig: ApplicationConfig = {
     { provide: LinkedHospitalsReader, useClass: HomeHospitalsApiService },
     // Turno de trabalho e localização do hospital: provisórios (localStorage) até haver backend.
     { provide: HospitalSiteSource, useClass: ProvisionalHospitalSiteSource },
-    { provide: ShiftSource, useClass: ProvisionalShiftSource },
+    { provide: ShiftSource, useClass: ApiShiftSource },
     { provide: HospitalLinksSource, useClass: HospitalLinksApiService },
     { provide: LinkRevocationChecker, useClass: ApiLinkRevocationChecker },
     { provide: UnreadNotificationsReader, useClass: ApiUnreadNotificationsReader },

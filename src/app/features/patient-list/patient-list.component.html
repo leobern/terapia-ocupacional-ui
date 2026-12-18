@@ -17,6 +17,21 @@
     >
       @if (!readOnly()) {
         <span class="patient-list__register" pageHeaderActions>
+          @if (shift.mine() === null) {
+            <app-button
+              size="md"
+              appearance="outlined"
+              label="Iniciar turno de trabalho"
+              (click)="startTurn()"
+            />
+          } @else {
+            <app-button
+              size="md"
+              appearance="outlined"
+              label="Encerrar turno"
+              (click)="endTurn()"
+            />
+          }
           <app-button
             size="md"
             label="+ Cadastrar paciente"
@@ -35,7 +50,7 @@
         <div class="patient-list__turn-text">
           <h2 class="patient-list__turn-title">Turno de trabalho</h2>
           <p class="patient-list__turn-hint">
-            Toque nos pacientes que você vai visitar neste turno ({{
+            Escolha os pacientes que você vai atender neste turno ({{
               picked().size
             }}
             {{ picked().size === 1 ? 'escolhido' : 'escolhidos' }}).
@@ -45,7 +60,7 @@
           <app-button
             size="md"
             iconLeft="check"
-            label="Confirmar pacientes do turno"
+            label="Iniciar atendimento"
             [disabled]="turnSaving()"
             (click)="confirmTurn()"
           />
@@ -56,7 +71,13 @@
             (click)="leaveTurn()"
           />
         </div>
+        @if (turnError(); as error) {
+          <p class="patient-list__turn-error" role="alert">{{ error }}</p>
+        }
       </section>
+    }
+    @if (!turnMode() && turnError(); as error) {
+      <p class="patient-list__turn-error" role="alert">{{ error }}</p>
     }
 
     <!-- Figma 4690:24100: a faixa de datas fica ACIMA da tabela (à esquerda) e, à direita, ordenação e busca. -->
@@ -234,7 +255,7 @@
                                 @if (shift.takenBy().get(patient.id); as who) {
                                   <app-therapy-tag
                                     tone="active"
-                                    [label]="who"
+                                    [label]="'Em atendimento: ' + who"
                                   />
                                 }
                               </span>
@@ -360,7 +381,10 @@
                 }
                 <span class="patient-list__name">{{ patient.name }}</span>
                 @if (turnMode() && shift.takenBy().get(patient.id); as who) {
-                  <app-therapy-tag tone="active" [label]="who" />
+                  <app-therapy-tag
+                    tone="active"
+                    [label]="'Em atendimento: ' + who"
+                  />
                 }
               </span>
             }
