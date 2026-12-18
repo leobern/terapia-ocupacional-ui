@@ -10,6 +10,13 @@
       (backClick)="back()"
       (bellClick)="openNotifications()"
     >
+      @if (status() === 'ready' && canAssume()) {
+        <app-button
+          pageHeaderActions
+          label="Assumir paciente"
+          (click)="assume()"
+        />
+      }
       @if (status() === 'ready' && !readOnly()) {
         <app-button
           pageHeaderActions

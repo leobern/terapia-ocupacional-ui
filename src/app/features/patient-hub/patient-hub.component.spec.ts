@@ -1,4 +1,6 @@
 import { Location } from '@angular/common';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -991,6 +993,53 @@ describe('PatientHubComponent', () => {
       const f = await setup(source);
 
       expect(text(f)).not.toContain('Equipe responsável');
+    });
+
+    it('médico assume o paciente sem médico: POST e o responsável passa a ser ele', async () => {
+      TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+      const source = new FakeSource();
+
+      source.profile = { ...PROFILE, responsibleDoctor: null };
+      const f = await setup(source);
+      const http = TestBed.inject(HttpTestingController);
+      const button = (): HTMLElement | undefined =>
+        Array.from<HTMLElement>(f.nativeElement.querySelectorAll('button')).find(b =>
+          b.textContent.includes('Assumir paciente'),
+        );
+
+      button()?.click();
+      http.expectOne(r => r.method === 'POST' && r.url.endsWith('/pacientes/p1/medico-responsavel/assumir')).flush({});
+      await f.whenStable();
+      f.detectChanges();
+
+      expect(button()).toBeUndefined();
+      expect(text(f)).toContain('Michelle');
+    });
+
+    it('falha ao assumir mantém o botão; quem não é médico ou já tem médico não o vê', async () => {
+      TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+      const source = new FakeSource();
+
+      source.profile = { ...PROFILE, responsibleDoctor: null };
+      const f = await setup(source);
+      const http = TestBed.inject(HttpTestingController);
+
+      Array.from<HTMLElement>(f.nativeElement.querySelectorAll('button'))
+        .find(b => b.textContent.includes('Assumir paciente'))
+        ?.click();
+      http.expectOne(() => true).error(new ProgressEvent('x'));
+      await f.whenStable();
+      f.detectChanges();
+
+      expect(text(f)).toContain('Assumir paciente');
+      TestBed.resetTestingModule();
+      const other = await setup(new FakeSource());
+
+      expect(text(other)).not.toContain('Assumir paciente');
+      TestBed.resetTestingModule();
+      const nurse = await setup(source, 'p1', undefined, 'other');
+
+      expect(text(nurse)).not.toContain('Assumir paciente');
     });
 
     it('depois de salvar, o card mostra o novo diagnóstico e libera a próxima etapa', async () => {

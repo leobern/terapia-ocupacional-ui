@@ -1,4 +1,5 @@
 import { Location } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,7 +13,8 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { map } from 'rxjs';
+import { environment } from '@environments/environment';
+import { firstValueFrom, map } from 'rxjs';
 
 import { ButtonComponent } from '../../shared/components/button/button.component';
 import { DateStripComponent } from '../../shared/components/date-strip/date-strip.component';
@@ -159,6 +161,15 @@ export class PatientHubComponent implements OnInit {
         }
       : null;
   });
+
+  /** Só o médico assume, e só quando o paciente ainda não tem médico responsável. */
+  protected readonly canAssume = computed(
+    () =>
+      this.professional.read().role === 'doctor' &&
+      this.profile() !== null &&
+      this.responsible() === null &&
+      !this.readOnly(),
+  );
   /** Dia escolhido na faixa de datas (hoje por padrão); as Evoluções mostram o registro desse dia. */
   /** "Hoje" (relógio injetável): é o último dia da faixa e o dia aberto por padrão. */
   protected readonly today = inject(NOW)();
@@ -308,6 +319,7 @@ export class PatientHubComponent implements OnInit {
   private readonly now = inject(NOW);
   private readonly unread = inject(UnreadNotificationsReader);
   private readonly professional = inject(ProfessionalProfileReader);
+  private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   private readonly patientId = toSignal(this.route.paramMap.pipe(map(params => params.get('id'))), {
     initialValue: null,
@@ -468,6 +480,25 @@ export class PatientHubComponent implements OnInit {
   /** Tipo do erro de tela: sem rede quando o navegador está offline; senão erro ao carregar. */
   protected errorKind(): StateKind {
     return stateKindOfError(null);
+  }
+
+  /** "Assumir": o médico logado vira o responsável pelo paciente. */
+  protected async assume(): Promise<void> {
+    const id = String(this.patientId());
+
+    try {
+      await firstValueFrom(
+        this.http.post(`${environment.apiBaseUrl}/v1/pacientes/${id}/medico-responsavel/assumir`, null),
+      );
+      // O botão só existe com o perfil carregado, então há perfil a atualizar.
+      this.profile.update(p =>
+        Object.assign({}, p, {
+          responsibleDoctor: { name: this.professional.read().name, phone: null, specialty: null },
+        }),
+      );
+    } catch {
+      // mantém "sem médico": o botão segue disponível para nova tentativa
+    }
   }
 
   /** Vai ao próximo paciente da fila; no último, encerra a revisão e volta à lista. */
