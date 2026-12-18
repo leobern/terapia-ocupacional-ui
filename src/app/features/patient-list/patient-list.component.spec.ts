@@ -784,7 +784,7 @@ describe('PatientListComponent', () => {
   describe('Meus · Todos e divisão do dia', () => {
     const rows = (): string[] => qa('.data-table__tr .patient-list__name').map(n => n.textContent?.trim() ?? '');
     const click = async (label: string): Promise<void> => {
-      qa('.patient-list__scope-chip')
+      qa('app-segmented-switch button')
         .find(b => b.textContent?.trim() === label)
         ?.click();
       fixture.detectChanges();
@@ -803,7 +803,10 @@ describe('PatientListComponent', () => {
       ]);
       await create();
 
-      expect(q('[data-testid="patient-division"]')?.textContent?.trim()).toBe('Michelle 1 · Bruna 1 · sem médico 1');
+      expect(q('[data-testid="patient-division"]')?.textContent?.trim()).toBe(
+        'Divisão do dia: Michelle 1 · Bruna 1 · sem médico 1',
+      );
+
       expect(rows().length).toBe(3);
       await click('Meus');
 
@@ -939,9 +942,7 @@ describe('PatientListComponent', () => {
       rows()[0].click();
       rows()[2].click();
       await flush();
-      const confirm = qa('.patient-list__turn app-button button').find(b =>
-        b.textContent.includes('Iniciar atendimento'),
-      );
+      const confirm = qa('.patient-list__turn app-tip button').find(b => b.textContent.includes('Iniciar atendimento'));
 
       confirm?.click();
       await flush();
@@ -993,31 +994,45 @@ describe('PatientListComponent', () => {
       expect(router.navigate).not.toHaveBeenCalledWith(['/patients'], { replaceUrl: true });
     });
 
-    it('"Iniciar turno de trabalho" abre a escolha; "Encerrar turno" libera', async () => {
+    it('a lista não tem "Iniciar turno"; "Encerrar turno" só aparece com turno ativo e libera', async () => {
       source.result = Promise.resolve(census(2));
       await create();
       const button = (label: string): HTMLElement | undefined =>
         qa('app-button button').find(b => b.textContent.includes(label));
 
-      button('Iniciar turno de trabalho')?.click();
-      await flush();
+      expect(button('Iniciar turno de trabalho')).toBeUndefined();
+      expect(button('Encerrar turno')).toBeUndefined();
 
-      expect(router.navigate).toHaveBeenCalledWith(['/patients'], { queryParams: { turno: '1' } });
+      await startMine();
+      await TestBed.inject(ShiftService).refresh(1);
+      fixture.detectChanges();
+
       expect(button('Encerrar turno')).toBeDefined();
       button('Encerrar turno')?.click();
       await flush();
 
-      expect(button('Iniciar turno de trabalho')).toBeDefined();
+      expect(button('Encerrar turno')).toBeUndefined();
     });
 
-    it('falha ao iniciar o turno mostra o motivo em texto', async () => {
-      source.result = Promise.resolve(census(2));
-      await create();
-      spyOn(TestBed.inject(ShiftService), 'start').and.resolveTo({ ok: false, reason: 'error' });
-      await fixture.componentInstance.startTurn();
+    it('as ações do turno ficam a 8px, Cancelar à esquerda e Iniciar atendimento (verde) à direita', async () => {
+      await startMine();
+      await open();
+      const actions = q('.patient-list__turn-actions') as HTMLElement;
+
+      expect(getComputedStyle(actions).columnGap).toBe('8px');
+      expect(actions.children[0].tagName).toBe('APP-BUTTON');
+      expect(actions.children[1].querySelector('.tip--finish')).not.toBeNull();
+    });
+
+    it('a escolha de pacientes usa checkbox (multisseleção), não círculo', async () => {
+      await startMine();
+      await open();
+
+      expect(qa('.data-table__tr app-checkbox').length).toBeGreaterThan(0);
+      qa('.data-table__tr app-checkbox button')[0].click();
       await flush();
 
-      expect(q('.patient-list__turn-error')?.textContent).toContain('Não foi possível iniciar o turno');
+      expect(qa('.data-table__tr app-checkbox button[aria-checked="true"]').length).toBe(1);
     });
 
     it('cancelar volta à lista normal sem gravar', async () => {

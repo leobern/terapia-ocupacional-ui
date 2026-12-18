@@ -62,6 +62,8 @@
 // Mobile: o cadastro vem pelo menu de atalhos da barra inferior (como a Home).
 .patient-list__register {
   display: none;
+  align-items: center;
+  gap: tokens.$space-8;
 
   @include breakpoints.md {
     display: inline-flex;
@@ -377,12 +379,9 @@
 .patient-list__turn-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: tokens.$space-16;
-}
-
-.patient-list__check {
-  flex: none;
-  color: tokens.c(secondary);
+  align-items: center;
+  justify-content: flex-end;
+  gap: tokens.$space-8;
 }
 
 // Resultados da busca em outras datas: um rótulo com a data acima de cada tabela (Thiago, 2026-11-25).
@@ -391,29 +390,6 @@
   color: tokens.c(content-1);
 
   @include typography.title-md;
-}
-
-.patient-list__scope {
-  display: flex;
-  gap: tokens.$space-8;
-}
-
-.patient-list__scope-chip {
-  min-height: 44px;
-  padding: 0 tokens.$space-16;
-  border: 1px solid tokens.c(border-2);
-  border-radius: tokens.$radius-12;
-  background: transparent;
-  color: tokens.c(content-1);
-  cursor: pointer;
-
-  @include typography.label-lg;
-
-  &--on {
-    border-color: tokens.c(secondary);
-    background: tokens.c(secondary);
-    color: tokens.c(content-6);
-  }
 }
 
 .patient-list__division {

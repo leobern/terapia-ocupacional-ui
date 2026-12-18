@@ -37,6 +37,7 @@ import { ROLE_LABELS } from '../administration/administration.models';
 import { ManagerAccessReader } from '../hospital-team/hospital-invite-port';
 import { ChangeLocationAction } from '../patient-hub/change-location/change-location.action';
 import { MoveBedAction } from '../patient-hub/move-bed/move-bed.action';
+import { shiftFailureMessage, ShiftService } from '../shift/shift.service';
 import { HomeErrorComponent } from './components/home-error/home-error.component';
 import { HomeSkeletonComponent } from './components/home-skeleton/home-skeleton.component';
 import { DailyPatientsSource, DailyPatientsSummary } from './daily-patients';
@@ -134,6 +135,8 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   protected readonly context = inject(HospitalContextService);
   protected readonly launch = inject(LaunchService);
+  protected readonly shift = inject(ShiftService);
+  protected readonly turnError = signal<string | null>(null);
   protected readonly viewport = inject(ViewportBreakpointService);
   protected readonly unreadCount = signal(0);
   protected readonly summary = signal<DailyPatientsSummary | null>(null);
@@ -235,6 +238,7 @@ export class HomeComponent implements OnInit, OnDestroy {
         this.resetFeed();
       } else {
         void this.launch.refresh(hospitalId, new Date());
+        void this.shift.refresh(hospitalId);
         void this.loadSummary(hospitalId);
         void this.loadFirstBatch(hospitalId);
       }
@@ -349,6 +353,29 @@ export class HomeComponent implements OnInit, OnDestroy {
     void this.router.navigate(['/notifications'], {
       queryParams: hospitalId === undefined ? {} : { hospitalId },
     });
+  }
+
+  /** Inicia o turno (sem geolocalização por ora) e abre a escolha dos pacientes. */
+  async startTurn(): Promise<void> {
+    const hospitalId = this.context.selected()?.id;
+
+    if (hospitalId === undefined) {
+      return;
+    }
+    this.turnError.set(null);
+    const result = await this.shift.start(hospitalId);
+
+    if (!result.ok) {
+      this.turnError.set(shiftFailureMessage(result));
+
+      return;
+    }
+    await this.router.navigate(['/patients'], { queryParams: { turno: '1' } });
+  }
+
+  /** Encerra o turno do profissional e libera os pacientes dele. */
+  async endTurn(): Promise<void> {
+    await this.shift.end();
   }
 
   /** Contador "a lançar": abre a lista de pacientes já filtrada. */

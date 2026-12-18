@@ -371,6 +371,17 @@
 }
 
 // Linha do hospital: seletor, "Iniciar turno de trabalho" (16px ao lado) e, à direita, "Cadastrar hospital".
+.home__turn {
+  margin-inline-start: auto;
+}
+
+.home__turn-error {
+  margin: 0;
+  color: tokens.c(comm-alert);
+
+  @include typography.body-md;
+}
+
 .home__hospital-row {
   min-height: 40px;
   display: flex;

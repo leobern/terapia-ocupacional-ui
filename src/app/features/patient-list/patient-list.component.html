@@ -17,14 +17,7 @@
     >
       @if (!readOnly()) {
         <span class="patient-list__register" pageHeaderActions>
-          @if (shift.mine() === null) {
-            <app-button
-              size="md"
-              appearance="outlined"
-              label="Iniciar turno de trabalho"
-              (click)="startTurn()"
-            />
-          } @else {
+          @if (shift.mine() !== null) {
             <app-button
               size="md"
               appearance="outlined"
@@ -59,16 +52,15 @@
         <div class="patient-list__turn-actions">
           <app-button
             size="md"
-            iconLeft="check"
-            label="Iniciar atendimento"
-            [disabled]="turnSaving()"
-            (click)="confirmTurn()"
-          />
-          <app-button
-            size="md"
-            appearance="ghost"
+            appearance="outlined"
             label="Cancelar"
             (click)="leaveTurn()"
+          />
+          <app-tip
+            label="Iniciar atendimento"
+            [finish]="true"
+            [disabled]="turnSaving()"
+            (click)="confirmTurn()"
           />
         </div>
         @if (turnError(); as error) {
@@ -89,26 +81,12 @@
       />
       <div class="patient-list__filters">
         @if (myUserId !== null) {
-          <div class="patient-list__scope" role="group" aria-label="Pacientes">
-            <button
-              type="button"
-              class="patient-list__scope-chip"
-              [class.patient-list__scope-chip--on]="scope() === 'mine'"
-              [attr.aria-pressed]="scope() === 'mine'"
-              (click)="scope.set('mine')"
-            >
-              Meus
-            </button>
-            <button
-              type="button"
-              class="patient-list__scope-chip"
-              [class.patient-list__scope-chip--on]="scope() === 'all'"
-              [attr.aria-pressed]="scope() === 'all'"
-              (click)="scope.set('all')"
-            >
-              Todos
-            </button>
-          </div>
+          <app-segmented-switch
+            ariaLabel="Pacientes"
+            [options]="scopeOptions"
+            [value]="scope()"
+            (valueChange)="scope.set($any($event))"
+          />
         }
         <button
           type="button"
@@ -130,7 +108,7 @@
 
     @if (division() !== '') {
       <p class="patient-list__division" data-testid="patient-division">
-        {{ division() }}
+        Divisão do dia: {{ division() }}
       </p>
     }
 
@@ -367,13 +345,11 @@
             @case ('name') {
               <span class="patient-list__name-cell">
                 @if (turnMode()) {
-                  <ph-icon
-                    class="patient-list__check"
-                    [name]="
-                      picked().has(patient.id) ? 'check-circle' : 'circle'
-                    "
-                    [weight]="picked().has(patient.id) ? 'fill' : 'regular'"
-                    [size]="24"
+                  <app-checkbox
+                    [ariaLabel]="'Escolher ' + patient.name"
+                    [checked]="picked().has(patient.id)"
+                    [disabled]="shift.takenBy().has(patient.id)"
+                    (toggled)="togglePicked(patient.id)"
                   />
                 }
                 <span class="patient-list__name">{{ patient.name }}</span>

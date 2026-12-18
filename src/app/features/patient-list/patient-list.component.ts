@@ -6,6 +6,7 @@ import { map, of } from 'rxjs';
 
 import { ClinicalParamsService } from '../../shared/clinical-rules/clinical-params.service';
 import { ButtonComponent } from '../../shared/components/button/button.component';
+import { CheckboxComponent } from '../../shared/components/checkbox/checkbox.component';
 import {
   DataTableActionDirective,
   DataTableCellDirective,
@@ -18,10 +19,15 @@ import { GraphMetaComponent } from '../../shared/components/graph-meta/graph-met
 import { PageContainerComponent } from '../../shared/components/page-container/page-container.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { SearchFieldComponent } from '../../shared/components/search-field/search-field.component';
+import {
+  type SegmentedOption,
+  SegmentedSwitchComponent,
+} from '../../shared/components/segmented-switch/segmented-switch.component';
 import { type StateKind, stateKindOfError } from '../../shared/components/state-message/state-kind';
 import { StateMessageComponent } from '../../shared/components/state-message/state-message.component';
 import { SwipeRowComponent } from '../../shared/components/swipe-row/swipe-row.component';
 import { TherapyTagComponent } from '../../shared/components/therapy-tag/therapy-tag.component';
+import { TipComponent } from '../../shared/components/tip/tip.component';
 import { PhIconComponent } from '../../shared/icons/ph-icon/ph-icon.component';
 import { LaunchService } from '../../shared/launch/launch.service';
 import { AiAssistantService } from '../../shared/services/ai-assistant.service';
@@ -36,7 +42,7 @@ import { UnreadNotificationsReader } from '../home/unread-notifications-reader';
 import { ChangeLocationAction } from '../patient-hub/change-location/change-location.action';
 import { MoveBedAction } from '../patient-hub/move-bed/move-bed.action';
 import { PatientRegistrationAction } from '../patient-registration/patient-registration.action';
-import { shiftFailureMessage, ShiftService } from '../shift/shift.service';
+import { ShiftService } from '../shift/shift.service';
 import {
   adequacyLabel,
   birthLabel,
@@ -177,6 +183,9 @@ const PULL_THRESHOLD = 80;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ButtonComponent,
+    CheckboxComponent,
+    SegmentedSwitchComponent,
+    TipComponent,
     NgTemplateOutlet,
     DataTableActionDirective,
     DataTableCellDirective,
@@ -259,6 +268,10 @@ export class PatientListComponent implements OnInit {
   /** Pacientes que passam na busca (o título continua contando todos). */
   /** Meus · Todos (jornada clínica): "Meus" mostra só os pacientes do médico logado. */
   readonly scope = signal<'all' | 'mine'>('all');
+  readonly scopeOptions: readonly SegmentedOption[] = [
+    { label: 'Meus', value: 'mine' },
+    { label: 'Todos', value: 'all' },
+  ];
   /** Id do usuário logado; sem ele (dev sem sessão) o filtro "Meus" fica oculto. */
   readonly myUserId = inject(ProfessionalProfileReader, { optional: true })?.read().id ?? null;
   /** Divisão do dia por médico: "Michelle 8 · Bruna 7 · sem médico 2"; some quando ninguém tem médico definido. */
@@ -752,24 +765,6 @@ export class PatientListComponent implements OnInit {
     } finally {
       this.turnSaving.set(false);
     }
-  }
-
-  /** Inicia o turno (sem geolocalização por ora) e abre a escolha dos pacientes. */
-  async startTurn(): Promise<void> {
-    const hospitalId = this.context.selected()?.id;
-
-    if (hospitalId === undefined) {
-      return;
-    }
-    this.turnError.set(null);
-    const result = await this.shift.start(hospitalId);
-
-    if (!result.ok) {
-      this.turnError.set(shiftFailureMessage(result));
-
-      return;
-    }
-    await this.router.navigate(['/patients'], { queryParams: { turno: '1' } });
   }
 
   /** Encerra o turno do profissional e libera os pacientes dele. */
