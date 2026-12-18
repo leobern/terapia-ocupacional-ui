@@ -33,6 +33,16 @@
         {{ situationText() }}
       </p>
     }
+    @if (toLaunch() > 0) {
+      <button
+        type="button"
+        class="card-patients__launch"
+        data-testid="card-launch"
+        (click)="$event.stopPropagation(); launchClick.emit()"
+      >
+        {{ toLaunch() }} a lançar
+      </button>
+    }
     @if (hasAdequacy()) {
       <div class="card-patients__legend">
         @if (averageCaloricPercentage() !== null) {

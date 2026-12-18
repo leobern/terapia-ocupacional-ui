@@ -203,4 +203,24 @@ describe('CardPatientsComponent', () => {
 
     expect(text()).toBe('');
   });
+
+  it('contador "a lançar" aparece só com pendência e abre a lista sem disparar o clique do card', async () => {
+    await createWith({});
+    const cardClicks = jasmine.createSpy('cardClicks');
+    const launchClicks = jasmine.createSpy('launchClicks');
+    const button = (): HTMLButtonElement | null => fixture.nativeElement.querySelector('[data-testid="card-launch"]');
+
+    fixture.componentInstance.cardClick.subscribe(cardClicks);
+    fixture.componentInstance.launchClick.subscribe(launchClicks);
+
+    expect(button()).toBeNull();
+    fixture.componentRef.setInput('toLaunch', 3);
+    fixture.detectChanges();
+
+    expect(button()?.textContent?.trim()).toBe('3 a lançar');
+    button()?.click();
+
+    expect(launchClicks).toHaveBeenCalledTimes(1);
+    expect(cardClicks).not.toHaveBeenCalled();
+  });
 });

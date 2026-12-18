@@ -377,6 +377,12 @@ export class PatientListComponent implements OnInit {
   private readonly clinicalParams = inject(ClinicalParamsService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly launchRequested = toSignal(
+    (this.route?.queryParamMap ?? of<ParamMap | null>(null)).pipe(
+      map((p: ParamMap | null) => p?.get('lancar') === '1'),
+    ),
+    { initialValue: false },
+  );
   private readonly turnRequested = toSignal(
     (this.route?.queryParamMap ?? of<ParamMap | null>(null)).pipe(map((p: ParamMap | null) => p?.get('turno') === '1')),
     { initialValue: false },
@@ -467,6 +473,12 @@ export class PatientListComponent implements OnInit {
       if (hospitalId !== undefined) {
         void this.shift.refresh(hospitalId);
         void this.launch.refresh(hospitalId, this.selectedDate());
+      }
+    });
+    // Vindo do contador "a lançar" da Home (`?lancar=1`), a lista já abre filtrada.
+    effect(() => {
+      if (this.launchRequested()) {
+        untracked(() => this.onlyToLaunch.set(true));
       }
     });
     // Ao entrar na escolha do turno, parte dos pacientes já gravados no turno.

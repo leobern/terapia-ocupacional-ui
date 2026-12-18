@@ -112,3 +112,16 @@
     cursor: default;
   }
 }
+
+.card-patients__launch {
+  @include typography.label-md;
+
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 tokens.$space-8;
+  border: 0;
+  background: transparent;
+  color: tokens.c(secondary);
+  text-decoration: underline;
+  cursor: pointer;
+}

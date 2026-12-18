@@ -171,7 +171,9 @@
               [averageCaloricPercentage]="s.averageCaloricPercentage"
               [averageProteinPercentage]="s.averageProteinPercentage"
               [situations]="s.situations ?? null"
+              [toLaunch]="launch.toLaunchCount()"
               (cardClick)="onViewPatients()"
+              (launchClick)="onViewToLaunch()"
             />
           }
 

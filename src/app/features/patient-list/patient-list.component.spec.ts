@@ -814,6 +814,14 @@ describe('PatientListComponent', () => {
     });
   });
 
+  it('vindo do contador da Home (?lancar=1) a lista já abre filtrada em "A lançar"', async () => {
+    query$.next(convertToParamMap({ lancar: '1' }));
+    source.result = Promise.resolve(census(2));
+    await create();
+
+    expect(q('[data-testid="launch-filter"]')?.getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('filtro "A lançar" mostra só quem tem algo novo e a tag aparece na coluna Status', async () => {
     source.result = Promise.resolve(census(3));
     await create();

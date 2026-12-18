@@ -27,6 +27,7 @@ import { TagComponent } from '../../shared/components/tag/tag.component';
 import { UserAvatarComponent } from '../../shared/components/user-avatar/user-avatar.component';
 import { ClickOutsideDirective } from '../../shared/directives/click-outside.directive';
 import { PhIconComponent } from '../../shared/icons/ph-icon/ph-icon.component';
+import { LaunchService } from '../../shared/launch/launch.service';
 import { AiAssistantService } from '../../shared/services/ai-assistant.service';
 import { ScreenActionsService } from '../../shared/services/screen-actions.service';
 import { HOME_CONTEXT } from '../../shared/services/screen-contexts';
@@ -132,6 +133,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   readonly isFeedEmpty = computed(() => this.feedLoaded() && this.notifications().length === 0);
 
   protected readonly context = inject(HospitalContextService);
+  protected readonly launch = inject(LaunchService);
   protected readonly viewport = inject(ViewportBreakpointService);
   protected readonly unreadCount = signal(0);
   protected readonly summary = signal<DailyPatientsSummary | null>(null);
@@ -232,6 +234,7 @@ export class HomeComponent implements OnInit, OnDestroy {
         this.summary.set(null);
         this.resetFeed();
       } else {
+        void this.launch.refresh(hospitalId, new Date());
         void this.loadSummary(hospitalId);
         void this.loadFirstBatch(hospitalId);
       }
@@ -346,6 +349,11 @@ export class HomeComponent implements OnInit, OnDestroy {
     void this.router.navigate(['/notifications'], {
       queryParams: hospitalId === undefined ? {} : { hospitalId },
     });
+  }
+
+  /** Contador "a lançar": abre a lista de pacientes já filtrada. */
+  onViewToLaunch(): void {
+    void this.router.navigate(['/patients'], { queryParams: { lancar: '1' } });
   }
 
   /** Card de pacientes do dia: leva à listagem de pacientes. */

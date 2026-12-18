@@ -44,6 +44,9 @@ export class CardPatientsComponent {
   // anti-padrão de dois elementos interativos aninhados (um focável dentro
   // do outro) que confundiria navegação por teclado/leitor de tela.
   readonly cardClick = output();
+  /** Quantos pacientes têm algo a lançar no sistema do hospital; o botão abre a lista já filtrada. */
+  readonly toLaunch = input(0);
+  readonly launchClick = output();
 
   protected readonly situationText = computed(() => {
     const s = this.situations();

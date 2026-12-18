@@ -600,6 +600,13 @@ describe('HomeComponent', () => {
       expect(q('.home__empty')).toBeNull();
     });
 
+    it('o contador "a lançar" abre a lista de pacientes filtrada', async () => {
+      await setup();
+      fixture.componentInstance.onViewToLaunch();
+
+      expect(navigate).toHaveBeenCalledWith(['/patients'], { queryParams: { lancar: '1' } });
+    });
+
     it('ignores the patients-card callback (listing screen is a separate spec)', async () => {
       await setup();
 
