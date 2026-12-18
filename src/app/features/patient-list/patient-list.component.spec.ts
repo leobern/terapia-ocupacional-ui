@@ -736,15 +736,18 @@ describe('PatientListComponent', () => {
           ?.querySelector('td:nth-child(7)')
           ?.textContent?.trim() ?? '';
 
-      expect(statusOf('Ana Souza')).toBe('Primeira avaliação');
-      expect(statusOf('Bruno Lima')).toBe('Finalizado');
-      expect(statusOf('Carla Dias')).toBe('NA');
+      // A situação da jornada clínica vem primeiro; as tags de fluxo (Primeira avaliação, Finalizado) vêm depois.
+      expect(statusOf('Ana Souza')).toContain('Primeira avaliação');
+      expect(statusOf('Bruno Lima')).toContain('Finalizado');
+      expect(statusOf('Carla Dias')).not.toContain('Finalizado');
+      expect(statusOf('Carla Dias')).not.toContain('Primeira avaliação');
+      expect(statusOf('Ana Souza')).toMatch(/Em ajuste|Em meta|Aguardando início/u);
       expect(
         rows.find(r => r.textContent?.includes('Bruno'))?.querySelector('.patient-list__name-cell')?.textContent,
       ).not.toContain('Finalizado');
     });
 
-    it('ordena pela coluna Status; linhas sem tag ficam sempre no fim', () => {
+    it('ordena pela coluna Status (texto das tags, situação primeiro)', () => {
       const header = Array.from(fixture.nativeElement.querySelectorAll('th .data-table__sort')).find(b =>
         (b as HTMLElement).textContent?.includes('Status'),
       ) as HTMLButtonElement;
@@ -752,7 +755,7 @@ describe('PatientListComponent', () => {
       header.click();
       fixture.detectChanges();
 
-      expect(names()).toEqual(['Bruno Lima', 'Ana Souza', 'Carla Dias']);
+      expect(names()).toEqual(['Carla Dias', 'Bruno Lima', 'Ana Souza']);
 
       header.click();
       fixture.detectChanges();

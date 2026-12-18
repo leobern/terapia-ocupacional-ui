@@ -1,3 +1,4 @@
+import { attentionLevel, patientSituation } from '../../shared/clinical-rules/clinical-rules';
 import { isReviewDay } from '../patient-hub/plan/review-cadence';
 import { CensusPatient, PatientCard } from './patient-list.models';
 
@@ -52,8 +53,27 @@ export function assemblePatientList(
 
       return { p, reassessmentDue };
     })
-    .map(({ p, reassessmentDue }) => ({
+    .map(({ p, reassessmentDue }) => {
+      const therapyDays = p.therapyStartDate === null ? null : daysBetween(p.therapyStartDate, day);
+      // Prescrita sem registro de "não iniciou": o início é presumido no D1.
+      const situation = patientSituation({
+        caloriePct: p.adequacy?.caloric ?? null,
+        prescribed: p.adequacy !== null,
+        proteinPct: p.adequacy?.protein ?? null,
+        started: p.adequacy !== null,
+      });
+
+      return {
+        attention: attentionLevel(therapyDays === null ? null : therapyDays + 1, situation, false),
+        p,
+        reassessmentDue,
+        situation,
+        therapyDays,
+      };
+    })
+    .map(({ attention, p, reassessmentDue, situation, therapyDays }) => ({
       adequacy: p.adequacy,
+      attention,
       age: p.birthDate === null ? null : ageOn(p.birthDate, day),
       bed: p.bed,
       birthDate: p.birthDate,
@@ -63,7 +83,8 @@ export function assemblePatientList(
       name: p.name,
       reassessmentDue,
       therapy: p.therapy,
-      therapyDays: p.therapyStartDate === null ? null : daysBetween(p.therapyStartDate, day),
+      situation,
+      therapyDays,
       ward: p.ward,
     }))
     .sort((a, b) => a.ward.localeCompare(b.ward, 'pt-BR') || a.bed.localeCompare(b.bed, 'pt-BR', { numeric: true }));

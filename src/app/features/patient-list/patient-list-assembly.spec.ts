@@ -154,4 +154,29 @@ describe('assemblePatientList', () => {
       expect(finished({ reassessmentDone: true }, week[0])).toBe(true);
     });
   });
+
+  it('situação da jornada: sem prescrição aguarda; abaixo de 90% ajusta; 90% ou mais está em meta', () => {
+    const [none, low, ok] = assemblePatientList(
+      [
+        { ...base, adequacy: null, bed: '1', id: 'n' },
+        { ...base, bed: '2', id: 'l' },
+        { ...base, adequacy: { caloric: 95, protein: 100 }, bed: '3', id: 'o' },
+      ],
+      1,
+      day,
+    );
+
+    expect([none.situation, low.situation, ok.situation]).toEqual(['awaiting-start', 'adjusting', 'on-target']);
+  });
+
+  it('atenção: D1 a D3 sem alerta; D4 atenção; D7 ação obrigatória; em meta ou sem início nunca', () => {
+    const at = (start: string | null, adequacy = base.adequacy): string =>
+      assemblePatientList([{ ...base, adequacy, therapyStartDate: start }], 1, day)[0].attention;
+
+    expect(at('2026-01-16')).toBe('none');
+    expect(at('2026-01-15')).toBe('attention');
+    expect(at('2026-01-12')).toBe('mandatory');
+    expect(at('2026-01-01', { caloric: 100, protein: 100 })).toBe('none');
+    expect(at(null)).toBe('none');
+  });
 });

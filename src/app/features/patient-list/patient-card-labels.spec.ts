@@ -1,4 +1,11 @@
-import { adequacyLabel, dailyAdequacy, goalLabel, hasAdequacy, therapyStartLabel } from './patient-card-labels';
+import {
+  adequacyLabel,
+  dailyAdequacy,
+  goalLabel,
+  hasAdequacy,
+  statusTags,
+  therapyStartLabel,
+} from './patient-card-labels';
 
 describe('patient-card-labels', () => {
   it('formata o início da terapia', () => {
@@ -38,5 +45,28 @@ describe('patient-card-labels', () => {
     expect(goalLabel(10)).toBe('10% · crítico');
     expect(goalLabel(30)).toBe('30% · alerta');
     expect(goalLabel(50)).toBe('50% · na meta');
+  });
+});
+
+describe('statusTags da jornada clínica', () => {
+  const base = { finished: false, firstEvaluation: false };
+
+  it('sem situação mantém só as tags de fluxo', () => {
+    expect(statusTags(base)).toEqual([]);
+  });
+
+  it('a situação vem primeiro; só "Em meta" é ativa; atenção entra depois', () => {
+    expect(statusTags({ ...base, situation: 'on-target' })).toEqual([{ label: 'Em meta', tone: 'active' }]);
+    expect(statusTags({ ...base, situation: 'adjusting' })).toEqual([{ label: 'Em ajuste', tone: 'neutral' }]);
+    expect(statusTags({ ...base, situation: 'awaiting-start' })).toEqual([
+      { label: 'Aguardando início', tone: 'neutral' },
+    ]);
+
+    expect(
+      statusTags({ ...base, attention: 'attention', finished: true, situation: 'adjusting' }).map(t => t.label),
+    ).toEqual(['Em ajuste', 'Merece atenção', 'Finalizado']);
+
+    expect(statusTags({ ...base, attention: 'mandatory' }).map(t => t.label)).toEqual(['Ação necessária']);
+    expect(statusTags({ ...base, attention: 'none' })).toEqual([]);
   });
 });

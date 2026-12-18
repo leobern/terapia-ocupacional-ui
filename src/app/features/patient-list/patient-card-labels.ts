@@ -1,3 +1,4 @@
+import { type AttentionLevel, type PatientSituation } from '../../shared/clinical-rules/clinical-rules';
 import { Adequacy } from './patient-list.models';
 
 /**
@@ -77,11 +78,36 @@ export interface StatusTag {
   readonly tone: 'active' | 'neutral';
 }
 
+export const SITUATION_LABELS: Readonly<Record<PatientSituation, string>> = {
+  adjusting: 'Em ajuste',
+  'awaiting-start': 'Aguardando início',
+  'on-target': 'Em meta',
+};
+
+export const ATTENTION_LABELS: Readonly<Record<AttentionLevel, string>> = {
+  attention: 'Merece atenção',
+  mandatory: 'Ação necessária',
+  none: '',
+};
+
 export function statusTags(patient: {
+  readonly attention?: AttentionLevel;
   readonly finished: boolean;
   readonly firstEvaluation: boolean;
+  readonly situation?: PatientSituation;
 }): readonly StatusTag[] {
   return [
+    ...(patient.situation === undefined
+      ? []
+      : [
+          {
+            label: SITUATION_LABELS[patient.situation],
+            tone: patient.situation === 'on-target' ? ('active' as const) : ('neutral' as const),
+          },
+        ]),
+    ...(patient.attention === undefined || patient.attention === 'none'
+      ? []
+      : [{ label: ATTENTION_LABELS[patient.attention], tone: 'active' as const }]),
     ...(patient.finished ? [{ label: 'Finalizado', tone: 'neutral' as const }] : []),
     ...(patient.firstEvaluation ? [{ label: 'Primeira avaliação', tone: 'active' as const }] : []),
   ];
