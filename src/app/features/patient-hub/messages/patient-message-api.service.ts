@@ -51,6 +51,7 @@ export class PatientMessageApiService extends PatientMessageSource {
       request.recipientSpecs ?? request.recipients.map(r => ({ professionalId: r.id, type: 'PESSOA' }));
     const body = await firstValueFrom(
       this.http.post<RegistroPacienteDto>(`${environment.apiBaseUrl}/v1/pacientes/${id}/mensagens`, {
+        ...(request.category === undefined ? {} : { categoria: request.category }),
         content: request.content,
         destinatarios: specs,
       }),

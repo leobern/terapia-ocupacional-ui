@@ -431,6 +431,7 @@ describe('PatientHubComponent', () => {
       expect(form?.title).toBe('Nova mensagem');
       expect(form?.fields.map(field => [field.id, field.kind, field.required])).toEqual([
         ['recipients', 'mention', true],
+        ['category', 'select', false],
         ['message', 'text', true],
       ]);
     });

@@ -44,6 +44,7 @@ import {
 } from '../../shared/services/screen-actions.service';
 import { NOTIFICATIONS_CONTEXT } from '../../shared/services/screen-contexts';
 import { type DirectoryUser } from '../../shared/services/user-directory';
+import { MESSAGE_CATEGORY_LABELS } from '../../shared/utils/message-categories';
 import { formatRelativeTime } from '../../shared/utils/relative-time';
 import { HospitalContextService } from '../home/hospital-context.service';
 import { AnnouncementAssistant } from './assistant/announcement-assistant';
@@ -336,8 +337,10 @@ export class NotificationsComponent implements OnDestroy {
   }
 
   /** `type` a passar para `app-card-notify` — usado no template para as 2 seções. */
-  kindLabel(type: NotificationType): string {
-    return KIND_LABELS[type];
+  kindLabel(notification: Notification): string {
+    const category = notification.category == null ? undefined : MESSAGE_CATEGORY_LABELS[notification.category];
+
+    return category === undefined ? KIND_LABELS[notification.type] : `${KIND_LABELS[notification.type]} · ${category}`;
   }
 
   cardType(id: number): CardNotifyType {

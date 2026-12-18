@@ -29,6 +29,7 @@ import { formatShortYearDate } from '../../utils/br-date';
 import { AccordionComponent, type AccordionState } from '../accordion/accordion.component';
 import { AvatarComponent } from '../avatar/avatar.component';
 import { ButtonComponent } from '../button/button.component';
+import { DropdownSelectComponent } from '../dropdown-select/dropdown-select.component';
 
 /** `@` seguido de letras no FIM do texto: o trecho que o autocomplete está completando. */
 const MENTION_TOKEN = /@([^\s@]*)$/u;
@@ -47,6 +48,7 @@ const MENTION_TOKEN = /@([^\s@]*)$/u;
     AutoResizeTextareaDirective,
     AvatarComponent,
     ButtonComponent,
+    DropdownSelectComponent,
     NgTemplateOutlet,
     PhIconComponent,
   ],

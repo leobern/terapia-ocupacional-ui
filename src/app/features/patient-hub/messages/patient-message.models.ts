@@ -41,7 +41,11 @@ export interface RecipientSpec {
  * Contrato de gravação: autor e data/hora seguem para a trilha de auditoria imutável (Princípio V).
  * `recipientSpecs` é o que o profissional confirmou (@todos ou pessoas); sem ele, valem `recipients`.
  */
-export type PatientRecordRequest = Omit<PatientRecord, 'id'> & { readonly recipientSpecs?: readonly RecipientSpec[] };
+export type PatientRecordRequest = Omit<PatientRecord, 'id'> & {
+  /** Tipo fechado da mensagem (código do backend); ausente = sem tipo. */
+  readonly category?: string;
+  readonly recipientSpecs?: readonly RecipientSpec[];
+};
 
 export function formatRecordTime(iso: string): string {
   return formatDateTimeShortYear(iso);

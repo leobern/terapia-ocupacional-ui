@@ -184,6 +184,16 @@
         </ul>
       }
     }
+    @case ('select') {
+      <app-dropdown-select
+        [ariaLabel]="field.label"
+        [boxed]="true"
+        [options]="field.options ?? []"
+        [placeholder]="field.placeholder"
+        [value]="text(field)"
+        (valueChange)="onText(field, $event)"
+      />
+    }
     @case ('date') {
       <input
         type="date"

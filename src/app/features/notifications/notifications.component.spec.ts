@@ -434,6 +434,23 @@ describe('NotificationsComponent', () => {
     ];
 
     for (const tab of ['pending', 'resolved'] as const) {
+      it(`seção ${tab}: a mensagem com tipo fechado mostra o tipo junto do rótulo`, async () => {
+        const typed = { ...mixed()[0], category: 'PEDIDO_VISITA' };
+        const plain = { ...mixed()[0], category: 'DESCONHECIDO', id: 99 };
+
+        await configureStore(
+          tab === 'pending'
+            ? { status: 'success', pendingItems: [typed, plain] }
+            : { activeTab: 'resolved', resolvedItems: [typed, plain], resolvedLoaded: true, status: 'success' },
+        );
+        createComponent();
+        const labels = Array.from(fixture.nativeElement.querySelectorAll('.card-notify__kind-label')).map(e =>
+          (e as HTMLElement).textContent?.trim(),
+        );
+
+        expect(labels).toEqual(['Mensagem de paciente · Pedido de visita', 'Mensagem de paciente']);
+      });
+
       it(`seção ${tab}: identifica cada tipo em texto, "Vencida" só na vencida e sem paciente no comunicado`, async () => {
         await configureStore(
           tab === 'pending'

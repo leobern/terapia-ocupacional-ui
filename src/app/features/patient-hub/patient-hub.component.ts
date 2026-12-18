@@ -39,6 +39,7 @@ import {
 import { PATIENT_HUB_CONTEXT } from '../../shared/services/screen-contexts';
 import { type DirectoryUser } from '../../shared/services/user-directory';
 import { ViewportBreakpointService } from '../../shared/services/viewport-breakpoint.service';
+import { MESSAGE_CATEGORIES, messageCategoryCode } from '../../shared/utils/message-categories';
 import { DailyAdequacy } from '../daily-evolution/adequacy/adequacy.models';
 import { DailyAdequacyService } from '../daily-evolution/adequacy/daily-adequacy.service';
 import { FollowUpStatusComponent } from '../follow-up-closure/follow-up-status.component';
@@ -756,6 +757,14 @@ export class PatientHubComponent implements OnInit {
             requiredMessage: 'Informe ao menos um destinatário para enviar a mensagem.',
           },
           {
+            id: 'category',
+            kind: 'select',
+            label: 'Qual é o tipo da mensagem?',
+            options: MESSAGE_CATEGORIES.map(c => c.label),
+            placeholder: 'Selecione o tipo (opcional)',
+            required: false,
+          },
+          {
             id: 'message',
             kind: 'text',
             label: 'Qual é a mensagem?',
@@ -795,6 +804,7 @@ export class PatientHubComponent implements OnInit {
     const request: PatientRecordRequest = {
       at: this.now().toISOString(),
       author: this.professional.read().name,
+      category: messageCategoryCode((values['category'] as string | undefined) ?? ''),
       content: values['message'] as string,
       patientId,
       recipientSpecs: specs,
