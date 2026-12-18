@@ -372,7 +372,10 @@
 
 // Linha do hospital: seletor, "Iniciar turno de trabalho" (16px ao lado) e, à direita, "Cadastrar hospital".
 .home__turn {
-  margin-inline-start: auto;
+  // Figma 4591:216: no mobile o botão primário desce para a linha de baixo, à esquerda; no desktop fica à direita.
+  @include breakpoints.md {
+    margin-inline-start: auto;
+  }
 }
 
 .home__turn-error {
