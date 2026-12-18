@@ -13,6 +13,7 @@ import { PrescriptionSource } from '../prescription/prescription-source';
 import { type DynamicRecord } from './dynamic-layout.models';
 import { DynamicLayoutSource } from './dynamic-layout-source';
 import {
+  deviceSummary,
   type EntryField,
   entryNumber,
   type EntrySchema,
@@ -129,7 +130,7 @@ export class RecordDetailComponent {
   private readonly params = inject(ClinicalParamsService);
   private readonly editor = inject(AssistantEditorController);
   private readonly actions = computed<readonly EditorAction[]>(() =>
-    this.canSave() ? [{ finish: true, id: 'save', label: 'Registrar' }] : [],
+    this.canSave() ? [{ finish: true, id: 'save', label: this.schema()?.actionLabel ?? 'Registrar' }] : [],
   );
 
   constructor() {
@@ -174,6 +175,9 @@ export class RecordDetailComponent {
 
   /** "70 / 180 mg/dL", "Direito · 32 kgf": os campos preenchidos da entrada, na ordem do esquema. */
   protected summary(entry: RecordEntry): string {
+    if (this.record().typeId === 'device') {
+      return deviceSummary(entry, this.schema()?.fields ?? []);
+    }
     const parts: string[] = [];
 
     for (const field of this.schema()?.fields ?? []) {

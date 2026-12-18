@@ -270,4 +270,33 @@ describe('RecordDetailComponent', () => {
 
     expect(el().querySelector('.detail__hint--low')?.textContent).toContain('abaixo do esperado');
   });
+
+  it('dispositivo: itens começam "não avaliado"; o resumo conta os alterados e o chip diz "Registrar avaliação"', async () => {
+    await open({ ...glycemia, id: 'r-dev', title: 'Dispositivo', typeId: 'device', unit: '' });
+
+    expect(
+      controller
+        .active()
+        ?.actions()
+        .map(a => a.label),
+    ).toEqual(['Registrar avaliação']);
+    await source.addEntry('p1', 'r-dev', {
+      day: '2026-12-14',
+      fields: { site: 'Nasal', skin: 'Alterado', fixation: 'Alterado', patency: 'Sem alteração' },
+      note: null,
+      time: null,
+    });
+    await source.addEntry('p1', 'r-dev', {
+      day: '2026-12-13',
+      fields: { site: 'Oral', skin: 'Sem alteração' },
+      note: null,
+      time: null,
+    });
+    await source.addEntry('p1', 'r-dev', { day: '2026-12-12', fields: { site: 'Oral' }, note: null, time: null });
+    fixture.destroy();
+    await open({ ...glycemia, id: 'r-dev', title: 'Dispositivo', typeId: 'device', unit: '' });
+    const lines = Array.from(el().querySelectorAll('.detail__item-value')).map(n => n.textContent?.trim());
+
+    expect(lines).toEqual(['Nasal · alterado: pele, fixação (+2)', 'Oral · sem alteração', 'Oral · não avaliado']);
+  });
 });

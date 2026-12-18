@@ -42,11 +42,14 @@ export interface EntrySchema {
   readonly unit: string;
   /** Texto do estado vazio, por frase única (regra global: sem dado, sem "Sem dados"). */
   readonly emptyText: string;
+  /** Rótulo do chip verde de salvar; padrão "Registrar". */
+  readonly actionLabel?: string;
 }
 
 const SIDES = ['Direito', 'Esquerdo'] as const;
 const PRESENCE = ['Ausente', 'Presente'] as const;
-const CONDITION = ['Sem alteração', 'Alterado'] as const;
+/** Item não preenchido = "não avaliado" (nunca vira "sem alteração" por padrão). */
+const CONDITION = ['Não avaliado', 'Sem alteração', 'Alterado'] as const;
 
 /** Esquemas por `typeId` do catálogo; tipo sem esquema segue no fluxo de valor simples. */
 export const ENTRY_SCHEMAS: Readonly<Record<string, EntrySchema>> = {
@@ -81,6 +84,7 @@ export const ENTRY_SCHEMAS: Readonly<Record<string, EntrySchema>> = {
     unit: 'cm',
   },
   device: {
+    actionLabel: 'Registrar avaliação',
     emptyText: 'Dispositivo ainda não avaliado.',
     fields: [
       { key: 'site', kind: 'select', label: 'Local', options: ['Nasal', 'Oral', 'Abdominal', 'Venoso central'] },
@@ -209,4 +213,24 @@ export function entrySeries(
 /** Os últimos N registros (não N dias), do mais recente ao mais antigo. */
 export function lastEntries(entries: readonly RecordEntry[], count: number): readonly RecordEntry[] {
   return entries.toSorted((a, b) => `${b.day}${b.time ?? ''}`.localeCompare(`${a.day}${a.time ?? ''}`)).slice(0, count);
+}
+
+/**
+ * Resumo da avaliação de um dispositivo: "Nasal · sem alteração" ou "Nasal · alterado: pele, fixação (+2)". Item não
+ * avaliado não entra; sem nenhum item avaliado, "não avaliado".
+ */
+export function deviceSummary(entry: RecordEntry, fields: readonly EntryField[]): string {
+  const site = entry.fields['site'] ?? '';
+  const items = fields.filter(f => f.options?.includes('Alterado') === true);
+  const altered = items.filter(f => entry.fields[f.key] === 'Alterado').map(f => f.label.toLowerCase());
+  const assessed = items.filter(f => (entry.fields[f.key] ?? 'Não avaliado') !== 'Não avaliado');
+  let status = `alterado: ${altered.join(', ')} (+${altered.length})`;
+
+  if (assessed.length === 0) {
+    status = 'não avaliado';
+  } else if (altered.length === 0) {
+    status = 'sem alteração';
+  }
+
+  return [site, status].filter(part => part !== '').join(' · ');
 }
