@@ -67,6 +67,28 @@
         (dateChange)="selectDate($event)"
       />
       <div class="patient-list__filters">
+        @if (myUserId !== null) {
+          <div class="patient-list__scope" role="group" aria-label="Pacientes">
+            <button
+              type="button"
+              class="patient-list__scope-chip"
+              [class.patient-list__scope-chip--on]="scope() === 'mine'"
+              [attr.aria-pressed]="scope() === 'mine'"
+              (click)="scope.set('mine')"
+            >
+              Meus
+            </button>
+            <button
+              type="button"
+              class="patient-list__scope-chip"
+              [class.patient-list__scope-chip--on]="scope() === 'all'"
+              [attr.aria-pressed]="scope() === 'all'"
+              (click)="scope.set('all')"
+            >
+              Todos
+            </button>
+          </div>
+        }
         <label class="patient-list__sort-select" hidden>
           <span class="patient-list__sr">Ordenar</span>
           <span aria-hidden="true">Ordenar: {{ sortLabel() }}</span>
@@ -87,6 +109,12 @@
         />
       </div>
     </div>
+
+    @if (division() !== '') {
+      <p class="patient-list__division" data-testid="patient-division">
+        {{ division() }}
+      </p>
+    }
 
     @switch (status()) {
       @case ('loading') {

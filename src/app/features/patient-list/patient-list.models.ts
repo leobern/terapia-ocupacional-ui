@@ -52,6 +52,11 @@ export interface CensusPatient {
 
   /** A reavaliação da data selecionada já foi concluída. Ausente = ainda aberta. */
   readonly reassessmentDone?: boolean;
+
+  /** Id do usuário do médico responsável (base do filtro "Meus"); ausente ou nulo = sem médico com conta. */
+  readonly responsibleUserId?: number | null;
+  /** Nome do médico responsável; ausente ou nulo = sem médico. */
+  readonly responsibleName?: string | null;
 }
 
 /** Projeção somente leitura "paciente em visão de card" (FR-003). */
@@ -77,6 +82,8 @@ export interface PatientCard {
   readonly reassessmentDue: boolean;
   /** Situação da jornada clínica (Aguardando início, Em ajuste, Em meta), pela prescrição e pelo % da meta. */
   readonly situation: PatientSituation;
+  readonly responsibleUserId?: number | null;
+  readonly responsibleName?: string | null;
   /** D4 em diante com a meta baixa: "merece atenção"; D7: ação obrigatória. */
   readonly attention: AttentionLevel;
 }

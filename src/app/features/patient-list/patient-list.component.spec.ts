@@ -77,9 +77,11 @@ const yesterday = (): Date => {
 
 describe('PatientListComponent', () => {
   let byNameCalls: unknown[][] = [];
+  let profileId: number | undefined;
 
   beforeEach(() => {
     byNameCalls = [];
+    profileId = undefined;
   });
 
   let source: FakeSource;
@@ -132,7 +134,13 @@ describe('PatientListComponent', () => {
         { provide: FollowUpClosureWriter, useValue: closureWriter },
         {
           provide: ProfessionalProfileReader,
-          useValue: { read: (): { name: string; role: string } => ({ name: 'Michelle', role: 'doctor' }) },
+          useValue: {
+            read: (): { id?: number; name: string; role: string } => ({
+              id: profileId,
+              name: 'Michelle',
+              role: 'doctor',
+            }),
+          },
         },
         { provide: PatientListAiCommandPort, useValue: ai },
         { provide: PatientCreationPort, useValue: { create: (): Promise<void> => Promise.resolve() } },
@@ -761,6 +769,47 @@ describe('PatientListComponent', () => {
       fixture.detectChanges();
 
       expect(names()).toEqual(['Ana Souza', 'Bruno Lima', 'Carla Dias']);
+    });
+  });
+
+  describe('Meus · Todos e divisão do dia', () => {
+    const rows = (): string[] => qa('.data-table__tr .patient-list__name').map(n => n.textContent?.trim() ?? '');
+    const click = async (label: string): Promise<void> => {
+      qa('.patient-list__scope-chip')
+        .find(b => b.textContent?.trim() === label)
+        ?.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    it('o filtro Meus mostra só os pacientes do médico logado e a divisão do dia conta por médico', async () => {
+      profileId = 7;
+      const [a, b, c] = census(3);
+
+      source.result = Promise.resolve([
+        { ...a, name: 'Ana', responsibleName: 'Dra. Michelle Souza', responsibleUserId: 7 },
+        { ...b, name: 'Bruno', responsibleName: 'Dra. Bruna Lima', responsibleUserId: 8 },
+        { ...c, name: 'Carla' },
+      ]);
+      await create();
+
+      expect(q('[data-testid="patient-division"]')?.textContent?.trim()).toBe('Michelle 1 · Bruna 1 · sem médico 1');
+      expect(rows().length).toBe(3);
+      await click('Meus');
+
+      expect(rows()).toEqual(['Ana']);
+      await click('Todos');
+
+      expect(rows().length).toBe(3);
+    });
+
+    it('sem usuário com id o filtro não aparece e sem médico definido a divisão some', async () => {
+      source.result = Promise.resolve(census(2));
+      await create();
+
+      expect(q('.patient-list__scope')).toBeNull();
+      expect(q('[data-testid="patient-division"]')).toBeNull();
     });
   });
 

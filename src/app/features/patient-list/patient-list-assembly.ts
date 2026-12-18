@@ -91,8 +91,10 @@ export function assemblePatientList(
       id: p.id,
       name: p.name,
       reassessmentDue,
-      therapy: p.therapy,
+      responsibleName: p.responsibleName ?? null,
+      responsibleUserId: p.responsibleUserId ?? null,
       situation,
+      therapy: p.therapy,
       therapyDays,
       ward: p.ward,
     }))

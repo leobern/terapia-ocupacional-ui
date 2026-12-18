@@ -135,7 +135,7 @@ export class ClinicalParamsEditorComponent {
     const changes: Record<string, number> = {};
 
     for (const key of this.changed()) {
-      const number = Number((this.values()[key] ?? '').replace(',', '.'));
+      const number = Number(String(this.values()[key]).replace(',', '.'));
 
       if (!Number.isFinite(number)) {
         this.error.set(PARAMS_SAVE_FAILED);

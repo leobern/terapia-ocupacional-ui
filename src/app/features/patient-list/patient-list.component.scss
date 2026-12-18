@@ -427,3 +427,33 @@
 
   @include typography.title-md;
 }
+
+.patient-list__scope {
+  display: flex;
+  gap: tokens.$space-8;
+}
+
+.patient-list__scope-chip {
+  min-height: 44px;
+  padding: 0 tokens.$space-16;
+  border: 1px solid tokens.c(border-2);
+  border-radius: tokens.$radius-12;
+  background: transparent;
+  color: tokens.c(content-1);
+  cursor: pointer;
+
+  @include typography.label-lg;
+
+  &--on {
+    border-color: tokens.c(secondary);
+    background: tokens.c(secondary);
+    color: tokens.c(content-6);
+  }
+}
+
+.patient-list__division {
+  margin: 0;
+  color: tokens.c(content-3);
+
+  @include typography.caption;
+}

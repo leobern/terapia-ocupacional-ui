@@ -1,5 +1,6 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { ClinicalParamsService } from '../../../shared/clinical-rules/clinical-params.service';
 import { AssistantEditorController } from '../../../shared/services/assistant-editor-controller.service';
 import { NOW } from '../../home/professional-profile';
 import { PrescriptionSource } from '../prescription/prescription-source';
@@ -298,5 +299,53 @@ describe('RecordDetailComponent', () => {
     const lines = Array.from(el().querySelectorAll('.detail__item-value')).map(n => n.textContent?.trim());
 
     expect(lines).toEqual(['Nasal · alterado: pele, fixação (+2)', 'Oral · sem alteração', 'Oral · não avaliado']);
+  });
+
+  it('recebido usa o corte do hospital (gestor) e ignora entrada sem valor; sem prescrição nada aparece', async () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: NOW, useValue: (): Date => new Date('2026-12-14T10:00:00Z') },
+        { provide: DynamicLayoutSource, useExisting: ProvisionalDynamicLayoutSource },
+        {
+          provide: ClinicalParamsService,
+          useValue: { forHospital: (): Promise<{ lowReceivedPct: number }> => Promise.resolve({ lowReceivedPct: 90 }) },
+        },
+        {
+          provide: PrescriptionSource,
+          useValue: { load: (): Promise<unknown[]> => Promise.resolve([{ route: 'NE', volumeMl: 1000 }]) },
+        },
+      ],
+    });
+    source = TestBed.inject(ProvisionalDynamicLayoutSource);
+    await source.addEntry('p1', 'r-rec', { day: '2026-12-14', fields: { value: '850' }, note: null, time: null });
+    await source.addEntry('p1', 'r-rec', { day: '2026-12-14', fields: {}, note: 'sem valor', time: null });
+    fixture = TestBed.createComponent(RecordDetailComponent);
+    fixture.componentRef.setInput('patientId', 'p1');
+    fixture.componentRef.setInput('record', {
+      ...glycemia,
+      id: 'r-rec',
+      title: 'Recebido',
+      typeId: 'received',
+      unit: 'mL',
+    });
+    fixture.componentRef.setInput('day', '2026-12-14');
+    fixture.componentRef.setInput('hospitalId', 3);
+    fixture.detectChanges();
+    await flush();
+
+    expect(el().querySelector('.detail__hint--low')?.textContent).toContain('(85%)');
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: NOW, useValue: (): Date => new Date('2026-12-14T10:00:00Z') },
+        { provide: DynamicLayoutSource, useExisting: ProvisionalDynamicLayoutSource },
+        { provide: PrescriptionSource, useValue: { load: (): Promise<unknown[]> => Promise.reject(new Error('x')) } },
+      ],
+    });
+    source = TestBed.inject(ProvisionalDynamicLayoutSource);
+    await open({ ...glycemia, id: 'r-rec', title: 'Recebido', typeId: 'received', unit: 'mL' });
+
+    expect(el().querySelector('[data-testid="received-summary"]')).toBeNull();
   });
 });

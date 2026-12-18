@@ -30,6 +30,7 @@ import { PATIENTS_CONTEXT } from '../../shared/services/screen-contexts';
 import { formatDayShortYear } from '../../shared/utils/br-date';
 import { ClosurePatient, FollowUpClosureSheetComponent } from '../follow-up-closure/follow-up-closure-sheet.component';
 import { HospitalContextService } from '../home/hospital-context.service';
+import { ProfessionalProfileReader } from '../home/professional-profile';
 import { UnreadNotificationsReader } from '../home/unread-notifications-reader';
 import { ChangeLocationAction } from '../patient-hub/change-location/change-location.action';
 import { MoveBedAction } from '../patient-hub/move-bed/move-bed.action';
@@ -266,10 +267,43 @@ export class PatientListComponent implements OnInit {
   /** Texto da busca (Figma 4690:24100): paciente, leito ou ala. */
   readonly query = signal('');
   /** Pacientes que passam na busca (o título continua contando todos). */
+  /** Meus · Todos (jornada clínica): "Meus" mostra só os pacientes do médico logado. */
+  readonly scope = signal<'all' | 'mine'>('all');
+  /** Id do usuário logado; sem ele (dev sem sessão) o filtro "Meus" fica oculto. */
+  readonly myUserId = inject(ProfessionalProfileReader, { optional: true })?.read().id ?? null;
+  /** Divisão do dia por médico: "Michelle 8 · Bruna 7 · sem médico 2"; some quando ninguém tem médico definido. */
+  readonly division = computed(() => {
+    const counts = new Map<string, number>();
+    let without = 0;
+
+    for (const p of this.patients()) {
+      const name = p.responsibleName?.trim() ?? '';
+
+      if (name === '') {
+        without++;
+      } else {
+        const first = name.split(' ').find(part => !['Dr.', 'Dra.'].includes(part)) ?? name;
+
+        counts.set(first, (counts.get(first) ?? 0) + 1);
+      }
+    }
+    if (counts.size === 0) {
+      return '';
+    }
+
+    return [
+      ...[...counts].map(([name, total]) => `${name} ${total}`),
+      ...(without > 0 ? [`sem médico ${without}`] : []),
+    ].join(' · ');
+  });
   readonly filtered = computed(() => {
     const term = normalize(this.query());
+    const base =
+      this.scope() === 'mine' && this.myUserId !== null
+        ? this.patients().filter(p => p.responsibleUserId === this.myUserId)
+        : this.patients();
 
-    return term === '' ? this.patients() : this.patients().filter(p => matchesTerm(p, term));
+    return term === '' ? base : base.filter(p => matchesTerm(p, term));
   });
   /** Resultados da busca em outras datas, agrupados por data (mais recente primeiro); vazio sem busca. */
   readonly otherDates = signal<readonly DateHits[]>([]);

@@ -206,7 +206,7 @@ export class PrescriptionEditorComponent {
             if (action === 'last') {
               void this.useLast();
             } else if (action.startsWith('rate')) {
-              this.adjustRate(RATE_SHORTCUTS[action] ?? 0);
+              this.adjustRate(RATE_SHORTCUTS[action]);
             } else if (action === 'pause') {
               this.patch({ pauseTimes: [...this.draft().pauseTimes, ''] });
             } else {
