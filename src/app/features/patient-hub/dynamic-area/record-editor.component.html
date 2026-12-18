@@ -55,6 +55,15 @@
         />
       </label>
     }
+    @if (suggestion(); as suggested) {
+      <section class="editor__suggestion" aria-live="polite">
+        <p class="editor__suggestion-title">Já temos esse tipo de card</p>
+        <p class="editor__suggestion-text">
+          Quer criar o card {{ suggested.title }}? Ele já vem com unidade,
+          faixas e o detalhe pronto.
+        </p>
+      </section>
+    }
     <label class="editor__field">
       <span class="editor__label">Valor de hoje</span>
       <input

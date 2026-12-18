@@ -160,6 +160,79 @@ describe('RecordEditorComponent', () => {
     expect(el().querySelectorAll('.editor__input').length).toBe(3);
     expect(saved).toBe(0);
   });
+
+  describe('card com nome já existente no catálogo (RN-010)', () => {
+    const actionIds = (): string[] =>
+      controller
+        .active()
+        ?.actions()
+        .map(a => a.id) ?? [];
+
+    it('sugere o tipo pelo nome digitado, sem acento nem maiúscula', async () => {
+      const layout = await source.load('p1');
+
+      await open({ groupId: layout.groups[1].id });
+      await type('.editor__input', 0, 'glicêmia');
+
+      expect(el().querySelector('.editor__suggestion')?.textContent).toContain('Glicemia capilar');
+      expect(actionIds()).toEqual(['accept', 'decline']);
+    });
+
+    it('ao confirmar, cria o card do catálogo com unidade e faixas prontas e o valor informado', async () => {
+      const layout = await source.load('p1');
+
+      await open({ groupId: layout.groups[1].id });
+      await type('.editor__input', 0, 'Glicemia');
+      controller.run('accept');
+      await flush();
+
+      expect(el().querySelector('.editor__suggestion')).toBeNull();
+      expect(actionIds()).toEqual(['save']);
+      await type('.editor__input', 0, '142');
+      controller.run('save');
+      await flush();
+
+      const added = (await source.load('p1')).groups[1].records.at(-1);
+
+      expect(added).toEqual(
+        jasmine.objectContaining({
+          title: 'Glicemia capilar',
+          typeId: 'glycemia',
+          unit: 'mg/dL',
+          values: { '2026-12-14': '142' },
+        }),
+      );
+
+      expect(added?.ranges.length).toBeGreaterThan(0);
+    });
+
+    it('ao recusar, o card nasce livre com o nome digitado; mudar o nome volta a sugerir', async () => {
+      const layout = await source.load('p1');
+
+      await open({ groupId: layout.groups[1].id });
+      await type('.editor__input', 0, 'Glicemia');
+      controller.run('decline');
+      await flush();
+
+      expect(el().querySelector('.editor__suggestion')).toBeNull();
+      controller.run('save');
+      await flush();
+
+      expect((await source.load('p1')).groups[1].records.at(-1)).toEqual(
+        jasmine.objectContaining({ title: 'Glicemia', typeId: 'free' }),
+      );
+    });
+
+    it('não sugere com nome sem correspondência', async () => {
+      const layout = await source.load('p1');
+
+      await open({ groupId: layout.groups[1].id });
+      await type('.editor__input', 0, 'Pressão arterial');
+
+      expect(el().querySelector('.editor__suggestion')).toBeNull();
+      expect(actionIds()).toEqual(['save']);
+    });
+  });
 });
 
 describe('RecordEditorComponent sem retorno', () => {

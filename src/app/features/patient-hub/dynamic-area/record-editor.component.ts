@@ -7,7 +7,7 @@ import {
 import { type DynamicLayout } from './dynamic-layout.models';
 import { addRecord, summarizeChange } from './dynamic-layout.ops';
 import { DynamicLayoutSource } from './dynamic-layout-source';
-import { availableTypes, freeRecord, recordFromType, type RecordType } from './record-types';
+import { availableTypes, freeRecord, matchType, recordFromType, type RecordType } from './record-types';
 
 /**
  * Cadastro do registro no painel lateral (padrão conversacional, sem IA por ora): ou escolhe um tipo pré-pronto, ou cria
@@ -37,17 +37,38 @@ export class RecordEditorComponent {
   protected readonly types = signal<readonly RecordType[]>([]);
   protected readonly heading = signal('');
   protected readonly mode = computed(() => (this.recordId() === null ? 'add' : 'value'));
+  /** Tipo do catálogo reconhecido pelo título digitado e ainda não escolhido (RN-010). */
+  protected readonly suggestion = computed<RecordType | null>(() => {
+    const title = this.title().trim();
+
+    if (this.mode() !== 'add' || this.typeId() !== null || this.declinedFor() === title) {
+      return null;
+    }
+
+    return matchType(title, this.types());
+  });
   protected readonly canSave = computed(() =>
     this.mode() === 'value' ? this.value().trim() !== '' : this.typeId() !== null || this.title().trim() !== '',
   );
 
+  /** O usuário recusou a sugestão do tipo para o título digitado (volta a valer quando o título muda). */
+  private readonly declinedFor = signal<string | null>(null);
   private readonly source = inject(DynamicLayoutSource);
   private readonly editor = inject(AssistantEditorController);
-  private readonly actions = computed<readonly EditorAction[]>(() =>
-    this.canSave()
+  private readonly actions = computed<readonly EditorAction[]>(() => {
+    const suggested = this.suggestion();
+
+    if (suggested !== null) {
+      return [
+        { id: 'accept', label: `Criar ${suggested.title}`, primary: true },
+        { id: 'decline', label: 'Não, card livre' },
+      ];
+    }
+
+    return this.canSave()
       ? [{ finish: true, id: 'save', label: this.mode() === 'value' ? 'Salvar valor' : 'Salvar registro' }]
-      : [],
-  );
+      : [];
+  });
 
   constructor() {
     effect(() => {
@@ -63,11 +84,25 @@ export class RecordEditorComponent {
           run: (action): void => {
             if (action === 'save') {
               void this.save();
+            } else if (action === 'accept') {
+              this.accept();
+            } else if (action === 'decline') {
+              this.declinedFor.set(this.title().trim());
             }
           },
         }),
       );
     });
+  }
+
+  /** Confirma a sugestão: o card nasce do catálogo (unidade, faixas e detalhe prontos); o título digitado deixa de valer. */
+  protected accept(): void {
+    const suggested = this.suggestion();
+
+    if (suggested !== null) {
+      this.typeId.set(suggested.id);
+      this.title.set('');
+    }
   }
 
   protected pick(type: RecordType): void {

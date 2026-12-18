@@ -8,6 +8,8 @@ export interface RecordType {
   readonly unit: string;
   readonly size: TileSize;
   readonly ranges: readonly StatusRange[];
+  /** Outros nomes pelos quais o tipo é reconhecido ao digitar o título de um card novo (RN-010). */
+  readonly aliases?: readonly string[];
 }
 
 const range = (from: number, to: number, label: string, tone: StatusRange['tone']): StatusRange => ({
@@ -72,11 +74,19 @@ export const RECORD_TYPES: readonly RecordType[] = [
       range(71, 180, 'No alvo', 'success'),
       range(181, 1000, 'Acima do alvo', 'warning'),
     ],
+    aliases: ['glicemia', 'glico', 'hgt', 'dextro'],
     size: 50,
-    title: 'Glicemia',
+    title: 'Glicemia capilar',
     unit: 'mg/dL',
   },
-  { id: 'bowel', ranges: [], size: 25, title: 'Evacuações', unit: 'hoje' },
+  {
+    aliases: ['evacuacoes', 'evacuacao', 'intestino', 'ostomia'],
+    id: 'bowel',
+    ranges: [],
+    size: 25,
+    title: 'Hábito intestinal',
+    unit: 'hoje',
+  },
   { id: 'diuresis', ranges: [], size: 25, title: 'Diurese', unit: 'mL' },
   { id: 'kcal-kg', ranges: [], size: 25, title: 'Calorias', unit: 'kcal/kg' },
   { id: 'kcal-day', ranges: [], size: 25, title: 'Meta calórica', unit: 'kcal/dia' },
@@ -87,6 +97,36 @@ export const RECORD_TYPES: readonly RecordType[] = [
   { id: 'volume', ranges: [], size: 100, title: 'Volume', unit: 'mL/dia' },
   { id: 'schedule', ranges: [], size: 100, title: 'Horários previstos', unit: '' },
 ];
+
+const MIN_MATCH_LENGTH = 3;
+
+/** Minúsculas, sem acento e sem espaços nas pontas: "Glicêmia " e "glicemia" são o mesmo nome. */
+export const normalizeName = (name: string): string =>
+  name
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .trim()
+    .toLowerCase();
+
+/**
+ * Reconhece, pelo nome digitado, um tipo do catálogo (RN-010): o nome inteiro bate com o título ou com um apelido, ou é o
+ * começo de um deles (a partir de 3 letras). Devolve o primeiro tipo que bate, na ordem do catálogo, ou `null`.
+ */
+export function matchType(name: string, types: readonly RecordType[] = RECORD_TYPES): RecordType | null {
+  const typed = normalizeName(name);
+
+  if (typed.length < MIN_MATCH_LENGTH) {
+    return null;
+  }
+
+  return (
+    types.find(type =>
+      [type.title, ...(type.aliases ?? [])]
+        .map(normalizeName)
+        .some(known => known === typed || known.startsWith(typed)),
+    ) ?? null
+  );
+}
 
 export const recordTypeOf = (id: string): RecordType | null => RECORD_TYPES.find(t => t.id === id) ?? null;
 
