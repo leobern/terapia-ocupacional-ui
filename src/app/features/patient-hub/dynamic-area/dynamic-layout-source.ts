@@ -5,6 +5,7 @@ import {
   type LayoutLock,
   type LayoutVersion,
 } from './dynamic-layout.models';
+import { type RecordEntry } from './record-entries.models';
 
 /** Gravação recusada porque outra pessoa gravou antes (a versão lida já não é a atual). */
 export class LayoutConflictError extends Error {
@@ -47,4 +48,13 @@ export abstract class DynamicLayoutSource {
   abstract currentLock(patientId: string): Promise<LayoutLock | null>;
   /** Versões gravadas, da mais recente à mais antiga. */
   abstract history(patientId: string): Promise<readonly LayoutVersion[]>;
+  /** Entradas do card, da mais recente à mais antiga (várias por dia, campos nomeados). */
+  abstract entries(patientId: string, recordId: string): Promise<readonly RecordEntry[]>;
+  /** Registra uma entrada (qualquer profissional, a qualquer hora) e devolve a gravada, com o autor. */
+  abstract addEntry(
+    patientId: string,
+    recordId: string,
+    entry: Pick<RecordEntry, 'day' | 'fields' | 'note' | 'time'>,
+  ): Promise<RecordEntry>;
+  abstract removeEntry(patientId: string, recordId: string, entryId: string): Promise<void>;
 }

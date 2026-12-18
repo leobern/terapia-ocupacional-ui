@@ -15,6 +15,7 @@ import { normalizeColumns } from './dynamic-layout.ops';
 import { DynamicLayoutSource, LayoutConflictError, LayoutLockedError } from './dynamic-layout-source';
 import { DEFAULT_PRESET, layoutFromPreset } from './layout-presets';
 import { ProvisionalDynamicLayoutSource } from './provisional-dynamic-layout-source';
+import { type RecordEntry } from './record-entries.models';
 
 /** `LayoutPacienteResponse` de openapi/layout-paciente-api.yaml. */
 interface LayoutDto {
@@ -37,6 +38,16 @@ interface VersionDto {
   readonly por: string;
   readonly resumo: string;
   readonly grupos: readonly DynamicGroup[];
+}
+
+/** `EntradaRegistroResponse` de openapi/layout-paciente-api.yaml. */
+interface EntryDto {
+  readonly id: number;
+  readonly dia: string;
+  readonly hora?: string | null;
+  readonly campos: Readonly<Record<string, string>>;
+  readonly observacao?: string | null;
+  readonly autor: string;
 }
 
 const UNKNOWN_HOLDER = 'Outra pessoa';
@@ -148,6 +159,58 @@ export class ApiDynamicLayoutSource extends DynamicLayoutSource {
     const list = await firstValueFrom(this.http.get<readonly VersionDto[]>(`${this.base(patientId)}/historico`));
 
     return list.map(v => ({ at: v.em, by: v.por, groups: v.grupos, summary: v.resumo, version: v.versao }));
+  }
+
+  async entries(patientId: string, recordId: string): Promise<readonly RecordEntry[]> {
+    if (!isApiPatientId(patientId)) {
+      return this.provisional.entries(patientId, recordId);
+    }
+    const list = await firstValueFrom(this.http.get<readonly EntryDto[]>(this.entriesUrl(patientId, recordId)));
+
+    return list.map(dto => this.toEntry(dto));
+  }
+
+  async addEntry(
+    patientId: string,
+    recordId: string,
+    entry: Pick<RecordEntry, 'day' | 'fields' | 'note' | 'time'>,
+  ): Promise<RecordEntry> {
+    if (!isApiPatientId(patientId)) {
+      return this.provisional.addEntry(patientId, recordId, entry);
+    }
+
+    return this.toEntry(
+      await firstValueFrom(
+        this.http.post<EntryDto>(this.entriesUrl(patientId, recordId), {
+          campos: entry.fields,
+          dia: entry.day,
+          hora: entry.time,
+          observacao: entry.note,
+        }),
+      ),
+    );
+  }
+
+  async removeEntry(patientId: string, recordId: string, entryId: string): Promise<void> {
+    if (!isApiPatientId(patientId)) {
+      return this.provisional.removeEntry(patientId, recordId, entryId);
+    }
+    await firstValueFrom(this.http.delete(`${this.entriesUrl(patientId, recordId)}/${entryId}`));
+  }
+
+  private entriesUrl(patientId: string, recordId: string): string {
+    return `${this.base(patientId)}/registros/${encodeURIComponent(recordId)}/entradas`;
+  }
+
+  private toEntry(dto: EntryDto): RecordEntry {
+    return {
+      author: dto.autor,
+      day: dto.dia,
+      fields: dto.campos,
+      id: String(dto.id),
+      note: dto.observacao ?? null,
+      time: dto.hora == null ? null : dto.hora.slice(0, 5),
+    };
   }
 
   private base(patientId: string): string {

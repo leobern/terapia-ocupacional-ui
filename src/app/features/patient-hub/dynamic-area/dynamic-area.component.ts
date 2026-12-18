@@ -49,6 +49,7 @@ import {
 } from './dynamic-layout.ops';
 import { DynamicLayoutSource, LayoutConflictError, LayoutLockedError } from './dynamic-layout-source';
 import { displayRecord, type RecordDisplay, recordSeries } from './record-display';
+import { entrySchemaOf } from './record-entries.models';
 
 const HOLD_MS = 500;
 
@@ -107,6 +108,8 @@ export class DynamicAreaComponent {
 
   readonly addRecordRequested = output<AddRecordRequest>();
   readonly recordOpened = output<DynamicRecord>();
+  /** Toque num card com entradas (glicemia, hábito intestinal...): abre o detalhe no painel lateral. */
+  readonly detailOpened = output<DynamicRecord>();
 
   protected readonly state = signal<'error' | 'loading' | 'ready'>('loading');
   protected readonly layout = signal<DynamicLayout | null>(null);
@@ -439,7 +442,9 @@ export class DynamicAreaComponent {
 
   /** Com histórico, abre/fecha o gráfico do registro; sem histórico, vai direto para o valor (se puder editar). */
   private showDetails(record: DynamicRecord): void {
-    if (this.series(record).length > 0) {
+    if (entrySchemaOf(record.typeId) !== null) {
+      this.detailOpened.emit(record);
+    } else if (this.series(record).length > 0) {
       this.openTile.update(id => (id === record.id ? null : record.id));
     } else if (!this.readOnly()) {
       this.recordOpened.emit(record);

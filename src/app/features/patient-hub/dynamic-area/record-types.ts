@@ -88,6 +88,18 @@ export const RECORD_TYPES: readonly RecordType[] = [
     unit: 'hoje',
   },
   { id: 'diuresis', ranges: [], size: 25, title: 'Diurese', unit: 'mL' },
+  { id: 'sng', ranges: [], size: 25, title: 'Débito de SNG', unit: 'mL' },
+  {
+    id: 'phosphorus',
+    ranges: [
+      range(0, 2.4, 'Baixo', 'alert'),
+      range(2.5, 4.5, 'Na referência', 'success'),
+      range(4.6, 20, 'Alto', 'warning'),
+    ],
+    size: 25,
+    title: 'Fósforo',
+    unit: 'mg/dL',
+  },
   { id: 'kcal-kg', ranges: [], size: 25, title: 'Calorias', unit: 'kcal/kg' },
   { id: 'kcal-day', ranges: [], size: 25, title: 'Meta calórica', unit: 'kcal/dia' },
   { id: 'prot-kg', ranges: [], size: 25, title: 'Proteína', unit: 'g/kg' },

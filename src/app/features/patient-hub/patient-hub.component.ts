@@ -58,6 +58,7 @@ import { DailyRecordEditorComponent } from './daily-record/daily-record-editor.c
 import { DiagnosisEditorComponent } from './diagnosis-editor/diagnosis-editor.component';
 import { type AddRecordRequest, DynamicAreaComponent } from './dynamic-area/dynamic-area.component';
 import { type DynamicRecord } from './dynamic-area/dynamic-layout.models';
+import { RecordDetailComponent } from './dynamic-area/record-detail.component';
 import { RecordEditorComponent } from './dynamic-area/record-editor.component';
 import { AddStayAction } from './edit-patient/add-stay.action';
 import { EditPatientAction } from './edit-patient/edit-patient.action';
@@ -497,6 +498,33 @@ export class PatientHubComponent implements OnInit {
       },
       id: 'dynamic-record',
       label: 'Novo registro',
+    });
+  }
+
+  /** Toque num card com entradas: gráfico, últimos registros e novo registro no painel lateral. */
+  protected openDynamicDetail(record: DynamicRecord): void {
+    const id = this.profile()?.id;
+
+    if (id === undefined) {
+      return;
+    }
+    this.aiAssistant.openAction({
+      editor: {
+        component: RecordDetailComponent,
+        description: `Acompanhe ${record.title} e registre uma nova medição.`,
+        inputs: {
+          day: this.dayIso(),
+          patientId: id,
+          readOnly: this.readOnly(),
+          record,
+          saved: (): void => {
+            this.dynamicVersion.update(v => v + 1);
+          },
+        },
+        title: record.title,
+      },
+      id: 'dynamic-record-detail',
+      label: record.title,
     });
   }
 

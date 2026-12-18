@@ -589,6 +589,27 @@ describe('PatientHubComponent', () => {
       (assistant.activeAction()?.editor?.inputs as { saved: () => void }).saved();
     });
 
+    it('o toque num card com entradas abre o detalhe no painel lateral e o registro recarrega a área', async () => {
+      const f = await setup(new FakeSource());
+      const assistant = TestBed.inject(AiAssistantService);
+      const area = f.debugElement.query(By.directive(DynamicAreaComponent)).componentInstance as DynamicAreaComponent;
+      const record = {
+        id: 'r-glic',
+        ranges: [],
+        size: 25,
+        title: 'Glicemia capilar',
+        typeId: 'glycemia',
+        unit: 'mg/dL',
+        values: {},
+      } as const;
+
+      area.detailOpened.emit(record);
+
+      expect(assistant.activeAction()?.id).toBe('dynamic-record-detail');
+      expect(assistant.activeAction()?.editor?.title).toBe('Glicemia capilar');
+      (assistant.activeAction()?.editor?.inputs as { saved: () => void }).saved();
+    });
+
     it('os cadastros do painel não abrem sem o dado de que precisam (hospital, paciente ou perfil de médico)', async () => {
       const noHospital = await setup(new FakeSource(), 'p1', []);
       const assistant = TestBed.inject(AiAssistantService);

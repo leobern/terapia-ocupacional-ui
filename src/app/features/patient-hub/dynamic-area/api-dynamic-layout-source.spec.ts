@@ -207,4 +207,40 @@ describe('ApiDynamicLayoutSource', () => {
     expect(saved.version).toBeGreaterThan(layout.version);
     await source.saveValue('p1', layout.groups[0]?.records[0]?.id ?? 'x', '2026-12-14', '1').catch(() => undefined);
   });
+
+  it('entradas: lista, registra e remove pela API; id de exemplo vai ao provisório', async () => {
+    const list = source.entries('42', 'r 1');
+    const get = http.expectOne(`${url}/registros/r%201/entradas`);
+
+    get.flush([
+      { autor: 'Enf. Ana', campos: { min: '70' }, dia: '2026-12-14', hora: '08:00:00', id: 5, observacao: null },
+    ]);
+
+    expect(await list).toEqual([
+      { author: 'Enf. Ana', day: '2026-12-14', fields: { min: '70' }, id: '5', note: null, time: '08:00' },
+    ]);
+
+    const added = source.addEntry('42', 'r1', { day: '2026-12-14', fields: { min: '70' }, note: 'x', time: null });
+    const post = http.expectOne(`${url}/registros/r1/entradas`);
+
+    expect(post.request.body).toEqual({ campos: { min: '70' }, dia: '2026-12-14', hora: null, observacao: 'x' });
+    post.flush({ autor: 'Enf. Ana', campos: { min: '70' }, dia: '2026-12-14', id: 6, observacao: 'x' });
+
+    expect((await added).time).toBeNull();
+
+    const removed = source.removeEntry('42', 'r1', '6');
+
+    http.expectOne(`${url}/registros/r1/entradas/6`).flush(null, { status: 204, statusText: 'No Content' });
+    await removed;
+
+    const local = await source.addEntry('p1', 'r1', {
+      day: '2026-12-14',
+      fields: { min: '1' },
+      note: null,
+      time: null,
+    });
+
+    expect((await source.entries('p1', 'r1')).map(e => e.id)).toContain(local.id);
+    await source.removeEntry('p1', 'r1', local.id);
+  });
 });

@@ -12,6 +12,7 @@ import {
 import { normalizeColumns, setRecordValue } from './dynamic-layout.ops';
 import { DynamicLayoutSource, LayoutConflictError, LayoutLockedError } from './dynamic-layout-source';
 import { DEFAULT_PRESET, layoutFromPreset } from './layout-presets';
+import { type RecordEntry } from './record-entries.models';
 
 const layoutKey = (patientId: string): string => `conductia:dynamic-layout:v1:${patientId}`;
 const historyKey = (patientId: string): string => `conductia:dynamic-layout-history:v1:${patientId}`;
@@ -19,6 +20,7 @@ const lockKey = (patientId: string): string => `conductia:dynamic-layout-lock:v1
 const HISTORY_LIMIT = 30;
 
 /** Usuário de desenvolvimento (a pessoa logada vem do backend na fase 2). */
+const entriesKey = (patientId: string, recordId: string): string => `dynamic-entries:${patientId}:${recordId}`;
 const DEV_USER = 'Dra. Mariana Albuquerque Rezende';
 
 /**
@@ -29,6 +31,37 @@ const DEV_USER = 'Dra. Mariana Albuquerque Rezende';
 export class ProvisionalDynamicLayoutSource extends DynamicLayoutSource {
   private readonly now = inject(NOW);
   private seq = 0;
+
+  entries(patientId: string, recordId: string): Promise<readonly RecordEntry[]> {
+    return Promise.resolve(this.readEntries(patientId, recordId));
+  }
+
+  addEntry(
+    patientId: string,
+    recordId: string,
+    entry: Pick<RecordEntry, 'day' | 'fields' | 'note' | 'time'>,
+  ): Promise<RecordEntry> {
+    const created: RecordEntry = {
+      ...entry,
+      author: DEV_USER,
+      id: `e-${this.now().getTime().toString(36)}-${this.seq++}`,
+    };
+
+    localStorage.setItem(
+      entriesKey(patientId, recordId),
+      JSON.stringify([created, ...this.readEntries(patientId, recordId)]),
+    );
+
+    return Promise.resolve(created);
+  }
+
+  removeEntry(patientId: string, recordId: string, entryId: string): Promise<void> {
+    const rest = this.readEntries(patientId, recordId).filter(e => e.id !== entryId);
+
+    localStorage.setItem(entriesKey(patientId, recordId), JSON.stringify(rest));
+
+    return Promise.resolve();
+  }
 
   load(patientId: string): Promise<DynamicLayout> {
     return Promise.resolve(this.read(patientId));
@@ -139,6 +172,16 @@ export class ProvisionalDynamicLayoutSource extends DynamicLayoutSource {
     this.write(patientId, created);
 
     return created;
+  }
+
+  private readEntries(patientId: string, recordId: string): readonly RecordEntry[] {
+    try {
+      const raw = localStorage.getItem(entriesKey(patientId, recordId));
+
+      return raw === null ? [] : (JSON.parse(raw) as RecordEntry[]);
+    } catch {
+      return [];
+    }
   }
 
   private write(patientId: string, layout: DynamicLayout): void {
